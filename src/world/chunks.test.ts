@@ -2,7 +2,9 @@
  * Streaming rule contract tests:
  *   node --test src/world/chunks.test.ts
  *
- * Mirrors the baked package: 3600x1744, 512 chunks, edge chunks clipped.
+ * The selection rule is size-agnostic, so the fixture is a 3600x1744 frame with
+ * 512 px chunks whose last row and column are clipped, which is the shape the
+ * shipped package has at any size (its current grids are 9x4, 5x2 and 3x1).
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

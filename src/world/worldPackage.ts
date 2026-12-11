@@ -9,6 +9,7 @@ import type {
   WorldPackage,
   WorldPackageAnchor,
   WorldPackageChunk,
+  WorldPackageGeoref,
   WorldPackageLod,
   WorldPackageManifest,
 } from './types.ts';
@@ -87,6 +88,7 @@ function parseLod(value: unknown, indexPath: string): WorldPackageLod {
 
 function parseAnchor(value: unknown, indexPath: string): WorldPackageAnchor {
   if (!isRecord(value)) throw new Error(`Ancla inválida en ${indexPath}.`);
+  const shore = value.shore;
   return {
     id: readString(value.id, `${indexPath}.id`),
     name: readString(value.name, `${indexPath}.name`),
@@ -96,6 +98,50 @@ function parseAnchor(value: unknown, indexPath: string): WorldPackageAnchor {
     d_m: readNumber(value.d_m, `${indexPath}.d_m`),
     x: readNumber(value.x, `${indexPath}.x`),
     y: readNumber(value.y, `${indexPath}.y`),
+    ...(isRecord(shore)
+      ? {
+          shore: {
+            x: readNumber(shore.x, `${indexPath}.shore.x`),
+            y: readNumber(shore.y, `${indexPath}.shore.y`),
+          },
+        }
+      : {}),
+    ...(typeof value.note === 'string' ? { note: value.note } : {}),
+  };
+}
+
+function parseGeoref(value: unknown): WorldPackageGeoref | undefined {
+  if (!isRecord(value)) return undefined;
+  const affine = value.pixel_from_latlon;
+  if (!isRecord(affine)) return undefined;
+  const nominal = value.nominal_pixel_size_m;
+  const controls = Array.isArray(value.control_points) ? value.control_points : [];
+  return {
+    pixel_from_latlon: {
+      a: readNumber(affine.a, 'georef.pixel_from_latlon.a'),
+      b: readNumber(affine.b, 'georef.pixel_from_latlon.b'),
+      c: readNumber(affine.c, 'georef.pixel_from_latlon.c'),
+      d: readNumber(affine.d, 'georef.pixel_from_latlon.d'),
+      e: readNumber(affine.e, 'georef.pixel_from_latlon.e'),
+      f: readNumber(affine.f, 'georef.pixel_from_latlon.f'),
+    },
+    nominal_pixel_size_m: {
+      x: isRecord(nominal) ? readNumber(nominal.x, 'georef.nominal_pixel_size_m.x') : 1,
+      y: isRecord(nominal) ? readNumber(nominal.y, 'georef.nominal_pixel_size_m.y') : 1,
+    },
+    control_points: controls.flatMap((point, index) => {
+      if (!isRecord(point)) return [];
+      return [
+        {
+          name: typeof point.name === 'string' ? point.name : '',
+          lat: readNumber(point.lat, `georef.control_points[${index}].lat`),
+          lon: readNumber(point.lon, `georef.control_points[${index}].lon`),
+          x: readNumber(point.x, `georef.control_points[${index}].x`),
+          y: readNumber(point.y, `georef.control_points[${index}].y`),
+        },
+      ];
+    }),
+    validity: typeof value.validity === 'string' ? value.validity : '',
   };
 }
 
@@ -109,6 +155,7 @@ export function parseWorldManifest(value: unknown): WorldPackageManifest {
   const anchors = value.anchors;
   if (!isRecord(world)) throw new Error('El manifiesto del mundo no declara "world".');
   if (!isRecord(anchors)) throw new Error('El manifiesto del mundo no declara "anchors".');
+  const georef = parseGeoref(value.georef);
 
   return {
     format: EXPECTED_FORMAT,
@@ -128,6 +175,7 @@ export function parseWorldManifest(value: unknown): WorldPackageManifest {
         parseAnchor(point, `anchors.points[${index}]`),
       ),
     },
+    ...(georef ? { georef } : {}),
     notes: Array.isArray(value.notes) ? value.notes.filter((note): note is string => typeof note === 'string') : [],
   };
 }

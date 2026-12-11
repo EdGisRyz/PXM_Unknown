@@ -43,6 +43,44 @@ export interface WorldPackageAnchor {
   /** LOD-0 world pixels, the camera frame. */
   x: number;
   y: number;
+  /**
+   * Drawn waterline at this anchor's along-shore position (cross-shore offset
+   * d = 0): where the 2D explorer stands. Absent in older packages, in which
+   * case the app falls back to the anchor itself.
+   */
+  shore?: { x: number; y: number };
+  /** Why a point is where it is; the Arco's offshore nature is documented here. */
+  note?: string;
+}
+
+export interface WorldPackageAffine {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  e: number;
+  f: number;
+}
+
+export interface WorldPackageControlPoint {
+  name: string;
+  lat: number;
+  lon: number;
+  x: number;
+  y: number;
+}
+
+/**
+ * Surveyed lat/lon -> LOD-0 pixel affine from the baked package. The owner's
+ * final location list is projected through this, never through a hand-written
+ * pixel offset.
+ */
+export interface WorldPackageGeoref {
+  pixel_from_latlon: WorldPackageAffine;
+  /** Board scale: metres per LOD-0 pixel along each axis. */
+  nominal_pixel_size_m: { x: number; y: number };
+  control_points: WorldPackageControlPoint[];
+  validity: string;
 }
 
 export interface WorldPackageManifest {
@@ -51,6 +89,7 @@ export interface WorldPackageManifest {
   world: { width: number; height: number; chunk_size: number; tile_size: number; origin: string };
   lod: WorldPackageLod[];
   anchors: { frame: string; source: string; points: WorldPackageAnchor[] };
+  georef?: WorldPackageGeoref;
   notes: string[];
 }
 

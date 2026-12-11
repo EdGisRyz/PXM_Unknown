@@ -51,6 +51,12 @@ export interface LodLevel {
 export const MIN_ZOOM = 1;
 /** Three CSS pixels per art pixel: as far in as this slice allows. */
 export const MAX_ZOOM = 3;
+/**
+ * Resting zoom step, in CSS pixels per art pixel. The ladder is fixed in CSS
+ * pixels, not in device pixels: a fractional device pixel ratio must never
+ * remove 1 or 3 from the reachable range (the owner's stuck wheel zoom).
+ */
+export const ZOOM_STEP = 0.5;
 
 const EPSILON = 1e-9;
 
@@ -58,6 +64,14 @@ export function clampZoom(zoom: number): number {
   if (Number.isNaN(zoom)) return MIN_ZOOM;
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
 }
+
+/** Every resting zoom between MIN_ZOOM and MAX_ZOOM, both ends included. */
+export const ZOOM_LADDER: readonly number[] = Object.freeze(
+  Array.from(
+    { length: Math.round((MAX_ZOOM - MIN_ZOOM) / ZOOM_STEP) + 1 },
+    (_unused, index) => Math.min(MAX_ZOOM, MIN_ZOOM + index * ZOOM_STEP),
+  ),
+);
 
 export function worldToScreen(camera: Camera, point: Point): Point {
   return {
@@ -71,6 +85,30 @@ export function screenToWorld(camera: Camera, point: Point): Point {
     x: camera.x + point.x / camera.zoom,
     y: camera.y + point.y / camera.zoom,
   };
+}
+
+/** World point sitting under the middle of the viewport. */
+export function cameraCentre(camera: Camera, viewport: Size): Point {
+  return screenToWorld(camera, { x: viewport.width / 2, y: viewport.height / 2 });
+}
+
+/**
+ * Put `point` in the middle of the viewport, keeping the current zoom. Used by
+ * the along-shore rail: a destination stop or a rail position becomes a camera.
+ * The result is clamped, never snapped, so a drag stays continuous; snap it
+ * with `snapCamera` when the gesture ends.
+ */
+export function centreOn(camera: Camera, point: Point, world: Size, viewport: Size): Camera {
+  const zoom = clampZoom(camera.zoom);
+  return clampCamera(
+    {
+      x: point.x - viewport.width / (2 * zoom),
+      y: point.y - viewport.height / (2 * zoom),
+      zoom,
+    },
+    world,
+    viewport,
+  );
 }
 
 /** World rectangle covered by the viewport, in LOD-0 art pixels. */
@@ -148,35 +186,29 @@ export function zoomAt(
 }
 
 /**
- * Snap a zoom factor so that the scale is an integral number of device pixels
- * per art pixel. With dpr 1 that is 1, 2, 3; with dpr 2 it is 1, 1.5, 2, …; with
- * dpr 1.5 the smallest resting factor is 4/3, i.e. 2 device pixels per art
- * pixel, because 1.5 device pixels per art pixel cannot be sampled evenly. This
- * is what keeps the art on an exact pixel grid once a gesture settles.
+ * Snap a zoom factor to the fixed CSS-pixel ladder (0.5 steps). It is
+ * deliberately independent of the device pixel ratio: snapping to integral
+ * device pixels used to remove 1 from dpr 1.25/1.5, so zooming out snapped back
+ * to the same factor and the wheel looked dead. Resampling at a fractional dpr
+ * is acceptable; a narrowed zoom range is not. `devicePixelRatio` stays in the
+ * signature because callers settle both axes together, and it is used by the
+ * axis snap for the device-pixel check.
  */
-export function snapZoom(zoom: number, devicePixelRatio: number): number {
-  const dpr = devicePixelRatio;
-  const minScale = deviceMinScale(dpr);
-  const maxScale = deviceMaxScale(dpr);
-  const deviceScale = Math.min(maxScale, Math.max(minScale, Math.round(clampZoom(zoom) * dpr)));
-  return clampZoom(deviceScale / dpr);
-}
-
-/** Smallest integral device scale that still reaches the native 1:1 view. */
-function deviceMinScale(dpr: number): number {
-  return Math.max(1, Math.ceil(dpr - EPSILON));
-}
-
-/** Largest integral device scale that still stays inside MAX_ZOOM. */
-function deviceMaxScale(dpr: number): number {
-  return Math.max(deviceMinScale(dpr), Math.floor(MAX_ZOOM * dpr + EPSILON));
+export function snapZoom(zoom: number, _devicePixelRatio = 1): number {
+  const index = Math.round((clampZoom(zoom) - MIN_ZOOM) / ZOOM_STEP);
+  return clampZoom(MIN_ZOOM + index * ZOOM_STEP);
 }
 
 function normaliseDevicePixelRatio(devicePixelRatio: number): number {
   return Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
 }
 
-/** Integer-snapped axis value at rest, clamped to whole world pixels. */
+/**
+ * Integer-snapped axis value at rest, clamped to whole world pixels. With an
+ * integer device scale (dpr 1 or 2 on this ladder) that also lands every art
+ * pixel on a device pixel; at a fractional dpr the browser resamples the art,
+ * which is the unavoidable price of keeping the whole 1..3 range reachable.
+ */
 function snapAxisAtRest(value: number, worldSize: number, visibleSize: number): number {
   if (visibleSize >= worldSize) return Math.round((worldSize - visibleSize) / 2);
   const max = Math.floor(worldSize - visibleSize + EPSILON);
@@ -242,8 +274,10 @@ export function selectLod<T extends LodLevel>(levels: readonly T[], zoom: number
 }
 
 /**
- * Keyboard zoom: move an integral number of device-scale steps away from the
- * current resting factor, anchored on `focalScreen`.
+ * Keyboard zoom: move by key steps away from the current resting factor,
+ * anchored on `focalScreen`. A step is one device-scale unit (1 / dpr CSS
+ * pixels), so the keys keep their old feel, and the result snaps to the CSS
+ * ladder, so repeated presses always reach 1 and 3 on every dpr.
  */
 export function zoomByDeviceSteps(
   camera: Camera,
@@ -254,11 +288,21 @@ export function zoomByDeviceSteps(
   viewport: Size,
 ): Camera {
   const dpr = normaliseDevicePixelRatio(devicePixelRatio);
-  const currentScale = Math.round(snapZoom(camera.zoom, dpr) * dpr);
-  const nextScale = Math.min(
-    deviceMaxScale(dpr),
-    Math.max(deviceMinScale(dpr), currentScale + steps),
-  );
-  const nextZoom = clampZoom(nextScale / dpr);
+  const current = snapZoom(camera.zoom, dpr);
+  const nextZoom = clampZoom(snapZoom(current + steps / dpr, dpr));
   return snapCamera(zoomAt(camera, focalScreen, nextZoom, world, viewport), world, viewport, dpr);
 }
+
+/** Vertical span of the drawn coast, in LOD-0 world pixels. */
+export interface CoastBand {
+  readonly minY: number;
+  readonly maxY: number;
+}
+
+/**
+ * Guard for zooming out: if the camera's viewport no longer contains the coast
+ * band at all (for example the user zoomed out from a deep inland point), move
+ * it the shortest distance that brings the coast back into view. When the band
+ * is already visible the camera is untouched, so ordinary zooming stays
+ * anchored on the cursor.
+ */

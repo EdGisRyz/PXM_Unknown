@@ -10,9 +10,29 @@ import { defineConfig } from 'vite';
  */
 const GITHUB_PAGES_BASE = '/PXM_Unknown/';
 
+/**
+ * Short identifier of this build, `AAAA-MM-DD HH:MM:SS` in local time. It is
+ * computed once when the config is evaluated (one dev-server start, one
+ * production build) and injected as a constant, so two screenshots of the same
+ * running page always show the same stamp. The footer prints it: the owner and
+ * the reviewers can tell at a glance whether a page is running the code on
+ * disk or an older bundle.
+ */
+function buildStamp(): string {
+  const now = new Date();
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return (
+    `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ` +
+    `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+  );
+}
+
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? GITHUB_PAGES_BASE : '/',
   plugins: [react()],
+  define: {
+    __PXM_BUILD_STAMP__: JSON.stringify(buildStamp()),
+  },
   build: {
     target: 'es2022',
   },

@@ -2,9 +2,9 @@
  * Camera contract tests. Pure math, run outside the browser:
  *   node --test src/world/camera.test.ts
  *
- * The world and viewport come from the baked package:
- * 3600x1744 LOD-0 pixels, 1440x836 map viewport (a 1440x900 screen under the
- * header).
+ * The camera maths is size-agnostic, so these use a fixed fixture frame
+ * (3600x1744 LOD-0 pixels) and a 1440x836 viewport (a 1440x900 screen under the
+ * header); the package's own size is read from the manifest where it matters.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -12,6 +12,8 @@ import test from 'node:test';
 import {
   MAX_ZOOM,
   MIN_ZOOM,
+  ZOOM_LADDER,
+  clampCamera,
   clampZoom,
   panBy,
   screenToWorld,
@@ -95,37 +97,139 @@ test('pan clamps at the world bounds at every zoom', () => {
   }
 });
 
-test('at rest the device-pixel scaling stays integral', () => {
+test('at rest every dpr snaps to the same CSS ladder and stays on whole world pixels', () => {
   const devicePixelRatios = [1, 1.25, 1.5, 2, 2.5, 3];
-  const rawZooms = [0.2, 1, 1.05, 1.4, 1.9, 2.2, 2.7, 3, 7];
+  const rawZooms = [0.2, 1, 1.05, 1.1, 1.4, 1.6, 1.9, 2.2, 2.7, 3, 7];
+
+  // The fixed ladder, with both endpoints present on every device.
+  assert.deepEqual(ZOOM_LADDER, [1, 1.5, 2, 2.5, 3], 'la escalera es fija en píxeles CSS');
 
   for (const dpr of devicePixelRatios) {
     for (const raw of rawZooms) {
       const zoom = snapZoom(raw, dpr);
       assert.ok(zoom >= MIN_ZOOM && zoom <= MAX_ZOOM, `zoom ${zoom} fuera de rango (dpr ${dpr})`);
       assert.ok(
-        isIntegral(zoom * dpr),
-        `dpr ${dpr}: el zoom ${zoom} da una escala de ${zoom * dpr} px de dispositivo por píxel de arte`,
+        ZOOM_LADDER.some((step) => Math.abs(step - zoom) <= 1e-9),
+        `dpr ${dpr}: el zoom ${zoom} no está en la escalera CSS`,
       );
 
       const snapped = snapCamera({ x: 1013.4, y: 861.7, zoom: raw }, world, viewport, dpr);
       close(snapped.zoom, zoom, `el snap de cámara conserva el zoom (dpr ${dpr})`);
       assert.ok(Number.isInteger(snapped.x), `x entera en reposo (dpr ${dpr}): ${snapped.x}`);
       assert.ok(Number.isInteger(snapped.y), `y entera en reposo (dpr ${dpr}): ${snapped.y}`);
-      assert.ok(isIntegral(snapped.x * zoom * dpr), `desplazamiento x en píxeles de dispositivo (dpr ${dpr})`);
-      assert.ok(isIntegral(snapped.y * zoom * dpr), `desplazamiento y en píxeles de dispositivo (dpr ${dpr})`);
+      // Integral device placement is only possible when the ladder factor
+      // itself is an integral number of device pixels per art pixel.
+      if (isIntegral(zoom * dpr)) {
+        assert.ok(isIntegral(snapped.x * zoom * dpr), `desplazamiento x en píxeles de dispositivo (dpr ${dpr})`);
+        assert.ok(isIntegral(snapped.y * zoom * dpr), `desplazamiento y en píxeles de dispositivo (dpr ${dpr})`);
+      }
       assert.ok(snapped.x >= 0 && snapped.x <= Math.floor(world.width - viewport.width / zoom));
       assert.ok(snapped.y >= 0 && snapped.y <= Math.floor(world.height - viewport.height / zoom));
     }
   }
 
-  // dpr 2 allows half steps; dpr 1 keeps whole ones.
-  close(snapZoom(1.5, 2), 1.5, 'dpr 2 permite medios pasos');
-  close(snapZoom(1.5, 1), 2, 'dpr 1 redondea al paso entero');
-  close(snapZoom(1.0, 1.5), 4 / 3, 'dpr 1.5 usa la escala de dispositivo más pequeña');
+  // The owner's regression: on a fractional dpr, zooming out from 1.6/2.4 must
+  // reach exactly 1, not snap straight back to the narrowest device scale.
+  close(snapZoom(1.1, 1.25), 1, 'dpr 1.25: 1,1 se asienta en 1');
+  close(snapZoom(1.5, 1.5), 1.5, 'dpr 1.5: 1,5 es un reposo válido');
+  close(snapZoom(2.9, 1.5), 3, 'dpr 1.5: 2,9 se asienta en 3');
 });
 
-test('keyboard zoom steps land on the same integral scale', () => {
+test('repeated zoom-out reaches 1 and repeated zoom-in reaches 3 on every dpr', () => {
+  const focal = { x: viewport.width / 3, y: viewport.height / 2 };
+  const devicePixelRatios = [1, 1.25, 1.5, 2, 3];
+
+  for (const dpr of devicePixelRatios) {
+    let camera: Camera = { x: 900, y: 300, zoom: MAX_ZOOM };
+    for (let step = 0; step < 24; step += 1) {
+      camera = snapCamera(
+        zoomAt(camera, focal, camera.zoom * 0.8, world, viewport),
+        world,
+        viewport,
+        dpr,
+      );
+    }
+    close(camera.zoom, MIN_ZOOM, `dpr ${dpr}: la rueda hacia fuera llega a 1`);
+
+    camera = { x: 900, y: 300, zoom: MIN_ZOOM };
+    for (let step = 0; step < 24; step += 1) {
+      camera = snapCamera(
+        zoomAt(camera, focal, camera.zoom * 1.3, world, viewport),
+        world,
+        viewport,
+        dpr,
+      );
+    }
+    close(camera.zoom, MAX_ZOOM, `dpr ${dpr}: la rueda hacia dentro llega a 3`);
+  }
+});
+
+test('from any camera at any zoom, every corner of the world is reachable and in bounds', () => {
+  const starts = [
+    { x: 0, y: 0 },
+    { x: 3599, y: 1743 },
+    { x: 1800, y: 872 },
+    { x: 0, y: 1743 },
+  ];
+
+  for (const zoom of ZOOM_LADDER) {
+    const maxX = Math.max(0, world.width - viewport.width / zoom);
+    const maxY = Math.max(0, world.height - viewport.height / zoom);
+    for (const start of starts) {
+      const base = clampCamera({ ...start, zoom }, world, viewport);
+
+      const topLeft = panBy(base, { x: 1_000_000, y: 1_000_000 }, world, viewport);
+      close(topLeft.x, 0, `zoom ${zoom}: esquina noroeste x`);
+      close(topLeft.y, 0, `zoom ${zoom}: esquina noroeste y`);
+
+      const bottomRight = panBy(base, { x: -1_000_000, y: -1_000_000 }, world, viewport);
+      close(bottomRight.x, maxX, `zoom ${zoom}: esquina sureste x`);
+      close(bottomRight.y, maxY, `zoom ${zoom}: esquina sureste y`);
+
+      for (const camera of [topLeft, bottomRight]) {
+        assert.ok(camera.x >= 0 && camera.x <= maxX, `zoom ${zoom}: cámara x fuera de límites`);
+        assert.ok(camera.y >= 0 && camera.y <= maxY, `zoom ${zoom}: cámara y fuera de límites`);
+        close(camera.zoom, zoom, `zoom ${zoom}: el arrastre no cambia el zoom`);
+      }
+    }
+  }
+});
+
+test('the coast band stays reachable at every zoom and zoom-out never re-frames the view', () => {
+  const coast = { minY: 1140, maxY: 1215 };
+
+  for (const zoom of ZOOM_LADDER) {
+    const visibleHeight = viewport.height / zoom;
+    const maxY = Math.max(0, world.height - visibleHeight);
+
+    // The clamp leaves a window in which the coast is visible: it can never
+    // pin the camera on an inland-only range.
+    const lowest = Math.min(coast.maxY, maxY);
+    const highest = Math.max(0, coast.minY - visibleHeight);
+    assert.ok(lowest >= highest, `zoom ${zoom}: clampAxis no deja ver la costa`);
+
+    // Panning from the inland top-left corner down to the coast works.
+    const inland = clampCamera({ x: 0, y: 0, zoom }, world, viewport);
+    const targetY = Math.min(coast.maxY, maxY);
+    const panned = panBy(inland, { x: 0, y: (inland.y - targetY) * zoom }, world, viewport);
+    assert.ok(panned.y <= coast.maxY, `zoom ${zoom}: la cámara quedó por debajo de la costa`);
+    assert.ok(
+      panned.y + visibleHeight >= coast.minY,
+      `zoom ${zoom}: panear a la costa no la deja en pantalla`,
+    );
+
+    // Zooming out must never re-frame the view by itself: what you are
+    // looking at stays where it is. The inland point below keeps its centre.
+    const midInland = clampCamera({ x: 1800, y: 400, zoom }, world, viewport);
+    const inlandZoomOut = zoomAt(midInland, { x: viewport.width / 2, y: viewport.height / 2 }, midInland.zoom / 2, world, viewport);
+    const before = screenToWorld(midInland, { x: viewport.width / 2, y: viewport.height / 2 });
+    const after = screenToWorld(inlandZoomOut, { x: viewport.width / 2, y: viewport.height / 2 });
+    close(after.x, before.x, `zoom ${zoom}: alejar movió el centro en x`);
+    close(after.y, before.y, `zoom ${zoom}: alejar movió el centro en y`);
+  }
+});
+
+test('keyboard zoom steps land on the same CSS ladder', () => {
   const centre = { x: viewport.width / 2, y: viewport.height / 2 };
   const base: Camera = { x: 972, y: 787, zoom: 1 };
 

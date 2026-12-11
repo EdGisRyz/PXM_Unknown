@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { destinationsFromAnchors, googleMapsUrl } from './destinations.ts';
+import { centralDestination, destinationsFromAnchors, googleMapsUrl } from './destinations.ts';
 import type { WorldPackageAnchor } from './types.ts';
 
 const anchors: WorldPackageAnchor[] = [
@@ -35,7 +35,8 @@ test('every manifest anchor becomes one keyboard-reachable destination, in order
     assert.equal(destination.lat, anchor.lat, 'la latitud es el ancla del manifiesto');
     assert.equal(destination.lon, anchor.lon, 'la longitud es el ancla del manifiesto');
     assert.ok(destination.category.length > 0, `categoría vacía en ${destination.id}`);
-    assert.ok(destination.categoryLabel.length > 0, `etiqueta de categoría vacía en ${destination.id}`);
+    assert.ok(destination.typeLabel.length > 0, `etiqueta de tipo vacía en ${destination.id}`);
+    assert.ok(destination.description.length > 0, `descripción vacía en ${destination.id}`);
   }
 });
 
@@ -46,13 +47,13 @@ test('the editorial layer marks the approximations "por verificar"', () => {
   const swing = byId.get('swing');
   assert.ok(swing);
   assert.equal(swing.verification.status, 'pendiente');
-  assert.match(swing.verification.note, /por verificar/i);
-  assert.equal(swing.categoryLabel, 'Fotografía · Playa');
+  assert.match(swing.positionNote, /por verificar/i);
+  assert.equal(swing.typeLabel, 'Fotografía');
 
   const arch = byId.get('arch');
   assert.ok(arch);
   assert.equal(arch.verification.status, 'pendiente');
-  assert.match(arch.verification.note, /Punta de Zicatela/);
+  assert.match(arch.positionNote, /Punta de Zicatela/);
 
   // Nothing in the catalog claims to be verified: the baked package is an
   // approximation for the Zicatela corridor and was never surveyed.
@@ -85,8 +86,59 @@ test('an anchor without an editorial entry still renders with neutral copy', () 
   ]);
   assert.ok(unknown);
   assert.equal(unknown.name, 'Rincón sin catalogar');
-  assert.equal(unknown.categoryLabel, 'Destino');
+  assert.equal(unknown.typeLabel, 'Destino');
   assert.equal(unknown.verification.status, 'pendiente');
-  assert.match(unknown.verification.note, /por verificar/i);
+  assert.match(unknown.positionNote, /por verificar/i);
   assert.equal(unknown.verification.source, 'sin ficha editorial');
+});
+
+test('the manifest shoreline travels with the destination and falls back to the marker', () => {
+  const [withShore] = destinationsFromAnchors([
+    {
+      id: 'swing',
+      name: 'Columpios Zicatela',
+      lat: 15.85337,
+      lon: -97.05599,
+      s_m: 616.11,
+      d_m: 44.313,
+      x: 865.238,
+      y: 1155.695,
+      shore: { x: 865.238, y: 1192.918 },
+    },
+  ]);
+  assert.ok(withShore);
+  assert.deepEqual(withShore.shore, { x: 865.238, y: 1192.918 }, 'la orilla es la del manifiesto');
+  assert.deepEqual(withShore.point, { x: 865.238, y: 1155.695 }, 'la ficha sigue anclada al marcador');
+
+  // Packages baked before the shoreline field existed still work: the explorer
+  // simply stands on the marker.
+  const [withoutShore] = destinationsFromAnchors([
+    { id: 'rock', name: 'Piedra de la Iguana', lat: 15.84997, lon: -97.05386, s_m: 1061.923, d_m: 53.682, x: 1248.192, y: 1140.274 },
+  ]);
+  assert.ok(withoutShore);
+  assert.deepEqual(withoutShore.shore, withoutShore.point, 'sin orilla, de pie sobre el ancla');
+});
+
+test('the first camera frames the destination nearest the corridor centre', () => {
+  const destinations = destinationsFromAnchors(anchors);
+  const central = centralDestination(destinations);
+  assert.ok(central);
+  assert.equal(central.id, 'club', 'el centro del corredor no puede quedarse sin destinos');
+
+  const mean = destinations.reduce(
+    (accumulator, destination) => ({
+      x: accumulator.x + destination.point.x / destinations.length,
+      y: accumulator.y + destination.point.y / destinations.length,
+    }),
+    { x: 0, y: 0 },
+  );
+  for (const destination of destinations) {
+    assert.ok(
+      Math.hypot(central.point.x - mean.x, central.point.y - mean.y) <=
+        Math.hypot(destination.point.x - mean.x, destination.point.y - mean.y) + 1e-9,
+      `${destination.id} está más cerca del centro que ${central.id}`,
+    );
+  }
+
+  assert.equal(centralDestination([]), null);
 });

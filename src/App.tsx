@@ -1,6 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 import { WorldMap } from './world/WorldMap.tsx';
+import { buildStampLabel } from './buildStamp.ts';
+import {
+  LIGHT_MODES,
+  LIGHT_MODE_LABELS,
+  browserLightModeStore,
+  lightModeForKey,
+  readLightMode,
+  storeLightMode,
+  type LightMode,
+} from './world/lightMode.ts';
 import { loadWorldPackage } from './world/worldPackage.ts';
 import type { WorldPackage } from './world/types.ts';
 
@@ -11,6 +22,11 @@ type LoadState =
 
 export default function App() {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  // Session preference: the light mode survives a reload, not the browser.
+  const [lightMode, setLightMode] = useState<LightMode>(() =>
+    readLightMode(browserLightModeStore()),
+  );
+  const lightButtons = useRef<Map<LightMode, HTMLButtonElement>>(new Map());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -26,12 +42,51 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
+  const chooseLightMode = (mode: LightMode) => {
+    setLightMode(mode);
+    storeLightMode(browserLightModeStore(), mode);
+  };
+
+  // Arrows walk the segmented group, Home/End jump to its ends; every button
+  // stays a plain button with aria-pressed, so Enter/Space keep working.
+  const handleLightKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const next = lightModeForKey(event.key, lightMode);
+    if (!next) return;
+    event.preventDefault();
+    chooseLightMode(next);
+    lightButtons.current.get(next)?.focus();
+  };
+
   return (
     <div className="app">
       <header className="app__header">
         <div className="app__brand">
           <h1 className="app__title">PXM Explorer</h1>
           <p className="app__tagline">Mapa ilustrado de la costa de Zicatela · Puerto Escondido, Oaxaca</p>
+        </div>
+
+        <div
+          className="light-modes"
+          role="group"
+          aria-label="Modo de luz del mapa"
+          onKeyDown={handleLightKeyDown}
+        >
+          {LIGHT_MODES.map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              className="light-modes__option"
+              aria-pressed={lightMode === mode}
+              title={`Modo de luz: ${LIGHT_MODE_LABELS[mode]}`}
+              ref={(element) => {
+                if (element) lightButtons.current.set(mode, element);
+                else lightButtons.current.delete(mode);
+              }}
+              onClick={() => chooseLightMode(mode)}
+            >
+              {LIGHT_MODE_LABELS[mode]}
+            </button>
+          ))}
         </div>
 
         <div className="lang" role="group" aria-label="Idioma">
@@ -63,15 +118,24 @@ export default function App() {
           </p>
         ) : null}
 
-        {state.status === 'ready' ? <WorldMap world={state.world} /> : null}
+        {state.status === 'ready' ? (
+          <WorldMap world={state.world} lightMode={lightMode} />
+        ) : null}
       </main>
 
       <footer className="app__footer">
         <p className="app__hint">
-          Arrastra para mover el mapa · rueda o pellizco para acercar · <kbd>+</kbd> / <kbd>−</kbd> con el teclado
+          Arrastra para mover el mapa · rueda o pellizco para acercar · riel inferior o <kbd>+</kbd> / <kbd>−</kbd> para recorrer la costa · toca un nombre para abrir su ficha · arriba a la derecha, Día · Atardecer · Noche
         </p>
         <p className="app__disclaimer">
-          Mapa ilustrado del corredor de Zicatela. Las ubicaciones de los destinos están por verificar.
+          Mapa ilustrado del corredor de Zicatela. Las posiciones son la proyección de coordenadas
+          levantadas; el georreferenciado del corredor tiene un margen de decenas de metros.
+        </p>
+        <p
+          className="app__build"
+          title="Identificador de la compilación en pantalla; cambia con cada compilación o reinicio del servidor de desarrollo"
+        >
+          {buildStampLabel()}
         </p>
       </footer>
     </div>
