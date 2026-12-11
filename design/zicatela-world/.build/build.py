@@ -9,23 +9,23 @@ regenerated as::
 
     <terrain atlas, base64 data URI + tile index>
     <prop kit, base64 data URI + prop index>
-    <beach fauna kit, base64 data URI + fauna index + placements>
     <people kit, base64 data URI + people index + placements>
     <src/common.js>
     <src/b0N.js>
     })();
 
-The three approved atlases (art/out/tiles.png + tiles.json,
-art/out/props.png + props.json, art/out/fauna.png + fauna.json +
-fauna-placements.json and art/out/people.png + people.json +
-people-placements.json) are inlined into that script so each board stays one
-self-contained file with no external request. The prop index keeps the atlas
-rect plus the ground anchor of every prop, so the painter can sample the kit
-without reading props.json at runtime. The fauna index does the same for one
-frame of every animal, and the placement table says where each one stands in
-the painter's (s, d) metres, so the boards need no hand-typed coordinates. The
-people kit travels identically (one frame per figure plus its placement), so a
-bather and a sunbather land on the same metre on every board.
+The two atlases the boards paint from (art/out/tiles.png + tiles.json and
+art/out/props.png + props.json) and the people kit (art/out/people.png +
+people.json + people-placements.json) are inlined into that script so each
+board stays one self-contained file with no external request. The prop index
+keeps the atlas rect plus the ground anchor of every prop, so the painter can
+sample the kit without reading props.json at runtime. The people kit travels
+identically (one frame per figure plus its placement), so a bather and a
+sunbather land on the same metre on every board.
+
+The fauna kit is deliberately NOT inlined: every animal is drawn at runtime by
+the app over the baked world (`src/world/fauna.ts`, emitted by bake.py), because
+a still animal disappears into the fields. See src/common.js.
 
 With no arguments the boards are written to .build/preview/ and the repo boards
 are left untouched; pass --write to update the three repo boards.
@@ -115,62 +115,11 @@ def read_props():
     return payload, cells
 
 
-def read_fauna():
-    """Return the fauna kit as (base64 payload, cells, placements, size).
-
-    A fauna entry keeps one FRAME rect; the frames of an animation sit side by
-    side from `x` on a stride of `w`. The painter gets the frame-local anchor,
-    so it can address any frame without knowing the atlas layout.
-    """
-    png = (ART / "fauna.png").read_bytes()
-    index = json.loads((ART / "fauna.json").read_text(encoding="utf-8"))
-    table = json.loads((ART / "fauna-placements.json").read_text(encoding="utf-8"))
-
-    if png[:8] != b"\x89PNG\r\n\x1a\n" or png[12:16] != b"IHDR":
-        raise SystemExit("art/out/fauna.png: not a PNG")
-    width, height = struct.unpack(">II", png[16:24])
-    colour = png[25]
-    if colour != 6:
-        raise SystemExit(f"art/out/fauna.png: expected an RGBA atlas, found colour type {colour}")
-
-    cells = {}
-    for entry in index["props"]:
-        pid = entry["id"]
-        x, y, w, h = (int(entry[k]) for k in ("x", "y", "w", "h"))
-        frames = int(entry["frames"])
-        if frames < 1:
-            raise SystemExit(f"art/out/fauna.json: {pid} has no frames")
-        ax, ay = int(entry["anchorX"]) - x, int(entry["anchorY"]) - y
-        if not (0 <= x and x + w * frames <= width and 0 <= y and y + h <= height):
-            raise SystemExit(f"art/out/fauna.json: {pid} falls outside the atlas")
-        if not (0 <= ax < w and 0 <= ay < h):
-            raise SystemExit(f"art/out/fauna.json: {pid} anchor outside its own frame")
-        cells[pid] = [x, y, w, h, ax, ay, frames]
-    if not cells:
-        raise SystemExit("art/out/fauna.json: no fauna")
-
-    placements = []
-    for entry in table["placements"]:
-        pid = entry["id"]
-        if pid not in cells:
-            raise SystemExit(f"art/out/fauna-placements.json: unknown fauna {pid}")
-        placements.append([pid, float(entry["s"]), float(entry["d"]),
-                           int(entry["frame"]), float(entry["phase"]),
-                           bool(entry["animated"]),
-                           str(entry.get("place", ""))])
-    if not placements:
-        raise SystemExit("art/out/fauna-placements.json: no placements")
-
-    payload = base64.b64encode(png).decode("ascii")
-    return payload, cells, placements, (width, height)
-
-
 def read_people():
     """Return the people kit as (base64 payload, cells, placements, size).
 
-    The people kit follows the fauna contract exactly: one frame rect per id,
-    the frames side by side from `x` on a stride of `w`, and a placement table
-    in the painter's (s, d) metres.
+    The people kit follows the same one-frame-per-id, frames-side-by-side
+    contract the fauna kit uses, placed in the painter's (s, d) metres.
     """
     png = (ART / "people.png").read_bytes()
     index = json.loads((ART / "people.json").read_text(encoding="utf-8"))
@@ -235,22 +184,6 @@ def props_module(payload, cells, width, height):
     )
 
 
-def fauna_module(payload, cells, width, height, placements):
-    index = json.dumps(cells, sort_keys=True, separators=(",", ":"))
-    table = json.dumps(placements, separators=(",", ":"))
-    return (
-        "/* ---- approved beach fauna kit, inlined by .build/build.py ----\n"
-        f"   art/out/fauna.png · {len(cells)} animals on {width}x{height} px, base64 PNG\n"
-        "   FAUNA_INDEX: id -> [x, y, w, h, anchorX, anchorY, frames] (one frame;\n"
-        "   frame i sits at x + i*w). FAUNA_PLACEMENTS: [id, s, d, frame, phase,\n"
-        "   animated, place] in the painter's metres; `place`, when set, names\n"
-        "   a bay anchor and makes `s` an offset from it. ---- */\n"
-        f'var FAUNA_URI="data:image/png;base64,{payload}";\n'
-        f"var FAUNA_INDEX={index};\n"
-        f"var FAUNA_PLACEMENTS={table};\n"
-    )
-
-
 def people_module(payload, cells, width, height, placements):
     index = json.dumps(cells, sort_keys=True, separators=(",", ":"))
     table = json.dumps(placements, separators=(",", ":"))
@@ -267,14 +200,14 @@ def people_module(payload, cells, width, height, placements):
     )
 
 
-def assemble(board, tail_name, atlas, props, fauna, people):
+def assemble(board, tail_name, atlas, props, people):
     html = (ROOT / board).read_text(encoding="utf-8")
     blocks = SCRIPT_RE.findall(html)
     if len(blocks) != 1:
         raise SystemExit(f"{board}: expected exactly one <script> block, found {len(blocks)}")
     common = (HERE / "src" / "common.js").read_text(encoding="utf-8")
     tail = (HERE / "src" / tail_name).read_text(encoding="utf-8")
-    script = PRELUDE + atlas + props + fauna + people + common + "\n" + tail + POSTLUDE
+    script = PRELUDE + atlas + props + people + common + "\n" + tail + POSTLUDE
     new_html, count = SCRIPT_RE.subn(
         lambda m: "<script>\n" + script + "</script>", html, count=1
     )
@@ -296,10 +229,6 @@ def main(argv):
     prop_payload, cells = read_props()
     props = props_module(prop_payload, cells, prop_w, prop_h)
 
-    fauna_png = (ART / "fauna.png").read_bytes()
-    fauna_payload, fauna_cells, placements, (fauna_w, fauna_h) = read_fauna()
-    fauna = fauna_module(fauna_payload, fauna_cells, fauna_w, fauna_h, placements)
-
     people_png = (ART / "people.png").read_bytes()
     people_payload, people_cells, people_places, (people_w, people_h) = read_people()
     people = people_module(people_payload, people_cells, people_w, people_h, people_places)
@@ -308,24 +237,21 @@ def main(argv):
     out_dir.mkdir(parents=True, exist_ok=True)
 
     for board, tail_name in BOARDS:
-        new_html = assemble(board, tail_name, atlas, props, fauna, people)
+        new_html = assemble(board, tail_name, atlas, props, people)
         target = out_dir / board
         target.write_text(new_html, encoding="utf-8")
         where = target.relative_to(ROOT.parent)
         print(f"{'wrote' if write else 'previewed'} {where}")
 
-    animated = sum(1 for p in placements if p[5])
     people_animated = sum(1 for p in people_places if p[5])
     print(
         f"inlined atlases: tiles {len(payload)} B base64, "
         f"props {len(prop_payload)} B base64 for {len(cells)} cut-outs "
         f"({len(prop_png)} B PNG), "
-        f"fauna {len(fauna_payload)} B base64 for {len(fauna_cells)} animals "
-        f"({len(fauna_png)} B PNG) and {len(placements)} placements "
-        f"({animated} animated), "
         f"people {len(people_payload)} B base64 for {len(people_cells)} figures "
         f"({len(people_png)} B PNG) and {len(people_places)} placements "
-        f"({people_animated} animated)"
+        f"({people_animated} animated). The fauna kit is runtime-only: no "
+        f"animal is baked into the boards."
     )
     if not write:
         print("no board touched; rerun with --write to update design/zicatela-world/")

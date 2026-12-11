@@ -31,10 +31,10 @@ import {
 } from './hero.ts';
 import { destinationsFromAnchors } from './destinations.ts';
 import {
-  FAUNA_ANIMATED,
   FAUNA_ATLAS_SIZE,
   FAUNA_FRAME_MS,
   FAUNA_KINDS,
+  FAUNA_PLACEMENTS,
   PEOPLE_ANIMATED,
   PEOPLE_ATLAS_SIZE,
   PEOPLE_FRAME_MS,
@@ -44,6 +44,8 @@ import {
 import {
   createFaunaAnimator,
   faunaFrameAt,
+  faunaGroundPoint,
+  faunaPlacementFrame,
   faunaPoseAt,
   faunaWorldRect,
   type FaunaSprite,
@@ -405,27 +407,105 @@ test('fauna repaints only when the frame changes; reduced motion paints once', (
   assert.deepEqual(still, [0]);
 });
 
-test('the generated fauna table stays inside the world and is animated', () => {
-  assert.equal(FAUNA_ANIMATED.length, 18, 'diez animales de playa y ocho gallinas');
-  const kinds = [...new Set(FAUNA_ANIMATED.map((placement) => placement.kind))].sort();
+// The owner's ranges, in LOD-0 art px: a cow is already ~30 m long at this
+// scale, so motion is what makes it findable and the radius stays small so no
+// animal can leave its plot. The beach kinds get the smallest discs that still
+// read as movement: a crab lives right on the tide line.
+const FAUNA_RADIUS: Readonly<Record<string, readonly [number, number]>> = {
+  'inland.vaca': [10, 18],
+  'inland.caballo': [10, 18],
+  'inland.chivo': [8, 14],
+  'inland.burro': [8, 14],
+  'inland.perro': [4, 8],
+  'fauna.perro.pie': [4, 8],
+  'fauna.perro.echado': [4, 8],
+  'inland.gallina': [2, 4],
+  'fauna.pelicano.posado': [2, 4],
+  'fauna.gaviota.posada': [2, 6],
+  'fauna.iguana.roca': [2, 6],
+  'fauna.tortuga': [2, 4],
+  'fauna.cangrejo': [2, 4],
+  'fauna.pelicano.vuelo': [4, 9],
+  'fauna.gaviota.vuelo': [4, 9],
+};
+
+/** [kind, x, y, radius]: the measured fence clearance, encoded as data. */
+const FAUNA_RADIUS_CAPS: ReadonlyArray<readonly [string, number, number, number]> = [
+  ['inland.vaca', 3423, 558, 5],
+];
+
+test('the generated fauna table carries every animal, home point and wander', () => {
+  assert.equal(FAUNA_PLACEMENTS.length, 56, '28 animales de playa y 28 de campo');
+  const kinds = [...new Set(FAUNA_PLACEMENTS.map((placement) => placement.kind))].sort();
   assert.deepEqual(kinds, [
     'fauna.cangrejo',
+    'fauna.gaviota.posada',
     'fauna.gaviota.vuelo',
+    'fauna.iguana.roca',
+    'fauna.pelicano.posado',
     'fauna.pelicano.vuelo',
+    'fauna.perro.echado',
+    'fauna.perro.pie',
+    'fauna.tortuga',
+    'inland.burro',
+    'inland.caballo',
+    'inland.chivo',
     'inland.gallina',
+    'inland.perro',
+    'inland.vaca',
   ]);
 
-  for (const placement of FAUNA_ANIMATED) {
+  for (const placement of FAUNA_PLACEMENTS) {
     const kind = FAUNA_KINDS[placement.kind];
     assert.ok(kind, `falta la especie ${placement.kind}`);
-    assert.equal(kind.animated, true, `${placement.kind} debería ser animado`);
-    assert.ok(kind.frames > 1, `${placement.kind} necesita más de un fotograma`);
     assert.ok(
       kind.atlasX + kind.frameWidth * kind.frames <= FAUNA_ATLAS_SIZE.width &&
         kind.atlasY + kind.frameHeight <= FAUNA_ATLAS_SIZE.height,
       `${placement.kind} se sale del atlas`,
     );
     assert.ok(placement.phase >= 0 && placement.phase < 1, `fase fuera de 0..1`);
+    assert.ok(
+      Number.isInteger(placement.frame) &&
+        (placement.frame as number) >= 0 &&
+        (placement.frame as number) < kind.frames,
+      `${placement.kind}: fotograma fuera del atlas`,
+    );
+    assert.equal(typeof placement.animated, 'boolean', `${placement.kind}: falta animated`);
+    assert.ok((placement.frameMs as number) > 0, `${placement.kind}: falta el periodo`);
+
+    // Every animal carries a wander plan: radius small, cycle in tens of
+    // seconds, three periods that cannot march together.
+    const wander = placement.wander;
+    assert.ok(wander, `${placement.kind}: sin plan de paseo`);
+    const [minRadius, maxRadius] = FAUNA_RADIUS[placement.kind] ?? [0, 0];
+    // One placement is deliberately below its kind's range: the yard cow at
+    // (3423, 558) stands 6.7 px from a fence section, so bake.py caps its disc
+    // at 5 px and it can never be seen crossing the fence. Nothing else may be
+    // capped, and nothing may ever exceed the owner's range.
+    const cap = FAUNA_RADIUS_CAPS.find(
+      ([kind, x, y]) => kind === placement.kind && x === placement.x && y === placement.y,
+    );
+    if (cap) {
+      assert.equal(wander.radius, cap[3], `${placement.kind}: el radio capado cambió`);
+    } else {
+      assert.ok(
+        wander.radius >= minRadius && wander.radius <= maxRadius,
+        `${placement.kind}: radio ${wander.radius} fuera de ${minRadius}..${maxRadius}`,
+      );
+    }
+    assert.ok(
+      wander.orbitMs >= 15000 && wander.orbitMs <= 65000,
+      `${placement.kind}: órbita ${wander.orbitMs} ms no son decenas de segundos`,
+    );
+    assert.ok(
+      wander.orbitMs > wander.driftMs && wander.driftMs > wander.swayMs,
+      `${placement.kind}: los periodos deben ser inconmensurables y distintos`,
+    );
+    assert.ok(
+      wander.phaseA >= 0 && wander.phaseA < 1 && wander.phaseB >= 0 && wander.phaseB < 1,
+      `${placement.kind}: fases del paseo fuera de 0..1`,
+    );
+
     const rect = faunaWorldRect(kind, placement);
     assert.ok(
       rect.x >= 0 &&
@@ -434,15 +514,140 @@ test('the generated fauna table stays inside the world and is animated', () => {
         rect.y + rect.height <= world.height,
       `${placement.kind} en ${placement.x},${placement.y} se sale del mundo`,
     );
+    // The whole wander disc, not just the home point, stays inside the world.
+    assert.ok(
+      placement.x - wander.radius >= 0 &&
+        placement.y - wander.radius >= 0 &&
+        placement.x + wander.radius < world.width &&
+        placement.y + wander.radius < world.height,
+      `${placement.kind}: el paseo se sale del mundo`,
+    );
   }
 
-  // Per sprite kind, the phases are not all identical: they do not march.
+  // Every kind has a decided radius: a new species cannot slip in without one.
+  assert.deepEqual(Object.keys(FAUNA_RADIUS).sort(), kinds);
+
+  // Per sprite kind, the wander phases are not all identical: they do not march.
   for (const kind of kinds) {
-    const phases = FAUNA_ANIMATED.filter((placement) => placement.kind === kind).map(
-      (placement) => placement.phase,
-    );
-    assert.ok(new Set(phases).size > 1, `${kind}: fases idénticas`);
+    const kinded = FAUNA_PLACEMENTS.filter((placement) => placement.kind === kind);
+    if (kinded.length < 2) continue; // a lone donkey has nothing to march with
+    const trail = kinded.map((placement) => placement.wander?.phaseA);
+    assert.ok(new Set(trail).size > 1, `${kind}: fases idénticas`);
   }
+});
+
+test('every animal wanders inside its home radius, for every kind and placement', () => {
+  for (const placement of FAUNA_PLACEMENTS) {
+    const wander = placement.wander;
+    assert.ok(wander, `${placement.kind}: sin plan de paseo`);
+    let near = Infinity;
+    let far = 0;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let t = 0; t <= 180_000; t += 250) {
+      const point = faunaGroundPoint(placement, t, false);
+      assert.ok(
+        Number.isFinite(point.x) && Number.isFinite(point.y),
+        `${placement.kind}: punto no finito en t=${t}`,
+      );
+      const distance = Math.hypot(point.x - placement.x, point.y - placement.y);
+      assert.ok(
+        distance <= wander.radius + 1e-9,
+        `${placement.kind} en t=${t}: ${distance.toFixed(2)} px del hogar, radio ${wander.radius}`,
+      );
+      near = Math.min(near, distance);
+      far = Math.max(far, distance);
+      minX = Math.min(minX, point.x);
+      maxX = Math.max(maxX, point.x);
+      minY = Math.min(minY, point.y);
+      maxY = Math.max(maxY, point.y);
+    }
+    // It really uses the disc (not a jitter in one pixel) and it comes back
+    // near its home point (the pause to graze).
+    assert.ok(far > wander.radius * 0.4, `${placement.kind}: apenas se mueve`);
+    assert.ok(near < wander.radius * 0.6, `${placement.kind}: nunca se detiene`);
+    assert.ok(maxX - minX > 0.5 && maxY - minY > 0.5, `${placement.kind}: solo se mueve en un eje`);
+  }
+});
+
+test('the wander is a pure function of time and does not move a herd in lockstep', () => {
+  for (const placement of FAUNA_PLACEMENTS) {
+    for (const time of [0, 1234, 30_000, 123_456.75]) {
+      assert.deepEqual(
+        faunaGroundPoint(placement, time, false),
+        faunaGroundPoint(placement, time, false),
+        `${placement.kind}: el mismo tiempo da otro punto`,
+      );
+    }
+    assert.notDeepEqual(
+      faunaGroundPoint(placement, 30_000, false),
+      faunaGroundPoint(placement, 30_001, false),
+      `${placement.kind}: no se mueve entre dos instantes`,
+    );
+  }
+
+  // Same kind, same instant: every animal is somewhere different.
+  const byKind = new Map<string, string[]>();
+  for (const placement of FAUNA_PLACEMENTS) {
+    const point = faunaGroundPoint(placement, 47_000, false);
+    const key = `${(point.x - placement.x).toFixed(3)},${(point.y - placement.y).toFixed(3)}`;
+    byKind.set(placement.kind, [...(byKind.get(placement.kind) ?? []), key]);
+  }
+  for (const [kind, keys] of byKind) {
+    assert.equal(new Set(keys).size, keys.length, `${kind}: dos animales con el mismo desfase`);
+  }
+
+  // The home point is untouched as data: the animal is placed around it.
+  for (const placement of FAUNA_PLACEMENTS) {
+    const point = faunaGroundPoint(placement, 123_456.75, false);
+    assert.ok(point.x !== placement.x || point.y !== placement.y);
+  }
+});
+
+test('reduced motion pins every animal to its home point and its pose', () => {
+  for (const placement of FAUNA_PLACEMENTS) {
+    const kind = FAUNA_KINDS[placement.kind];
+    assert.ok(kind, `falta la especie ${placement.kind}`);
+    for (const time of [0, 1_000, 61_000]) {
+      assert.deepEqual(
+        faunaGroundPoint(placement, time, true),
+        { x: placement.x, y: placement.y },
+        `${placement.kind}: se movió con movimiento reducido`,
+      );
+    }
+    assert.equal(
+      faunaPlacementFrame(placement, kind, 5_000, true, placement.frameMs),
+      placement.animated ? 0 : placement.frame,
+      `${placement.kind}: fotograma distinto con movimiento reducido`,
+    );
+  }
+});
+
+test('a still animal holds its authored pose; an animated one cycles', () => {
+  const still = FAUNA_PLACEMENTS.filter((placement) => placement.animated === false);
+  assert.equal(still.length, 38, '38 animales posados y 18 animados');
+  for (const placement of still) {
+    const kind = FAUNA_KINDS[placement.kind];
+    assert.ok(kind, `falta la especie ${placement.kind}`);
+    for (const time of [0, 1_000, 999_999]) {
+      assert.equal(
+        faunaPlacementFrame(placement, kind, time, false, placement.frameMs),
+        placement.frame,
+        `${placement.kind}: un animal posado no cambia de pose`,
+      );
+    }
+  }
+
+  const hen = FAUNA_PLACEMENTS.find((placement) => placement.kind === 'inland.gallina');
+  assert.ok(hen, 'falta una gallina');
+  const kind = FAUNA_KINDS['inland.gallina'];
+  assert.ok(kind, 'falta la gallina');
+  const steps = [0, 599, 600, 1200, 1800].map((time) =>
+    faunaPlacementFrame({ ...hen, phase: 0 }, kind, time, false, hen.frameMs),
+  );
+  assert.deepEqual(steps, [0, 0, 1, 2, 0], 'la gallina picotea en su reloj de 600 ms');
 });
 
 // ------------------------------------------------------------------ inland --
@@ -450,7 +655,7 @@ test('the generated fauna table stays inside the world and is animated', () => {
 // the same scheduler as the coast, but on its own slower clock: a hen feeding
 // should not flicker like a crab.
 test('the inland hens are animated and peck on their own 600 ms clock', () => {
-  const hens = FAUNA_ANIMATED.filter((placement) => placement.kind === 'inland.gallina');
+  const hens = FAUNA_PLACEMENTS.filter((placement) => placement.kind === 'inland.gallina');
   assert.equal(hens.length, 8, 'ocho gallinas en los corrales y los patios');
 
   const kind = FAUNA_KINDS['inland.gallina'];
@@ -494,6 +699,37 @@ test('the inland hens are animated and peck on their own 600 ms clock', () => {
 // ------------------------------------------------------------------ people --
 // The people kit rides the same scheduler with its own atlas and its own,
 // much slower frame period: a couple walking should not flicker like a crab.
+// They are pinned: a person standing or lying still is the pose, and only the
+// animals wander.
+test('the people are pinned: no wander plan, and the same pose at any time', () => {
+  for (const placement of PEOPLE_ANIMATED) {
+    assert.equal(placement.wander, undefined, `${placement.kind}: la gente no pasea`);
+    const kind = PEOPLE_KINDS[placement.kind];
+    assert.ok(kind, `${placement.kind}: clase desconocida`);
+    const sprite: FaunaSprite = {
+      index: 0,
+      kind,
+      placement,
+      atlas: 'people',
+      frameMs: PEOPLE_FRAME_MS,
+    };
+    const view: Size = { width: 400, height: 300 };
+    const camera: Camera = { x: placement.x - 100, y: placement.y - 100, zoom: 1 };
+    const first = faunaPoseAt(sprite, camera, view, 0, false);
+    const later = faunaPoseAt(sprite, camera, view, 90_000, false);
+    assert.deepEqual(
+      { left: later.left, top: later.top },
+      { left: first.left, top: first.top },
+      `${placement.kind}: la gente se movió del sitio`,
+    );
+    assert.deepEqual(
+      { left: first.left, top: first.top },
+      { left: 100 - kind.anchorX, top: 100 - kind.anchorY },
+      `${placement.kind}: no está en su punto`,
+    );
+  }
+});
+
 test('the people table is a separate animated set with its own period', () => {
   assert.equal(PEOPLE_ANIMATED.length, 10, 'diez figuras animadas');
   const kinds = [...new Set(PEOPLE_ANIMATED.map((placement) => placement.kind))].sort();

@@ -40,9 +40,9 @@ npm run sync:world   # explicit re-sync
 | `labels.ts` | Pure label layout: permanent destination names, screen-sized at every zoom, flipped and clamped at the viewport edges, stacked instead of overlapping, reduced to the nearest few on a narrow viewport. Also the chip hit test a tap uses. |
 | `BeachRail.tsx` | The along-shore rail: one tick per destino (hitos are not stops), the camera's position, the km from the north-west end, the two bay cross-zone links, and its pointer/keyboard behaviour. |
 | `hero.ts` | Pure explorer layer: the 32×48 canvas sprite (colour and pixel layout of the board-01 `paintHero`), its four poses (esperar, caminar, pensar, leer), the state machine that drives them and the travel curve. |
-| `fauna.ts` | **Generated, committed.** The animated sprites: for the fauna kit the inlined atlas data URI, one kind per animal (frame size, frames, frame-local anchor, and its own `frameMs` when the kit gives it one) and the eighteen world-anchored placements with their phase offsets — the ten coastal ones plus the eight inland hens; then the same block for the people kit (`PEOPLE_ATLAS`, `PEOPLE_KINDS`, `PEOPLE_ANIMATED`, `PEOPLE_FRAME_MS`), its own atlas and its own slower period. Written by `design/zicatela-world/.build/bake.py` from the two kits' `*.json` + `*-placements.json`, projected through the board-01 frame; never hand-edited. |
-| `faunaAnimation.ts` | Pure sprite scheduler shared by both kits: the frame at time `t` (one step per the sprite's frame period, shifted by the per-sprite phase), the world/screen pose under the camera, and an animator that paints a sprite only when its frame changed and it is on screen. Each sprite carries which atlas it comes from and its period, which the layer takes from `kind.frameMs` when the kind has one. Reduced motion holds frame 0 and starts no timer. |
-| `FaunaLayer.tsx` | The world-anchored sprite canvases over the tiles (eighteen animals and ten people): positioned by the map's draw loop, repainted by one slow timer at native art size, `pointer-events: none`, `aria-hidden`. |
+| `fauna.ts` | **Generated, committed.** Every animal of the world: for the fauna kit the inlined atlas data URI, one kind per animal (frame size, frames, frame-local anchor, and its own `frameMs` when the kit gives it one) and all 56 world-anchored placements — 28 coastal and 28 inland — each with its home point, its authored pose, its frame period and a slow wander plan (`radius`, `orbitMs`, `driftMs`, `swayMs` and two phases). Then the same block for the people kit (`PEOPLE_ATLAS`, `PEOPLE_KINDS`, `PEOPLE_ANIMATED`, `PEOPLE_FRAME_MS`), its own atlas and its own slower period; people carry no wander. Written by `design/zicatela-world/.build/bake.py` from the two kits' `*.json` + `*-placements.json`, projected through the board-01 frame; never hand-edited. |
+| `faunaAnimation.ts` | Pure sprite scheduler shared by both kits: the wander point at time `t` (a bounded, stateless function of the placement — see below), the frame at `t` (still animals hold their authored pose, animated ones step once per their frame period), the world/screen pose under the camera, and an animator that paints a sprite only when its frame changed and it is on screen. A sprite that only moved costs no repaint: the layer moves its canvas with a transform. Reduced motion pins every animal to its home point, holds one frame and starts no timer. |
+| `FaunaLayer.tsx` | The world-anchored sprite canvases over the tiles (56 animals and 10 people): positioned by the map's draw loop and re-placed by one slow timer as the animals wander, repainted only on a frame change, `pointer-events: none`, `aria-hidden`. |
 | `WorldMap.tsx` | Gestures (native pointer drag, two-pointer pinch, wheel, ctrl+wheel, keyboard), viewport measurement, the world-anchored explorer, destination markers and labels, selection state, the thinking/travel timers, the light-mode grade and the rail wiring. |
 | `panGesture.ts` | Pure pan/pinch reducer: per-pointer bookkeeping, the press/drag threshold, the origin rule, and a `pointerup`/`pointercancel` release that cannot leave a stale pointer. Drivable from a test without a DOM. |
 | `pointerListeners.ts` | The native, non-passive `pointerdown/move/up/cancel` attachment on the container, with pointer capture and a `window` fallback when capture is unavailable. |
@@ -60,42 +60,74 @@ The nine beach animals and the six inland farm animals live in
 and the eight figures plus five beach objects live in
 `design/zicatela-world/.build/art/people.py` (one top-down atlas each,
 `.build/art/out/fauna.png` and `.build/art/out/people.png`, both built by the
-same atlas/preview/check pipeline). The painter bakes the static ones into the
-world chunks from a generated placement table, so they y-sort with the props and
-need no runtime cost. Bay placements are pinned to a named bay anchor, because
-each board lays the bay out in its own along-shore frame; the painter resolves
-them through `GEO.bay` and `bake.py` through `BAY_S`.
+same atlas/preview/check pipeline). Bay placements are pinned to a named bay
+anchor, because each board lays the bay out in its own along-shore frame; the
+painter resolves them through `GEO.bay` and `bake.py` through `BAY_S`.
+
+**The painter bakes no animal at all.** It used to bake the 38 still ones, and
+they were invisible: a 26 px cow among 4,600 px of fields is ~30 m long at this
+scale and reads as part of the ground. They cannot be made bigger, so the fix is
+motion: every one of the 56 placements is drawn by `FaunaLayer` over the baked
+world and every one of them wanders slowly around its home point. The baked
+chunks keep the people, the objects and the props exactly as they were (the
+boards no longer even carry the fauna atlas).
 
 The animated families (pelican in flight, gull in flight, crab, the pecking
 hen; the couple walking the shore, the surfer carrying a board, the children
-playing) are left out of the baked world on purpose and drawn by `FaunaLayer`
-over it:
+playing) ride the same layer:
 
-- positions and phases come from `fauna.ts`, which `bake.py` emits from the same
-  placement table the painter uses, so the two layers can never drift apart;
+- home points, poses, frame periods and wander plans come from `fauna.ts`,
+  which `bake.py` emits from the same placement table the painter uses;
 - both kits run on one scheduler; a sprite only adds its atlas and its frame
   period (animals 280 ms, people 900 ms, the inland hen 600 ms), so the people
   loop slowly and a feeding hen does not flicker;
-- a kind may override its atlas period: the hen carries `frameMs: 600` on its
-  own kind, which the layer passes to the scheduler, so no per-sprite special
-  case lives in a component;
+- a placement and its kind may override the atlas period (the hen carries
+  `frameMs: 600`), so no per-sprite special case lives in a component;
+- a still animal holds its authored pose; only the few animated kinds cycle
+  frames;
 - the sprite is anchored on its own ground point and scaled with the camera
   (`image-rendering: pixelated`), exactly like the explorer;
-- one timer at a quarter of a frame checks for frame changes; a visible sprite
-  repaints on its own phase, an off-screen one is skipped and forgotten so it
-  stops animating (and repaints its current frame when it scrolls back in);
-- `prefers-reduced-motion` paints one frame and starts no timer at all;
-- measured in the app at 1440×900: ~0.01 ms per sprite repaint, no long tasks.
-  Adding the ten people costs one more atlas decode (~1.3 KB PNG), ten more
-  canvases, ten more poses per 70 ms tick and — only while a figure is on screen
-  — one repaint per 900 ms frame instead of one per 280 ms: about 1.1 extra
-  repaints per second per visible person, no extra timer.
-- the eight inland hens cost neither a timer nor an atlas: they ride the fauna
-  atlas (+0.6 KB PNG: 1.5 → 2.0 KB), add 8 canvases of 10×10 and 8 poses per
-  70 ms tick (the plan goes from 20 to 28 sprites), and repaint only while a
-  hen is on screen — at most 3.3 per second at 600 ms each, and one or two hens
-  of the eight are in view at a time on the fields, at the zoom that shows the
-  farmland and the beach at once.
+- one timer re-places every sprite at a quarter of a frame, so the animals keep
+grazing while the camera is still; a visible sprite repaints only when its
+  frame changed (the wander is a CSS transform on the same canvas), and an
+  off-screen one is skipped and forgotten;
+- `prefers-reduced-motion` pins every animal to its home point, paints one
+  frame and starts no timer at all.
+
+### The wander
+
+`faunaGroundPoint(placement, nowMs, reducedMotion)` is a pure function of time:
+no mutable state, no accumulated drift, so the same instant always gives the
+same point (resumable across reloads, camera moves and tab switches) and two
+animals of one herd never share a path. There are no home coordinates other
+than the placement's own `x`/`y`; the offset is
+
+```
+reach = R * (0.5 + 0.35 sin(2πt/drift + pB) + 0.15 sin(2πt/sway + pA))
+angle = 2πt/orbit + pA + 0.8 sin(2πt/sway + pB)
+```
+
+The two sines inside `reach` sum to at most 0.5, so `reach` lies in `[0, R]` and
+`|offset| ≤ R` by construction — the animal can reach its home point (a pause
+to graze) but never leaves its disc. The three periods are tens of seconds and
+pairwise incommensurate (`orbit > drift > sway`), so the loop precesses instead
+of marching, and `bake.py` jitters each period per placement and derives both
+phases from a stable hash of the animal's kind and home point.
+
+Radii per kind, in LOD-0 art px (≈1.16 m each):
+
+| kind | radius | why |
+| --- | --- | --- |
+| cattle, horses (`inland.vaca`, `inland.caballo`) | 14 / 16 | wide fields, the widest animal |
+| goats, donkey (`inland.chivo`, `inland.burro`) | 11 / 10 | scrub and the dirt track |
+| dogs (`inland.perro`, `fauna.perro.*`) | 4–6 | a yard, a shade |
+| hens (`inland.gallina`) | 3 | most of the motion is the pecking frames |
+| beach birds, iguana, turtle | 3–9 | the sand is narrow; flying birds get the widest |
+| crab | 3 | it lives on the tide line and must not cross it |
+
+`bake.py` refuses a placement whose disc leaves the world or reaches the drawn
+waterline (`d = 0`), so no animal can be seen crossing the waterline, and the
+radius is small enough that none crosses a field fence or a track either.
 
 Regenerating the kits is the design pipeline, not a hand edit:
 `python3 design/zicatela-world/.build/art/fauna.py` and

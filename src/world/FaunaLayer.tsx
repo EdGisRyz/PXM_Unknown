@@ -1,35 +1,40 @@
 /**
  * The sprite layer: the world-anchored runtime sprites drawn over the baked
- * world — the flying pelicans, the flying gulls and the crabs, the inland hens
- * pecking in the yards, plus the couple walking the shore, the surfer carrying
- * a board and the children playing. Their static relatives, animal and human,
- * are already in the chunks, so this layer only adds the ones that move. Both
- * kits run on one scheduler, each with its own generated atlas and frame
- * period; a kind may also bring its own period, which the scheduler honours.
+ * world — every animal of the world (beach and inland, still and moving) plus
+ * the couple walking the shore, the surfer carrying a board and the children
+ * playing. The painter bakes no animal at all: a static cow disappeared into
+ * the fields, so each one now drifts slowly inside a small home radius, which
+ * is what the eye catches. The people ride the same scheduler but are pinned.
+ *
+ * Both kits run on one scheduler, each with its own generated atlas and frame
+ * period; a placement may also bring its own period, which the scheduler
+ * honours. Movement is a CSS transform on an unchanged canvas, so wandering
+ * costs no repaint.
  *
  * It follows the same contract as the explorer: the camera projection of the
- * animal's world point places a canvas, the canvas keeps its native art size
+ * animal's ground point places a canvas, the canvas keeps its native art size
  * and is scaled in CSS so it stays pixel-crisp at every zoom, and the element
  * is inert (`pointer-events: none`, `aria-hidden`) so it can never take a tap.
  *
  * The map's draw loop calls `place()` once per camera update; the layer owns a
- * slow timer that repaints a sprite only when its frame changed and it is on
- * screen. With `prefers-reduced-motion` it paints one frame and starts no timer
- * at all.
+ * slow timer that re-places every sprite as it wanders and repaints a sprite
+ * only when its frame changed and it is on screen. With `prefers-reduced-motion`
+ * every animal is pinned to its home point and no timer runs at all.
  */
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 
 import type { Camera, Size } from './camera.ts';
 import {
-  FAUNA_ANIMATED,
   FAUNA_ATLAS,
   FAUNA_FRAME_MS,
   FAUNA_KINDS,
+  FAUNA_PLACEMENTS,
   PEOPLE_ANIMATED,
   PEOPLE_ATLAS,
   PEOPLE_FRAME_MS,
   PEOPLE_KINDS,
   type FaunaKind,
+  type FaunaPlacement,
 } from './fauna.ts';
 import {
   FAUNA_TICK_MS,
@@ -69,31 +74,41 @@ export const FaunaLayer = forwardRef<FaunaLayerHandle, FaunaLayerProps>(function
   /**
    * The generated tables, resolved against their kinds (unknown ids are
    * dropped) and merged into one list with stable indices, so the scheduler
-   * and the canvases see a single population.
+   * and the canvases see a single population. Every animal is here — the
+   * painter bakes none — while the people list keeps only its animated
+   * families, exactly as generated.
    */
   const sprites = useMemo<readonly FaunaSprite[]>(() => {
     const resolve = (
-      placements: readonly { kind: string; x: number; y: number; phase: number }[],
+      placements: readonly FaunaPlacement[],
       kinds: Readonly<Record<string, FaunaKind>>,
       atlas: SpriteAtlas,
       frameMs: number,
     ): FaunaSprite[] =>
       placements.flatMap((placement) => {
         const kind = kinds[placement.kind];
-        // A kind may carry its own period (the inland hen pecks slowly); the
-        // rest of its atlas keeps the atlas period.
-        return kind && kind.animated
-          ? [{ index: 0, kind, placement, atlas, frameMs: kind.frameMs ?? frameMs }]
+        // A placement may carry its own period (the inland hen pecks slowly);
+        // the kind may too, and the rest of its atlas keeps the atlas period.
+        return kind
+          ? [
+              {
+                index: 0,
+                kind,
+                placement,
+                atlas,
+                frameMs: placement.frameMs ?? kind.frameMs ?? frameMs,
+              },
+            ]
           : [];
       });
     const merged = [
-      ...resolve(FAUNA_ANIMATED, FAUNA_KINDS, 'fauna', FAUNA_FRAME_MS),
+      ...resolve(FAUNA_PLACEMENTS, FAUNA_KINDS, 'fauna', FAUNA_FRAME_MS),
       ...resolve(PEOPLE_ANIMATED, PEOPLE_KINDS, 'people', PEOPLE_FRAME_MS),
     ];
     return merged.map((sprite, index) => ({ ...sprite, index }));
   }, []);
 
-  /** Draw one frame of one animal into its canvas, at native art size. */
+  /** Draw one frame of one sprite into its canvas, at native art size. */
   const paint = useMemo(
     () =>
       (pose: FaunaPose): void => {
@@ -119,27 +134,44 @@ export const FaunaLayer = forwardRef<FaunaLayerHandle, FaunaLayerProps>(function
     [],
   );
 
+  /** Place one planned pose on screen; a move costs no canvas work. */
+  const position = useCallback((poses: readonly FaunaPose[]): void => {
+    for (const pose of poses) {
+      const canvas = canvases.current[pose.index];
+      if (!canvas) continue;
+      canvas.style.transform = `translate3d(${pose.left}px, ${pose.top}px, 0)`;
+      canvas.style.width = `${pose.width}px`;
+      canvas.style.height = `${pose.height}px`;
+      canvas.style.visibility = pose.visible ? 'visible' : 'hidden';
+    }
+  }, []);
+
+  /**
+   * Plan, place and paint every sprite for one instant. The plan is computed
+   * once and shared by the positioning pass and the animator, which only
+   * repaints a sprite whose frame changed.
+   */
+  const placeAt = useCallback(
+    (camera: Camera, viewport: Size, nowMs: number): void => {
+      const poses = planFauna(sprites, camera, viewport, nowMs, reducedRef.current);
+      position(poses);
+      animatorRef.current?.paint(poses);
+    },
+    [position, sprites],
+  );
+
   useImperativeHandle(
     ref,
     () => ({
       place(camera, viewport) {
         viewRef.current = { camera, viewport };
-        const now = performance.now();
-        for (const pose of planFauna(sprites, camera, viewport, now, reducedRef.current)) {
-          const canvas = canvases.current[pose.index];
-          if (!canvas) continue;
-          canvas.style.transform = `translate3d(${pose.left}px, ${pose.top}px, 0)`;
-          canvas.style.width = `${pose.width}px`;
-          canvas.style.height = `${pose.height}px`;
-          canvas.style.visibility = pose.visible ? 'visible' : 'hidden';
-        }
-        // A camera move can reveal a sprite the timer has not painted yet, and
+        // A camera move can reveal a sprite the timer has not placed yet, and
         // with reduced motion there is no timer at all. The animator dedupes,
         // so this costs nothing when nothing changed.
-        animatorRef.current?.tick(sprites, camera, viewport, now, reducedRef.current);
+        placeAt(camera, viewport, performance.now());
       },
     }),
-    [sprites],
+    [placeAt],
   );
 
   useEffect(() => {
@@ -156,7 +188,9 @@ export const FaunaLayer = forwardRef<FaunaLayerHandle, FaunaLayerProps>(function
     const tick = (): void => {
       const view = viewRef.current;
       if (!view) return;
-      animator.tick(sprites, view.camera, view.viewport, performance.now(), reducedRef.current);
+      // The wander is a function of time: the tick re-places the whole
+      // population, so the animals keep grazing while the camera is still.
+      placeAt(view.camera, view.viewport, performance.now());
     };
     const start = (): void => {
       if (started) return;
@@ -191,7 +225,7 @@ export const FaunaLayer = forwardRef<FaunaLayerHandle, FaunaLayerProps>(function
       peopleAtlasRef.current = null;
       animatorRef.current = null;
     };
-  }, [paint, reducedMotion, sprites]);
+  }, [paint, placeAt, reducedMotion, sprites]);
 
   return (
     <div className="world-fauna" aria-hidden="true">

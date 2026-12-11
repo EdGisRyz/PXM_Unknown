@@ -1,28 +1,39 @@
 /**
- * Runtime animation of the animated beach fauna (the flying pelican, the flying
- * gull and the crab) and of the animated people (the couple walking the shore,
- * the surfer carrying a board and the children playing).
+ * Runtime motion of the world's animals and people.
  *
- * Both kits share this one scheduler: the same frame maths, the same phase
- * offsets, the same reduced-motion rule and the same off-screen skip. A sprite
- * only adds which atlas it comes from and, optionally, its own frame period —
- * people walk on a slower loop than birds flap.
+ * Every animal is drawn here: the painter bakes none of them, because a still
+ * 26 px cow among 4,600 px of fields is invisible. What the eye finds long
+ * before shape is motion, so each animal drifts slowly inside a small disc
+ * around its home point (`faunaGroundPoint`). The people share the scheduler
+ * but are pinned: their placements carry no wander plan.
  *
- * Their static relatives are baked into the world chunks; these ten sprites are
- * drawn over the world as world-anchored canvases so they follow the camera
- * exactly like the destinations and the explorer. Everything here is pure (no
- * DOM, no React): the scheduler decides *which* frame a sprite shows at a given
- * time and *whether* it is on screen, and a small animator turns that plan into
- * paint calls. That is what lets the frame maths, the phase offsets, the
- * reduced-motion rule and the off-screen skip be tested outside the browser.
+ * Both kits share one clock: the same frame maths, the same phase offsets, the
+ * same reduced-motion rule and the same off-screen skip. A sprite only adds
+ * which atlas it comes from and, optionally, its own frame period — people
+ * walk on a slower loop than birds flap.
  *
- * Costs: one timer, and one canvas repaint per sprite per frame change while it
- * is visible. Off-screen sprites are not repainted at all, and reduced motion
- * paints each visible sprite exactly once and then stops. The layer's timer is
- * 1/4 of a frame, so at most one repaint per sprite per 280 ms.
+ * Everything here is pure (no DOM, no React): the wander point, the frame and
+ * the on-screen pose are functions of `(placement, camera, nowMs)`, and a small
+ * animator turns that plan into paint calls. Nothing accumulates, so an animal
+ * has no mutable state: the same time always gives the same point, which makes
+ * it deterministic and resumable across reloads, camera moves and tab switches.
+ *
+ * Costs: one timer, one transform write per sprite per tick (visible or not —
+ * the placement has to be current before a sprite can scroll into view), and
+ * one canvas repaint per sprite per frame change. A wandering sprite does NOT
+ * repaint: the move is a CSS transform on an unchanged canvas. Off-screen
+ * sprites are skipped entirely, and reduced motion pins each one to its home
+ * point, holds its pose and starts no timer at all.
  */
-import { visibleWorldRect, worldToScreen, type Camera, type Size, type WorldRect } from './camera.ts';
+import { visibleWorldRect, worldToScreen, type Camera, type Point, type Size, type WorldRect } from './camera.ts';
 import { FAUNA_FRAME_MS, type FaunaKind, type FaunaPlacement } from './fauna.ts';
+
+const TAU = Math.PI * 2;
+
+/** The wander maths runs in seconds; a missing or broken period is one second. */
+function seconds(ms: number | undefined): number {
+  return Number.isFinite(ms) && (ms as number) > 0 ? (ms as number) / 1000 : 1;
+}
 
 /** Which inlined atlas a sprite is cut from. */
 export type SpriteAtlas = 'fauna' | 'people';
@@ -30,7 +41,7 @@ export type SpriteAtlas = 'fauna' | 'people';
 /** How often the layer looks for a frame change: a quarter of a frame. */
 export const FAUNA_TICK_MS = Math.max(60, Math.round(FAUNA_FRAME_MS / 4));
 
-/** One animated sprite: its generated kind, placement and stable index. */
+/** One sprite: its generated kind, placement and stable index. */
 export interface FaunaSprite {
   readonly index: number;
   readonly kind: FaunaKind;
@@ -80,11 +91,79 @@ export function faunaFrameAt(
   return ((step % frames) + frames) % frames;
 }
 
+/**
+ * Where an animal stands at `nowMs`: its home point plus a slow, bounded
+ * wander. Pure and stateless — no accumulated drift — so the same time always
+ * gives the same point and the animal is resumable (a reload or a camera move
+ * cannot teleport it).
+ *
+ * Three incommensurate periods make the path non-uniform:
+ *
+ *   reach = R * (0.5 + 0.35 sin(TAU t/drift + pB) + 0.15 sin(TAU t/sway + pA))
+ *   angle = TAU t/orbit + pA + 0.8 sin(TAU t/sway + pB)
+ *
+ * The two unit-amplitude terms inside `reach` sum to at most 0.5, so `reach`
+ * lies in [0, R]: the animal always stays inside its own disc, can reach the
+ * exact home point (a pause to graze), and its speed varies around the loop
+ * instead of marching. `angle` turns once per orbit (tens of seconds) with a
+ * sway of ±0.8 rad on a third period. With reduced motion it does not move at
+ * all: the pose is the home point.
+ */
+export function faunaGroundPoint(
+  placement: FaunaPlacement,
+  nowMs: number,
+  reducedMotion: boolean,
+): Point {
+  const home = { x: placement.x, y: placement.y };
+  const wander = placement.wander;
+  if (!wander || reducedMotion) return home;
+  const t = (Number.isFinite(nowMs) && nowMs > 0 ? nowMs : 0) / 1000;
+  const orbit = seconds(wander.orbitMs);
+  const drift = seconds(wander.driftMs);
+  const sway = seconds(wander.swayMs);
+  const reach =
+    wander.radius *
+    (0.5 +
+      0.35 * Math.sin((TAU * t) / drift + TAU * wander.phaseB) +
+      0.15 * Math.sin((TAU * t) / sway + TAU * wander.phaseA));
+  const angle =
+    (TAU * t) / orbit +
+    TAU * wander.phaseA +
+    0.8 * Math.sin((TAU * t) / sway + TAU * wander.phaseB);
+  return { x: home.x + reach * Math.cos(angle), y: home.y + reach * Math.sin(angle) };
+}
+
+/** The frame a placement shows: a still animal holds its authored pose. */
+export function faunaPlacementFrame(
+  placement: FaunaPlacement,
+  kind: FaunaKind,
+  nowMs: number,
+  reducedMotion: boolean,
+  frameMs?: number,
+): number {
+  if (placement.animated === false) {
+    const frame = placement.frame ?? 0;
+    if (!Number.isFinite(frame) || frame < 0 || frame >= kind.frames) return 0;
+    return Math.floor(frame);
+  }
+  return faunaFrameAt(
+    placement.phase,
+    kind.frames,
+    nowMs,
+    reducedMotion,
+    placement.frameMs ?? frameMs,
+  );
+}
+
 /** World rectangle of one frame, anchored on the animal's ground point. */
-export function faunaWorldRect(kind: FaunaKind, placement: FaunaPlacement): WorldRect {
+export function faunaWorldRect(
+  kind: FaunaKind,
+  placement: FaunaPlacement,
+  ground: Point = placement,
+): WorldRect {
   return {
-    x: placement.x - kind.anchorX,
-    y: placement.y - kind.anchorY,
+    x: ground.x - kind.anchorX,
+    y: ground.y - kind.anchorY,
     width: kind.frameWidth,
     height: kind.frameHeight,
   };
@@ -108,19 +187,14 @@ export function faunaPoseAt(
   reducedMotion: boolean,
 ): FaunaPose {
   const { kind, placement } = sprite;
-  const rect = faunaWorldRect(kind, placement);
+  const ground = faunaGroundPoint(placement, nowMs, reducedMotion);
+  const rect = faunaWorldRect(kind, placement, ground);
   const screen = worldToScreen(camera, { x: rect.x, y: rect.y });
   return {
     index: sprite.index,
     kind,
     placement,
-    frame: faunaFrameAt(
-      placement.phase,
-      kind.frames,
-      nowMs,
-      reducedMotion,
-      sprite.frameMs,
-    ),
+    frame: faunaPlacementFrame(placement, kind, nowMs, reducedMotion, sprite.frameMs),
     atlas: sprite.atlas ?? 'fauna',
     left: screen.x,
     top: screen.y,
@@ -159,40 +233,46 @@ export interface FaunaAnimator {
     nowMs: number,
     reducedMotion: boolean,
   ): FaunaTickReport;
+  /** Paint from poses the caller already planned (the layer plans once). */
+  paint(poses: readonly FaunaPose[]): FaunaTickReport;
   /** Forget every painted frame (used when the atlas reloads). */
   reset(): void;
 }
 
 /**
  * Turns the plan into paint calls, remembering the last frame painted per
- * sprite. Off-screen sprites are dropped from that memory, so a sprite that
- * scrolls back in is repainted at its current frame (and never animated while
- * it is away).
+ * sprite. A sprite that only moved shows the same frame, so it costs no
+ * canvas work at all: the layer moves its canvas with a transform. Off-screen
+ * sprites are dropped from that memory, so a sprite that scrolls back in is
+ * repainted at its current frame (and never animated while it is away).
  */
 export function createFaunaAnimator(paint: (pose: FaunaPose) => void): FaunaAnimator {
   const last = new Map<number, number>();
+  const paintPoses = (poses: readonly FaunaPose[]): FaunaTickReport => {
+    let painted = 0;
+    let unchanged = 0;
+    let offscreen = 0;
+    for (const pose of poses) {
+      if (!pose.visible) {
+        offscreen += 1;
+        last.delete(pose.index);
+        continue;
+      }
+      if (last.get(pose.index) === pose.frame) {
+        unchanged += 1;
+        continue;
+      }
+      paint(pose);
+      last.set(pose.index, pose.frame);
+      painted += 1;
+    }
+    return { painted, unchanged, offscreen };
+  };
   return {
     tick(sprites, camera, viewport, nowMs, reducedMotion) {
-      let painted = 0;
-      let unchanged = 0;
-      let offscreen = 0;
-      for (const sprite of sprites) {
-        const pose = faunaPoseAt(sprite, camera, viewport, nowMs, reducedMotion);
-        if (!pose.visible) {
-          offscreen += 1;
-          last.delete(pose.index);
-          continue;
-        }
-        if (last.get(pose.index) === pose.frame) {
-          unchanged += 1;
-          continue;
-        }
-        paint(pose);
-        last.set(pose.index, pose.frame);
-        painted += 1;
-      }
-      return { painted, unchanged, offscreen };
+      return paintPoses(planFauna(sprites, camera, viewport, nowMs, reducedMotion));
     },
+    paint: paintPoses,
     reset() {
       last.clear();
     },

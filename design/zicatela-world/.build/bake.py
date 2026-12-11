@@ -16,13 +16,13 @@ Reads the full-resolution board-01 render (`.build/art/out/world-01.png`,
   manifest.json       world, per-LOD grid and chunk hashes, the owner's eleven
                       anchors, lon/lat affine with measured error, byte budget
 
-It also writes the app's committed runtime table, `src/world/fauna.ts`: the
-animated beach fauna (the ones the painter deliberately leaves out of the baked
-world) projected into LOD-0 pixels through the same board-01 frame this file
-already owns. Its positions come from `art/out/fauna-placements.json`, the one
-table `art/fauna.py` emits and `build.py` inlines into the boards, so a flying
-bird and a perched one can never drift apart. `--verify` regenerates that table
-and fails if the committed copy is stale.
+It also writes the app's committed runtime table, `src/world/fauna.ts`: every
+animal placement (the painter bakes none of them) projected into LOD-0 pixels
+through the same board-01 frame this file already owns, each with its home
+point, its frame period and a slow wander plan. Its positions come from
+`art/out/fauna-placements.json`, the one table `art/fauna.py` emits, so a
+perched bird and the app's copy of it can never drift apart. `--verify`
+regenerates that table and fails if the committed copy is stale.
 
 Standard library only. Deterministic: the same source PNG always produces
 byte-identical chunk and manifest files (no timestamps, no randomness).
@@ -1050,6 +1050,60 @@ def _placement_s(entry):
     return BAY_S[place] + float(entry["s"])
 
 
+# --------------------------------------------------------- the wander plan --
+# Every animal is drawn by the app now, so every one of them carries a slow
+# wander around its home point. The radius is per kind and deliberately tiny:
+# at this map's scale one art pixel is ~1.16 m, so a cow is already ~30 m long
+# and cannot be made bigger. The motion is what lets the eye find the animal,
+# and a small disc keeps it inside its own plot (a field, a yard, a patch of
+# sand). Values are LOD-0 art pixels.
+WANDER_RADIUS = {
+    # Farm and village animals: the owner's ranges, cattle and horses widest.
+    "inland.vaca": 14, "inland.caballo": 16,
+    "inland.chivo": 11, "inland.burro": 10,
+    "inland.perro": 6, "inland.gallina": 3,
+    # Beach animals: only as much as their patch allows. A crab lives on the
+    # tide line, so its disc must stop short of the drawn waterline (d = 0).
+    "fauna.pelicano.posado": 3, "fauna.pelicano.vuelo": 9,
+    "fauna.gaviota.posada": 4, "fauna.gaviota.vuelo": 7,
+    "fauna.cangrejo": 3, "fauna.iguana.roca": 4,
+    "fauna.perro.pie": 6, "fauna.perro.echado": 4,
+    "fauna.tortuga": 3,
+}
+
+# A kind's radius can still be too wide for the corner one animal stands in.
+# This is the measured clearance from a hard edge: the cow in the yard at
+# (3423, 558) stands 6.7 px from a fence section, so its disc is capped at 5 px
+# and it can never be seen crossing it. Every other placement clears its nearest
+# fence by more than its own radius (audited on the baked board: the closest is
+# 53 px for the next cow, 18 px for a hen).
+WANDER_RADIUS_CAPS = {
+    ("inland.vaca", 3423, 558): 5,
+}
+
+# Base periods per kind in ms: (orbit, radius pulse, angle sway). All three are
+# tens of seconds and pairwise incommensurate, so the path is not a metronome
+# and one visit never sees the pattern repeat. bake() jitters each period per
+# placement, so a herd never moves in lockstep either.
+WANDER_PERIODS = {
+    "inland.vaca": (47000, 19100, 12700),
+    "inland.caballo": (41000, 17300, 10900),
+    "inland.chivo": (33000, 13700, 8900),
+    "inland.burro": (37000, 15700, 10100),
+    "inland.perro": (23000, 9900, 6700),
+    "inland.gallina": (26000, 11100, 7300),
+    "fauna.pelicano.posado": (43000, 17900, 11300),
+    "fauna.pelicano.vuelo": (21000, 8900, 5900),
+    "fauna.gaviota.posada": (37000, 15100, 9700),
+    "fauna.gaviota.vuelo": (19000, 8100, 5300),
+    "fauna.cangrejo": (24000, 10300, 6100),
+    "fauna.iguana.roca": (49000, 19700, 13100),
+    "fauna.perro.pie": (27000, 11300, 7100),
+    "fauna.perro.echado": (39000, 16300, 10300),
+    "fauna.tortuga": (51000, 21100, 13900),
+}
+
+
 def _place_rows(kinds, placed):
     """Resolve one kit's placements to (id, LOD-0 x, y, phase, animated).
 
@@ -1107,13 +1161,13 @@ def _people_sprites():
 def _app_sprite_table():
     """Render `src/world/fauna.ts` from the two kits and the board-01 frame.
 
-    Returns (text, fauna_animated, fauna_kinds, people_animated, people_kinds).
-    Each table carries only its animated sprites: the static ones are already
-    baked into the world PNG, and drawing them twice would double the
-    population. The people table rides in the same generated module as the
-    fauna one so the app has a single generated sprite contract; it is a
-    separate list with its own atlas so the fauna assertions keep their
-    meaning.
+    Returns (text, fauna_animals, fauna_kinds, people_figures, people_kinds).
+    The fauna table carries every animal placement, with its home point and
+    its wander plan: the painter bakes none of them. The people table still
+    carries only the animated families (the still figures are in the world
+    PNG and drawing them twice would double the population). Both ride in the
+    same generated module so the app has one sprite contract; they are
+    separate lists with separate atlases.
     """
     fauna_lines, fauna_rows, fauna_kinds = _app_fauna_lines()
     people_lines, people_rows, people_kinds = _app_people_lines()
@@ -1122,7 +1176,12 @@ def _app_sprite_table():
 
 
 def _app_fauna_lines():
-    """The fauna half of the generated table: (lines, rows, animated kinds)."""
+    """The fauna half of the generated table: (lines, rows, kinds).
+
+    Every animal placement is emitted, animated or not. The painter bakes none
+    of them any more: a still animal reads as ground, so the app draws all of
+    them and each one carries a slow wander around its home point.
+    """
     with open(os.path.join(ART, "fauna.json"), "r", encoding="utf-8") as handle:
         index = json.load(handle)
     with open(os.path.join(ART, "fauna-placements.json"), "r", encoding="utf-8") as handle:
@@ -1161,40 +1220,79 @@ def _app_fauna_lines():
                              % (pid, ms))
         kinds[pid]["frameMs"] = ms
 
+    for pid in sorted(kinds):
+        if pid not in WANDER_RADIUS:
+            raise ValueError("fauna kind %s has no wander radius: choose one in "
+                             "WANDER_RADIUS (bake.py)" % pid)
+        if pid not in WANDER_PERIODS:
+            raise ValueError("fauna kind %s has no wander periods: choose them "
+                             "in WANDER_PERIODS (bake.py)" % pid)
+
     rows = []
-    for entry in placed["placements"]:
-        if not entry["animated"]:
-            continue
-        kind = kinds[entry["id"]]
-        if not kind["animated"]:
+    for ordinal, entry in enumerate(placed["placements"]):
+        pid = entry["id"]
+        if pid not in kinds:
+            raise ValueError("art/out/fauna-placements.json: unknown animal %s"
+                             % pid)
+        kind = kinds[pid]
+        if entry["animated"] and not kind["animated"]:
             raise ValueError("art/out/fauna-placements.json: %s is animated "
-                             "but the atlas says it is not" % entry["id"])
+                             "but the atlas says it is not" % pid)
         phase = float(entry["phase"])
         if not 0.0 <= phase <= 1.0:
-            raise ValueError("%s: phase %r outside 0..1" % (entry["id"], phase))
-        x, y = coast().at(float(entry["s"]), float(entry["d"]))
+            raise ValueError("%s: phase %r outside 0..1" % (pid, phase))
+        frame = int(entry["frame"])
+        if not 0 <= frame < kind["frames"]:
+            raise ValueError("%s: authored frame %d outside the atlas"
+                             % (pid, frame))
+        d = float(entry["d"])
+        x, y = coast().at(_placement_s(entry), d)
         px, py = int(math.floor(x + 0.5)), int(math.floor(y + 0.5))
         if not (0 <= px < BOARD["W"] and 0 <= py < BOARD["H"]):
             raise ValueError("%s: placement leaves the world at %d,%d"
-                             % (entry["id"], px, py))
-        rows.append((entry["id"], px, py, phase))
+                             % (pid, px, py))
+        wander = _wander_plan(pid, px, py, ordinal)
+        # The animal must never leave its plot. The radius is the whole of its
+        # motion, so two plain geometric checks cover it: the wander disc stays
+        # inside the world, and it stays clear of the drawn waterline (d = 0).
+        pad = wander["radius"]
+        if px - pad < 0 or py - pad < 0 or px + pad >= BOARD["W"] or py + pad >= BOARD["H"]:
+            raise ValueError("%s: wander radius %d leaves the world at %d,%d"
+                             % (pid, pad, px, py))
+        if abs(d) * BOARD["KY"] <= pad:
+            raise ValueError("%s: wander radius %d crosses the waterline "
+                             "(d = %.1f m is %.1f px)"
+                             % (pid, pad, d, abs(d) * BOARD["KY"]))
+        frame_ms = kind["frameMs"] if kind["frameMs"] is not None \
+            else int(placed["frameMs"])
+        rows.append((pid, px, py, phase, frame, bool(entry["animated"]),
+                     frame_ms, wander))
 
-    animated_kinds = sorted(pid for pid, kind in kinds.items() if kind["animated"])
+    # A stale cap would silently stop protecting its animal: every one must
+    # still name a real placement.
+    spots = {(pid, px, py) for pid, px, py, _phase, _frame, _anim, _ms, _w in rows}
+    for key in sorted(WANDER_RADIUS_CAPS):
+        if key not in spots:
+            raise ValueError("WANDER_RADIUS_CAPS names %s at %d,%d, which is not "
+                             "a placement" % key)
+
+    all_kinds = sorted(kinds)
     payload = base64.b64encode(png).decode("ascii")
     lines = [
         "/**",
-        " * Beach fauna drawn at runtime over the baked world.",
+        " * Every animal of the world, drawn at runtime over the baked world.",
         " *",
         " * GENERATED by design/zicatela-world/.build/bake.py from",
         " * design/zicatela-world/.build/art/fauna.py — do not edit by hand.",
         " * Regenerate: python3 design/zicatela-world/.build/bake.py",
         " *",
-        " * Only the animated animals live here: their static relatives are baked",
-        " * into the world chunks. `x`/`y` are the LOD-0 world pixel the camera",
-        " * anchors the sprite on (the animal's own ground point), and `phase` is",
-        " * a 0..1 offset into the frame cycle so they do not move in lockstep.",
-        " * A kind that carries `frameMs` keeps its own period; the rest use",
-        " * FAUNA_FRAME_MS.",
+        " * The painter bakes no animal at all: a 26 px cow among 4,600 px of",
+        " * fields is invisible once it stops moving, so every animal is drawn",
+        " * here and every one wanders slowly around its home point. `x`/`y` are",
+        " * that home point in LOD-0 world pixels (the animal's own ground",
+        " * point); `wander` is the small disc it drifts inside; `phase` is a",
+        " * 0..1 offset into the frame cycle. `frame` is the pose a still animal",
+        " * holds; an animated one cycles its frames on its own `frameMs`.",
         " */",
         "",
         "export const FAUNA_FRAME_MS = %d;" % int(placed["frameMs"]),
@@ -1242,24 +1340,88 @@ def _app_fauna_lines():
     lines.extend([
         "};",
         "",
+        "export interface FaunaWander {",
+        "  /** Home radius in LOD-0 art px: the animal never leaves this disc. */",
+        "  readonly radius: number;",
+        "  /** Primary orbit period in ms: one slow loop around the home point. */",
+        "  readonly orbitMs: number;",
+        "  /** Incommensurate period that pulses the radius, so the animal stops. */",
+        "  readonly driftMs: number;",
+        "  /** Third period that sways the angle: the loop is not a metronome. */",
+        "  readonly swayMs: number;",
+        "  /** 0..1 phases for the angle and for the radius pulse. */",
+        "  readonly phaseA: number;",
+        "  readonly phaseB: number;",
+        "}",
+        "",
         "export interface FaunaPlacement {",
         "  readonly kind: string;",
-        "  /** LOD-0 world pixels of the animal's ground point. */",
+        "  /** LOD-0 world pixels of the animal's home ground point. */",
         "  readonly x: number;",
         "  readonly y: number;",
         "  /** 0..1 offset into the frame cycle. */",
         "  readonly phase: number;",
+        "  /** The pose a still animal holds (animated ones cycle from frame 0). */",
+        "  readonly frame?: number;",
+        "  /** Whether this animal cycles frames at all. */",
+        "  readonly animated?: boolean;",
+        "  /** This placement's own frame period in ms. */",
+        "  readonly frameMs?: number;",
+        "  /** The slow drift around `x`,`y`; absent means pinned (the people). */",
+        "  readonly wander?: FaunaWander;",
         "}",
         "",
-        "/** Every animated animal, in the generator's own order. */",
-        "export const FAUNA_ANIMATED: readonly FaunaPlacement[] = [",
+        "/** Every animal, in the generator's own order. */",
+        "export const FAUNA_PLACEMENTS: readonly FaunaPlacement[] = [",
     ])
-    for pid, px, py, phase in rows:
+    for pid, px, py, phase, frame, animated, frame_ms, wander in rows:
         lines.append(
-            "  { kind: '%s', x: %d, y: %d, phase: %s },"
-            % (pid, px, py, ("%.4f" % phase).rstrip("0").rstrip(".") or "0"))
+            "  { kind: '%s', x: %d, y: %d, phase: %s, frame: %d, "
+            "animated: %s, frameMs: %d,"
+            % (pid, px, py, _trim_phase(phase), frame,
+               "true" if animated else "false", frame_ms))
+        lines.append(
+            "    wander: { radius: %d, orbitMs: %d, driftMs: %d, swayMs: %d, "
+            "phaseA: %s, phaseB: %s } },"
+            % (wander["radius"], wander["orbitMs"], wander["driftMs"],
+               wander["swayMs"], _trim_phase(wander["phaseA"]),
+               _trim_phase(wander["phaseB"])))
     lines.extend(["];", ""])
-    return lines, rows, animated_kinds
+    return lines, rows, all_kinds
+
+
+def _trim_phase(value):
+    """A 0..1 number with trailing zeros trimmed, as the generated table wants."""
+    return ("%.4f" % float(value)).rstrip("0").rstrip(".") or "0"
+
+
+def _wander_plan(pid, px, py, ordinal):
+    """One animal's slow wander: radius per kind, periods and phases per animal.
+
+    The periods are jittered per placement and the phases come from a stable
+    hash of the animal's own kind and home point, so a herd never moves in
+    lockstep and every run of the bake emits the same bytes.
+    """
+    radius = min(WANDER_RADIUS[pid],
+                 WANDER_RADIUS_CAPS.get((pid, px, py), WANDER_RADIUS[pid]))
+    orbit, drift, sway = WANDER_PERIODS[pid]
+
+    def unit(salt):
+        key = "%s/%d/%d/%d/%d" % (pid, px, py, ordinal, salt)
+        digest = hashlib.sha256(key.encode("utf-8")).digest()
+        return int.from_bytes(digest[:4], "big") / 4294967296.0
+
+    def period(base, salt):
+        return int(round(base * (0.85 + 0.30 * unit(salt)) / 100.0)) * 100
+
+    return {
+        "radius": radius,
+        "orbitMs": period(orbit, 1),
+        "driftMs": period(drift, 2),
+        "swayMs": period(sway, 3),
+        "phaseA": round(unit(4), 4),
+        "phaseB": round(unit(5), 4),
+    }
 
 
 def _app_people_lines():
@@ -1502,7 +1664,7 @@ def bake(source=SOURCE, out_dir=OUT, quiet=False):
      people_count, people_kinds) = _app_sprite_table()
     write_file(APP_FAUNA, app_fauna.encode("utf-8"))
     if not quiet:
-        print("app fauna: %d animated animals in %d kinds -> %s"
+        print("app fauna: %d animals in %d kinds, each with a wander plan -> %s"
               % (fauna_count, fauna_kinds, os.path.relpath(APP_FAUNA, HERE)))
         print("app people: %d animated figures in %d kinds -> %s"
               % (people_count, people_kinds, os.path.relpath(APP_FAUNA, HERE)))
@@ -1572,6 +1734,8 @@ def verify(out_dir=OUT, source=SOURCE, stitch_dir=None):
         check(abs(sx - point["shore"]["x"]) <= 2e-3
               and abs(sy - point["shore"]["y"]) <= 2e-3,
               "%s: shore is not at(s, 0)" % point["id"])
+    print("anchors %d  on the affine, each %d px inside the world, shore at d = 0"
+          % (len(points), margin))
 
     for index, lod in enumerate(manifest["lod"]):
         name = lod["name"]
@@ -1721,7 +1885,7 @@ def verify(out_dir=OUT, source=SOURCE, stitch_dir=None):
             committed = handle.read()
         check(committed == app_fauna,
               "src/world/fauna.ts is stale: rerun bake.py")
-        print("app fauna  %d animated animals in %d kinds  table in sync"
+        print("app fauna  %d animals in %d kinds  table in sync"
               % (fauna_count, fauna_kinds))
         print("app people %d animated figures in %d kinds  table in sync"
               % (people_count, people_kinds))
