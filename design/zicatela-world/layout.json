@@ -1,0 +1,17 @@
+{
+  "arrangement": "row",
+  "positions": {
+    "01-corredor-costero.html": {
+      "x": 0,
+      "y": 0
+    },
+    "02-diorama-abierto.html": {
+      "x": 1520,
+      "y": 0
+    },
+    "03-cartografia-viva.html": {
+      "x": 3040,
+      "y": 0
+    }
+  }
+}

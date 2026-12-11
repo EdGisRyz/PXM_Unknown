@@ -1,0 +1,1145 @@
+{
+  "format": "pxm-world-package/1",
+  "generator": "design/zicatela-world/.build/bake.py",
+  "source": {
+    "path": "art/out/world-01.png",
+    "width": 3600,
+    "height": 1744,
+    "sha256": "7eb25b0bdb033e74faba1668549efaff30ddee071e32c25674c8d47521048b3a",
+    "provenance": "board 01 (01-corredor-costero.html) rendered at native resolution by verify/dump2.js + verify/raster2.py"
+  },
+  "world": {
+    "width": 3600,
+    "height": 1744,
+    "chunk_size": 512,
+    "tile_size": 32,
+    "origin": "top-left of the drawn world, continuous pixel coordinates"
+  },
+  "lod": [
+    {
+      "name": "lod0",
+      "scale": 1,
+      "width": 3600,
+      "height": 1744,
+      "grid": {
+        "cols": 8,
+        "rows": 4,
+        "chunk_size": 512,
+        "chunks": 32
+      },
+      "palette": [
+        "#0a2530",
+        "#123b4a",
+        "#124a5b",
+        "#14576a",
+        "#145c73",
+        "#17322f",
+        "#176b87",
+        "#1e4034",
+        "#1f8b9a",
+        "#285b46",
+        "#2b8583",
+        "#2d3934",
+        "#3c5c44",
+        "#3e7a52",
+        "#4a4238",
+        "#58a8af",
+        "#6f6556",
+        "#79a95a",
+        "#7d4d32",
+        "#8e6a47",
+        "#9a8f7d",
+        "#a3cecb",
+        "#a77e58",
+        "#adba6d",
+        "#b1855c",
+        "#b88b60",
+        "#c57041",
+        "#c9a87a",
+        "#e0cfb2",
+        "#e8c58c",
+        "#ecece2",
+        "#f1e4cb"
+      ],
+      "quantisation": {
+        "source_colours": 4887,
+        "palette_size": 32,
+        "max_distance": 58.181,
+        "mean_distance": 1.013,
+        "units": "RGB units (0-255); per-pixel Euclidean distance to its palette entry"
+      },
+      "chunks": [
+        {
+          "cx": 0,
+          "cy": 0,
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/0_0.png",
+          "bytes": 31748,
+          "sha256": "016fbd8729c0659684680c49aba0a54282276a9f927032b2db82ac70223c5d2b",
+          "p8": {
+            "path": "lod0/0_0-p8.png",
+            "bytes": 11846,
+            "sha256": "03ca89e82155e99879bec1d229bd7d512d75a2582328ed00540793adf4936f42"
+          }
+        },
+        {
+          "cx": 1,
+          "cy": 0,
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/1_0.png",
+          "bytes": 30800,
+          "sha256": "5b369ba8c8cf0b82bf1e13dba0063f57d1579bf41b97cd833f0ee0ea25f097cc",
+          "p8": {
+            "path": "lod0/1_0-p8.png",
+            "bytes": 11952,
+            "sha256": "8d4585a0f3b07a9607677687c838e4fd9725aa57fcbca3655e46c4dc8b592779"
+          }
+        },
+        {
+          "cx": 2,
+          "cy": 0,
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/2_0.png",
+          "bytes": 30429,
+          "sha256": "1b53ce957d40dbb97f0a2e7833a70768ac0f318a37d0983a8d2428389c4ffcfe",
+          "p8": {
+            "path": "lod0/2_0-p8.png",
+            "bytes": 12765,
+            "sha256": "fba59a623cdeba487eebce378c10af7736106ad1d3ad3da179cf386a2398ac5b"
+          }
+        },
+        {
+          "cx": 3,
+          "cy": 0,
+          "x": 1536,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/3_0.png",
+          "bytes": 29464,
+          "sha256": "d1fa48fcb94552dd87df1e5f178fadd654462997e8c0db5e21b922c66257a7aa",
+          "p8": {
+            "path": "lod0/3_0-p8.png",
+            "bytes": 11973,
+            "sha256": "12ef5ca7f4736d4f41aa8c733593f082cb3ac5b8cc562118528dec16b751afe7"
+          }
+        },
+        {
+          "cx": 4,
+          "cy": 0,
+          "x": 2048,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/4_0.png",
+          "bytes": 28012,
+          "sha256": "e6bacdb46ee6d26c371fc1b97992d3d94f7f00412a9794c5196e6e640c696910",
+          "p8": {
+            "path": "lod0/4_0-p8.png",
+            "bytes": 13013,
+            "sha256": "10cb29007cf6004e8c2c1882b8f30048081ca3b90cdd07a1a1458043c447e5c6"
+          }
+        },
+        {
+          "cx": 5,
+          "cy": 0,
+          "x": 2560,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/5_0.png",
+          "bytes": 30736,
+          "sha256": "39307c3836aa7a37bc58662b495902f82f5d36e89becbbae616a6a96e6de0758",
+          "p8": {
+            "path": "lod0/5_0-p8.png",
+            "bytes": 12194,
+            "sha256": "532277f5d9d0969ebdaa5ad1cdbdc86db6af2fc0badda23ac3b74e3b65b0e0ee"
+          }
+        },
+        {
+          "cx": 6,
+          "cy": 0,
+          "x": 3072,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/6_0.png",
+          "bytes": 28544,
+          "sha256": "54f2813471b87481981a9f376a2e152bb3eb9494669c7e315eb4d5a034e122a6",
+          "p8": {
+            "path": "lod0/6_0-p8.png",
+            "bytes": 11540,
+            "sha256": "34c418c4400886f7c5f00c70b9adde4b4876f8ff429ab4c0e507aeccb11bba9b"
+          }
+        },
+        {
+          "cx": 7,
+          "cy": 0,
+          "x": 3584,
+          "y": 0,
+          "w": 16,
+          "h": 512,
+          "path": "lod0/7_0.png",
+          "bytes": 3028,
+          "sha256": "6f15b629a35b1e779740a553e4f72d63552789d19ddaaa453e404b6d81d3d1ae",
+          "p8": {
+            "path": "lod0/7_0-p8.png",
+            "bytes": 2216,
+            "sha256": "e7739a39ebee36738312f982d71dd70423dce28448fff6615ba7c9aebe6ec2b2"
+          }
+        },
+        {
+          "cx": 0,
+          "cy": 1,
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/0_1.png",
+          "bytes": 63302,
+          "sha256": "84c03ad8072a2fb852b912543c94bf7197a69be81be51bdbabd0ddf63b28f8ed",
+          "p8": {
+            "path": "lod0/0_1-p8.png",
+            "bytes": 40071,
+            "sha256": "f0df2fcf409435f523725c80bcdcf386d5301c165c926c00b285f191fd9943c2"
+          }
+        },
+        {
+          "cx": 1,
+          "cy": 1,
+          "x": 512,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/1_1.png",
+          "bytes": 80187,
+          "sha256": "554feae80594a90bd37b627c9408c868c7c7a4929102adb4b0fd44c2a5b950dc",
+          "p8": {
+            "path": "lod0/1_1-p8.png",
+            "bytes": 47221,
+            "sha256": "5bad8f5a43a5add0f31b3dbbd626a1af86974d721a86059ae60455f9edaf8080"
+          }
+        },
+        {
+          "cx": 2,
+          "cy": 1,
+          "x": 1024,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/2_1.png",
+          "bytes": 91546,
+          "sha256": "f193141745800a2f252c58704f02a5ffa9c7b5aa89f252371ff67fb47ebccd5e",
+          "p8": {
+            "path": "lod0/2_1-p8.png",
+            "bytes": 50893,
+            "sha256": "c82d64d7978c1a49c169e28e88c7319deb422d2ecf33d975469eba7326db4f86"
+          }
+        },
+        {
+          "cx": 3,
+          "cy": 1,
+          "x": 1536,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/3_1.png",
+          "bytes": 81938,
+          "sha256": "a99c7a2bf092a79a19d7527c9c65a1d553beadb5771cb387cd5fa8cb47d8d577",
+          "p8": {
+            "path": "lod0/3_1-p8.png",
+            "bytes": 48131,
+            "sha256": "5480ef39433928285f46333a94b3805d057b35f51029cc9bc914cb4657e542c3"
+          }
+        },
+        {
+          "cx": 4,
+          "cy": 1,
+          "x": 2048,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/4_1.png",
+          "bytes": 68619,
+          "sha256": "3b8391827bc6749df4466c7de40445915dc6b596ca477555b62597dbc33ad59a",
+          "p8": {
+            "path": "lod0/4_1-p8.png",
+            "bytes": 41731,
+            "sha256": "5cc5c89fb660736eb4f3987f6120c514a56016d839dc3a8cadcf69473818bce5"
+          }
+        },
+        {
+          "cx": 5,
+          "cy": 1,
+          "x": 2560,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/5_1.png",
+          "bytes": 73044,
+          "sha256": "68fbe8b89dfaf75a7bf2ce271d2136419733c23d27fc8f73f40bc69f8c6def9d",
+          "p8": {
+            "path": "lod0/5_1-p8.png",
+            "bytes": 44420,
+            "sha256": "940b4a1cc2033c01616c6100293e66077ed90c9b0f912e67675d535522ab65bf"
+          }
+        },
+        {
+          "cx": 6,
+          "cy": 1,
+          "x": 3072,
+          "y": 512,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/6_1.png",
+          "bytes": 73290,
+          "sha256": "65fc7dfa2cb6c70a36a07721d6a620f63d32538fc0dca7c35ebd6b2df793032d",
+          "p8": {
+            "path": "lod0/6_1-p8.png",
+            "bytes": 44428,
+            "sha256": "cb2e86068da058646b2ac6fbf886a8c7ef96b1cfbf6b512eb679d2be0d4473fd"
+          }
+        },
+        {
+          "cx": 7,
+          "cy": 1,
+          "x": 3584,
+          "y": 512,
+          "w": 16,
+          "h": 512,
+          "path": "lod0/7_1.png",
+          "bytes": 3134,
+          "sha256": "1d89ef6bf1bafab884870aa2de0795cc25a5e77e853fe44a84ab83f9b39f9c59",
+          "p8": {
+            "path": "lod0/7_1-p8.png",
+            "bytes": 2161,
+            "sha256": "c295be1f9cc85e6c344d11d4c56fe99d8ea5b252013520a7d97aec6aa4363619"
+          }
+        },
+        {
+          "cx": 0,
+          "cy": 2,
+          "x": 0,
+          "y": 1024,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/0_2.png",
+          "bytes": 70088,
+          "sha256": "a07874a701bc101a2e70e2143ba22f31faa84140c718805114d2b04c5267e79f",
+          "p8": {
+            "path": "lod0/0_2-p8.png",
+            "bytes": 42508,
+            "sha256": "a4362f87dc2bcafb70b963cfa5e165a03b378396e4cf33ca5ef2d68794fca272"
+          }
+        },
+        {
+          "cx": 1,
+          "cy": 2,
+          "x": 512,
+          "y": 1024,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/1_2.png",
+          "bytes": 95222,
+          "sha256": "6049649b44aeac982d562f0ca4c2642976af931cc0b85b6ed20631f1cc94c23f",
+          "p8": {
+            "path": "lod0/1_2-p8.png",
+            "bytes": 48148,
+            "sha256": "e61cb2af5d82d96efd62475d2906d92562f213af5811465a4104d811bbf0b2f3"
+          }
+        },
+        {
+          "cx": 2,
+          "cy": 2,
+          "x": 1024,
+          "y": 1024,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/2_2.png",
+          "bytes": 96950,
+          "sha256": "3dd56b767bb735c02c0fbda14b7114c3d3801a4de98410e48405d9869b791743",
+          "p8": {
+            "path": "lod0/2_2-p8.png",
+            "bytes": 48092,
+            "sha256": "5688a79519484a323cbad82fed2746e6c4ae416f9d6646fd986e12ee59b9c57a"
+          }
+        },
+        {
+          "cx": 3,
+          "cy": 2,
+          "x": 1536,
+          "y": 1024,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/3_2.png",
+          "bytes": 97044,
+          "sha256": "468f94e5f8ccd177d7a5a937ebf438afce4bd2c4bbc9204cd06c3ff14912000f",
+          "p8": {
+            "path": "lod0/3_2-p8.png",
+            "bytes": 47445,
+            "sha256": "e935daea2511f64ebd127b4aeec8f91ca19eb0a8e367f0fe80eee8cb083ee9dd"
+          }
+        },
+        {
+          "cx": 4,
+          "cy": 2,
+          "x": 2048,
+          "y": 1024,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/4_2.png",
+          "bytes": 91520,
+          "sha256": "5fbb9232f806944dae7f38451292e7e8e1e17295b1ea7e38444b61c69be319b0",
+          "p8": {
+            "path": "lod0/4_2-p8.png",
+            "bytes": 46542,
+            "sha256": "3a039718e775219fb4029e86be74d61c0d3901923f29c63c79352680f2afc300"
+          }
+        },
+        {
+          "cx": 5,
+          "cy": 2,
+          "x": 2560,
+          "y": 1024,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/5_2.png",
+          "bytes": 100344,
+          "sha256": "e51027cd8361e2b75687daeba6f419a58a136e1fe75c7dedb1cd005d7ef72fd1",
+          "p8": {
+            "path": "lod0/5_2-p8.png",
+            "bytes": 49630,
+            "sha256": "f6375bcc84cf2895e80479d03095a7e24b4a85feb62b1bee65d42b8232764213"
+          }
+        },
+        {
+          "cx": 6,
+          "cy": 2,
+          "x": 3072,
+          "y": 1024,
+          "w": 512,
+          "h": 512,
+          "path": "lod0/6_2.png",
+          "bytes": 94611,
+          "sha256": "c0762b6693de491bd0677cf975d024f5727f2f8f0a359455bcabde0678d97ad9",
+          "p8": {
+            "path": "lod0/6_2-p8.png",
+            "bytes": 49247,
+            "sha256": "e61dab68f159b9897529360a437f2f9c75175ea1e2f6d2bea05bb45ca7e57f76"
+          }
+        },
+        {
+          "cx": 7,
+          "cy": 2,
+          "x": 3584,
+          "y": 1024,
+          "w": 16,
+          "h": 512,
+          "path": "lod0/7_2.png",
+          "bytes": 3617,
+          "sha256": "ce50148daf1b279c49b1f24b48ec4281380be760d5f9cca6c3c66c6e85ed028b",
+          "p8": {
+            "path": "lod0/7_2-p8.png",
+            "bytes": 2184,
+            "sha256": "c5fd6ab52ed78aa9673b837a2d193cf6048fc922566597f491618459d48d87a0"
+          }
+        },
+        {
+          "cx": 0,
+          "cy": 3,
+          "x": 0,
+          "y": 1536,
+          "w": 512,
+          "h": 208,
+          "path": "lod0/0_3.png",
+          "bytes": 10241,
+          "sha256": "6191e6032223c681b2953af7e45e922fcbc8d51bdda80c1ac3bb08c921fed1d1",
+          "p8": {
+            "path": "lod0/0_3-p8.png",
+            "bytes": 7944,
+            "sha256": "2bb4ce922eb46246246d99199568408f5eef37486d4658d1c8f7e52e00649c4a"
+          }
+        },
+        {
+          "cx": 1,
+          "cy": 3,
+          "x": 512,
+          "y": 1536,
+          "w": 512,
+          "h": 208,
+          "path": "lod0/1_3.png",
+          "bytes": 10251,
+          "sha256": "9450a3d4584d97d24d7b763d0525959b20b31cd32f873dc4a14fb3a0aaf70f8c",
+          "p8": {
+            "path": "lod0/1_3-p8.png",
+            "bytes": 8063,
+            "sha256": "761d4042b38c7537985665f92bebc299e7822e080b3698fc040635cf82d2f507"
+          }
+        },
+        {
+          "cx": 2,
+          "cy": 3,
+          "x": 1024,
+          "y": 1536,
+          "w": 512,
+          "h": 208,
+          "path": "lod0/2_3.png",
+          "bytes": 10622,
+          "sha256": "5a19c8f1107593cd4f5f5ea7118bae1cc55638df10dcc36e9a0d95a89722461a",
+          "p8": {
+            "path": "lod0/2_3-p8.png",
+            "bytes": 8157,
+            "sha256": "715047926fbc262626cb08e51915b4bbb6016c3c1baa08f6ad1da77cb7c4c5bc"
+          }
+        },
+        {
+          "cx": 3,
+          "cy": 3,
+          "x": 1536,
+          "y": 1536,
+          "w": 512,
+          "h": 208,
+          "path": "lod0/3_3.png",
+          "bytes": 10155,
+          "sha256": "fd985938467fc3b8d09e37e7457f4141c4fc3601d33897d26b28420a350d854a",
+          "p8": {
+            "path": "lod0/3_3-p8.png",
+            "bytes": 7971,
+            "sha256": "3292e566434fbd59e8991942e401a4ddc16d85e2ddedc4f49e2b79cea72333e0"
+          }
+        },
+        {
+          "cx": 4,
+          "cy": 3,
+          "x": 2048,
+          "y": 1536,
+          "w": 512,
+          "h": 208,
+          "path": "lod0/4_3.png",
+          "bytes": 10343,
+          "sha256": "23cb7f9d8c928951381209f8dd49caaa1361fef390b5b6dd93a249135cbbdcd0",
+          "p8": {
+            "path": "lod0/4_3-p8.png",
+            "bytes": 8015,
+            "sha256": "8435dc894774fbd00c5ab5b45433a30749a9f8555d8aa919a65b152619823aa0"
+          }
+        },
+        {
+          "cx": 5,
+          "cy": 3,
+          "x": 2560,
+          "y": 1536,
+          "w": 512,
+          "h": 208,
+          "path": "lod0/5_3.png",
+          "bytes": 10309,
+          "sha256": "beea2c887a5fc8b06644967adc06776d04a661e7c5b690bc32a657559593e646",
+          "p8": {
+            "path": "lod0/5_3-p8.png",
+            "bytes": 7875,
+            "sha256": "67004f2fb02a6e2f81ede734b04729433f50929e347c066b92f932f61ebe1bb7"
+          }
+        },
+        {
+          "cx": 6,
+          "cy": 3,
+          "x": 3072,
+          "y": 1536,
+          "w": 512,
+          "h": 208,
+          "path": "lod0/6_3.png",
+          "bytes": 10039,
+          "sha256": "5f6c026d12d85ee4068ef340b4e6b868c99eed65f8458d725cd3dd47a27516fe",
+          "p8": {
+            "path": "lod0/6_3-p8.png",
+            "bytes": 7744,
+            "sha256": "303a28b3a76144de012a4303813a0d3bdebf023c66fbade4cf566043a891594f"
+          }
+        },
+        {
+          "cx": 7,
+          "cy": 3,
+          "x": 3584,
+          "y": 1536,
+          "w": 16,
+          "h": 208,
+          "path": "lod0/7_3.png",
+          "bytes": 662,
+          "sha256": "6d08c84c19d5b8a8fe21152634d61c5d77c29985a2272dadfd3d7321f62caa6d",
+          "p8": {
+            "path": "lod0/7_3-p8.png",
+            "bytes": 527,
+            "sha256": "1d45bed8c3fb55342c8cb22122e99fb4119d6c59f2e5119b6b0a7af6aeabbb7e"
+          }
+        }
+      ]
+    },
+    {
+      "name": "lod1",
+      "scale": 2,
+      "width": 1800,
+      "height": 872,
+      "grid": {
+        "cols": 4,
+        "rows": 2,
+        "chunk_size": 512,
+        "chunks": 8
+      },
+      "palette": [
+        "#123b4a",
+        "#134758",
+        "#145669",
+        "#155a71",
+        "#17647c",
+        "#176b87",
+        "#1b788e",
+        "#1e443b",
+        "#256057",
+        "#265341",
+        "#285b46",
+        "#3b694a",
+        "#474439",
+        "#4b7c4f",
+        "#64a3ad",
+        "#668252",
+        "#66887f",
+        "#695540",
+        "#726652",
+        "#7b9159",
+        "#8e6a47",
+        "#917151",
+        "#99724d",
+        "#9f975d",
+        "#a37a53",
+        "#ae845b",
+        "#b88b60",
+        "#b89771",
+        "#cd824d",
+        "#ddc498",
+        "#e5dbc0",
+        "#f1e5cc"
+      ],
+      "quantisation": {
+        "source_colours": 17617,
+        "palette_size": 32,
+        "max_distance": 84.776,
+        "mean_distance": 4.452,
+        "units": "RGB units (0-255); per-pixel Euclidean distance to its palette entry"
+      },
+      "chunks": [
+        {
+          "cx": 0,
+          "cy": 0,
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "path": "lod1/0_0.png",
+          "bytes": 124746,
+          "sha256": "05288ed434ff74202282d9c8ab2a1d10f9bd52ebeb5995f37712b0daefcea983",
+          "p8": {
+            "path": "lod1/0_0-p8.png",
+            "bytes": 49571,
+            "sha256": "3e6beb46b9cb33447f9875391adc8ffdab3f7e962254f1627a0660d05388ee6c"
+          }
+        },
+        {
+          "cx": 1,
+          "cy": 0,
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "path": "lod1/1_0.png",
+          "bytes": 143440,
+          "sha256": "80003444070008b2bf1779c0dc8a185eb7d7818892172eccab210bf673cf9953",
+          "p8": {
+            "path": "lod1/1_0-p8.png",
+            "bytes": 52574,
+            "sha256": "eaeb4d3bc7e92ceece398f536b71cc54bdd4c02c982033dd4b846e387b343739"
+          }
+        },
+        {
+          "cx": 2,
+          "cy": 0,
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512,
+          "path": "lod1/2_0.png",
+          "bytes": 127174,
+          "sha256": "0feecb7ff46f3d7b016e45e5ff9c5e905f14ab31405fcb2328d08a11233d7d09",
+          "p8": {
+            "path": "lod1/2_0-p8.png",
+            "bytes": 49742,
+            "sha256": "6ba261b3e0710605b55ca2bcce77b32bd4e79492af3d5851c17e2400ea4a165c"
+          }
+        },
+        {
+          "cx": 3,
+          "cy": 0,
+          "x": 1536,
+          "y": 0,
+          "w": 264,
+          "h": 512,
+          "path": "lod1/3_0.png",
+          "bytes": 69605,
+          "sha256": "712485237035243d20517349138540d47da39cbe86ede77827616282f423325e",
+          "p8": {
+            "path": "lod1/3_0-p8.png",
+            "bytes": 27014,
+            "sha256": "1d829c471759a966cb96a73e18bff1eaeeaa248034a544e883394ba770902565"
+          }
+        },
+        {
+          "cx": 0,
+          "cy": 1,
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 360,
+          "path": "lod1/0_1.png",
+          "bytes": 132748,
+          "sha256": "06e87a242a63d395f039a9594e92481d352e676b6e18d4c5bf936ed3ae3b1b46",
+          "p8": {
+            "path": "lod1/0_1-p8.png",
+            "bytes": 43982,
+            "sha256": "eedf3db547db3acc61acb351db9f9e7a326c2b7f8e5034cc97a98151fe29fa42"
+          }
+        },
+        {
+          "cx": 1,
+          "cy": 1,
+          "x": 512,
+          "y": 512,
+          "w": 512,
+          "h": 360,
+          "path": "lod1/1_1.png",
+          "bytes": 144103,
+          "sha256": "7ccc9835f52e0b482c4f3405821b0bcfd70f906625c486977c912fdb2260754e",
+          "p8": {
+            "path": "lod1/1_1-p8.png",
+            "bytes": 44963,
+            "sha256": "3fd22ffc27a65b7665489a10e67a78c3e017ac13192675ecac55560ea2f5c3e4"
+          }
+        },
+        {
+          "cx": 2,
+          "cy": 1,
+          "x": 1024,
+          "y": 512,
+          "w": 512,
+          "h": 360,
+          "path": "lod1/2_1.png",
+          "bytes": 146453,
+          "sha256": "5dc03047ead104ffb0e410529cde7864269226fa4908ba00be0ab5172faaa608",
+          "p8": {
+            "path": "lod1/2_1-p8.png",
+            "bytes": 45850,
+            "sha256": "9b01c4c6cce9e646f15a624205b981a5363def543cce3d9b981eaf355177dd1f"
+          }
+        },
+        {
+          "cx": 3,
+          "cy": 1,
+          "x": 1536,
+          "y": 512,
+          "w": 264,
+          "h": 360,
+          "path": "lod1/3_1.png",
+          "bytes": 79084,
+          "sha256": "621756ad8822a2d451ebcabafd2ecd8ca6090e9af03b1595389f671fb11c0ccb",
+          "p8": {
+            "path": "lod1/3_1-p8.png",
+            "bytes": 25537,
+            "sha256": "4fc5bb569114a73e0a6751d8923272ab41cd9f22c0061ba960bbace6d920c861"
+          }
+        }
+      ]
+    },
+    {
+      "name": "lod2",
+      "scale": 4,
+      "width": 900,
+      "height": 436,
+      "grid": {
+        "cols": 2,
+        "rows": 1,
+        "chunk_size": 512,
+        "chunks": 2
+      },
+      "palette": [
+        "#123b4a",
+        "#123f4e",
+        "#144f61",
+        "#14586b",
+        "#186e87",
+        "#1a647a",
+        "#1f778d",
+        "#265441",
+        "#272d35",
+        "#286153",
+        "#2a5c46",
+        "#3c6c4b",
+        "#41533f",
+        "#49794d",
+        "#5795a1",
+        "#5c5a48",
+        "#668152",
+        "#7c8364",
+        "#876a4c",
+        "#89784f",
+        "#977951",
+        "#99724d",
+        "#9e7751",
+        "#a98159",
+        "#b28f6a",
+        "#b4885e",
+        "#b48e5f",
+        "#b88b60",
+        "#c5804e",
+        "#d2b488",
+        "#e7d7b9",
+        "#f0e1c6"
+      ],
+      "quantisation": {
+        "source_colours": 27775,
+        "palette_size": 32,
+        "max_distance": 95.258,
+        "mean_distance": 5.973,
+        "units": "RGB units (0-255); per-pixel Euclidean distance to its palette entry"
+      },
+      "chunks": [
+        {
+          "cx": 0,
+          "cy": 0,
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 436,
+          "path": "lod2/0_0.png",
+          "bytes": 248613,
+          "sha256": "66e66e3546ddfb7b068f3ee78e009afcab15fd920f935d36bc1e90d497370766",
+          "p8": {
+            "path": "lod2/0_0-p8.png",
+            "bytes": 57902,
+            "sha256": "501d4c42d2c95b0820aa6b99ac2d85a20e4a5584cbceecbb750b918676cfdcdc"
+          }
+        },
+        {
+          "cx": 1,
+          "cy": 0,
+          "x": 512,
+          "y": 0,
+          "w": 388,
+          "h": 436,
+          "path": "lod2/1_0.png",
+          "bytes": 192725,
+          "sha256": "50277d386f223811274cc4b515b610fc8b937aa43ad670d0465bf5c58f2a8c58",
+          "p8": {
+            "path": "lod2/1_0-p8.png",
+            "bytes": 45012,
+            "sha256": "809218e0ba2d10c4f6ca95484f660ed43e4dd7b5ccafa41f793d031e2104315b"
+          }
+        }
+      ]
+    }
+  ],
+  "anchors": {
+    "frame": "LOD-0 world pixels (dividing by 2**N gives LOD N pixels)",
+    "source": "src/b01.js GEO.poi: POI_GEO lat/lon -> coast.locate() -> (s, d) offsets -> GEO.at(s, d)",
+    "points": [
+      {
+        "id": "swing",
+        "name": "Columpios Zicatela",
+        "lat": 15.85337,
+        "lon": -97.05599,
+        "s_m": 616,
+        "d_m": 44.142,
+        "x": 865.144,
+        "y": 1155.84
+      },
+      {
+        "id": "rock",
+        "name": "Piedra de la Iguana",
+        "lat": 15.84997,
+        "lon": -97.05386,
+        "s_m": 1052,
+        "d_m": 22.92,
+        "x": 1239.668,
+        "y": 1165.852
+      },
+      {
+        "id": "club",
+        "name": "Cactus Beach Club",
+        "lat": 15.84942,
+        "lon": -97.05385,
+        "s_m": 1166,
+        "d_m": 118.0,
+        "x": 1337.594,
+        "y": 1087.604
+      },
+      {
+        "id": "arch",
+        "name": "Arco de Piedra",
+        "lat": 15.8283929,
+        "lon": -97.0487457,
+        "s_m": 3480,
+        "d_m": -259.153,
+        "x": 3325.32,
+        "y": 1413.933
+      }
+    ]
+  },
+  "georef": {
+    "crs": "WGS84 geographic degrees (EPSG:4326)",
+    "pixel_frame": "LOD-0 world pixels, continuous coordinates, origin at the top-left corner of the drawn 3600x1744 world, y down",
+    "model": "2D affine: the board draws a beach-aligned map, so true north points up-left, not up; x and y each need both lat and lon",
+    "pixel_from_latlon": {
+      "x": "a*lat + b*lon + c",
+      "y": "d*lat + e*lon + f",
+      "a": -86850.827599645,
+      "b": 41155.274783725,
+      "c": 5372109.480744,
+      "d": -8303.439566116,
+      "e": -20494.32430584,
+      "f": -1856303.7398
+    },
+    "rejected_separable_form": {
+      "model": "x = a*lon + b, y = c*lat + d (fitted to the same points)",
+      "why": "do not use it: x runs along-shore, so it is driven by latitude, and y is driven by the cross-shore offset, not by longitude; the form misses its own control points by the amounts below",
+      "residuals": [
+        {
+          "name": "north",
+          "residual_m": 206.051
+        },
+        {
+          "name": "columpios",
+          "residual_m": 296.074
+        },
+        {
+          "name": "punta",
+          "residual_m": 90.147
+        }
+      ]
+    },
+    "latlon_from_pixel": {
+      "lat": "(e*(x-c) - b*(y-f)) / det",
+      "lon": "(-d*(x-c) + a*(y-f)) / det",
+      "det": 2121679364.051292,
+      "a": -86850.827599645,
+      "b": 41155.274783725,
+      "c": 5372109.480744,
+      "d": -8303.439566116,
+      "e": -20494.32430584,
+      "f": -1856303.7398
+    },
+    "nominal_pixel_size_m": {
+      "x": 1.164144,
+      "y": 1.190476,
+      "note": "1/0.859 and 1/0.84 m/px: the board's own art scale (GEO KX/KY). Pixel residuals are converted with it."
+    },
+    "rotation_deg": -84.539,
+    "rotation_note": "bearing of true north measured clockwise from screen-up (y down); negative means north points up-left, because the map is beach-aligned, not north-up",
+    "control_points": [
+      {
+        "name": "north",
+        "lat": 15.8577821,
+        "lon": -97.0595386,
+        "note": "north end of the open beach (s = 0)",
+        "x": 336.0,
+        "y": 1191.786,
+        "fit_x": 336.0,
+        "fit_y": 1191.786,
+        "residual_px": 0.0,
+        "residual_m": 0.0,
+        "inverse_roundtrip_m": 0.0
+      },
+      {
+        "name": "columpios",
+        "lat": 15.8533717,
+        "lon": -97.0559887,
+        "note": "Columpios Zicatela, on the drawn waterline",
+        "x": 865.144,
+        "y": 1155.655,
+        "fit_x": 865.144,
+        "fit_y": 1155.655,
+        "residual_px": 0.0,
+        "residual_m": 0.0,
+        "inverse_roundtrip_m": 0.0
+      },
+      {
+        "name": "punta",
+        "lat": 15.8282791,
+        "lon": -97.0479119,
+        "note": "Punta Zicatela, the south end of the drawn beach",
+        "x": 3376.86,
+        "y": 1198.481,
+        "fit_x": 3376.86,
+        "fit_y": 1198.481,
+        "residual_px": 0.0,
+        "residual_m": 0.0,
+        "inverse_roundtrip_m": 0.0
+      }
+    ],
+    "inverse_roundtrip_max_m": 2e-09,
+    "residual_note": "Residuals at the three control points are zero by construction: a 2D affine has 6 parameters and there are 3 points. Real accuracy comes from the held-out coordinates below.",
+    "validation": [
+      {
+        "id": "coast_cp0",
+        "lat": 15.8627,
+        "lon": -97.0648,
+        "s_m": -792,
+        "x": -344.328,
+        "y": 1193.22,
+        "fit_x": -307.658,
+        "fit_y": 1258.779,
+        "residual_px": 75.118,
+        "residual_m": 88.959,
+        "on_drawn_beach": false
+      },
+      {
+        "id": "coast_cp1",
+        "lat": 15.8599,
+        "lon": -97.0611,
+        "s_m": -288,
+        "x": 88.608,
+        "y": 1188.735,
+        "fit_x": 87.799,
+        "fit_y": 1206.2,
+        "residual_px": 17.483,
+        "residual_m": 20.813,
+        "on_drawn_beach": false
+      },
+      {
+        "id": "coast_cp3",
+        "lat": 15.85322,
+        "lon": -97.05638,
+        "s_m": 608,
+        "x": 858.272,
+        "y": 1193.054,
+        "fit_x": 862.215,
+        "fit_y": 1164.934,
+        "residual_px": 28.396,
+        "residual_m": 33.79,
+        "on_drawn_beach": true
+      },
+      {
+        "id": "coast_cp4",
+        "lat": 15.84983,
+        "lon": -97.05425,
+        "s_m": 1048,
+        "x": 1236.232,
+        "y": 1184.999,
+        "fit_x": 1244.3,
+        "fit_y": 1149.429,
+        "residual_px": 36.473,
+        "residual_m": 43.374,
+        "on_drawn_beach": true
+      },
+      {
+        "id": "coast_cp5",
+        "lat": 15.8395,
+        "lon": -97.0508,
+        "s_m": 2248,
+        "x": 2267.032,
+        "y": 1188.671,
+        "fit_x": 2283.455,
+        "fit_y": 1164.499,
+        "residual_px": 29.224,
+        "residual_m": 34.549,
+        "on_drawn_beach": true
+      },
+      {
+        "id": "coast_cp6",
+        "lat": 15.8312,
+        "lon": -97.0486,
+        "s_m": 3196,
+        "x": 3081.364,
+        "y": 1198.952,
+        "fit_x": 3094.858,
+        "fit_y": 1188.33,
+        "residual_px": 17.174,
+        "residual_m": 20.167,
+        "on_drawn_beach": true
+      },
+      {
+        "id": "coast_cp8",
+        "lat": 15.8268,
+        "lon": -97.0431,
+        "s_m": 4084,
+        "x": 3844.156,
+        "y": 1183.672,
+        "fit_x": 3703.356,
+        "fit_y": 1112.146,
+        "residual_px": 157.926,
+        "residual_m": 184.709,
+        "on_drawn_beach": false
+      },
+      {
+        "id": "coast_cp9",
+        "lat": 15.8234,
+        "lon": -97.0352,
+        "s_m": 5008,
+        "x": 4637.872,
+        "y": 1197.579,
+        "fit_x": 4323.776,
+        "fit_y": 978.472,
+        "residual_px": 382.967,
+        "residual_m": 449.155,
+        "on_drawn_beach": false
+      }
+    ],
+    "validation_summary": {
+      "points": 8,
+      "rms_m_all": 176.36,
+      "max_m_all": 449.155,
+      "on_drawn_beach": 4,
+      "max_m_on_drawn_beach": 43.374,
+      "rms_m_on_drawn_beach": 34.0
+    },
+    "validity": "Approximation for the Zicatela corridor only. Inside the drawn beach the error stays in the tens of metres; north of the beach, at the Punta bend and at the river mouth it grows to hundreds of metres, because the painter straightens a curving coast and the affine cannot follow the bend. Do not reuse it for other zones."
+  },
+  "budget": {
+    "per_lod": {
+      "lod0": {
+        "png_bytes": 1469839,
+        "png8_bytes": 796647,
+        "chunks": 32
+      },
+      "lod1": {
+        "png_bytes": 967353,
+        "png8_bytes": 339233,
+        "chunks": 8
+      },
+      "lod2": {
+        "png_bytes": 441338,
+        "png8_bytes": 102914,
+        "chunks": 2
+      }
+    },
+    "total": {
+      "png_bytes": 2878530,
+      "png8_bytes": 1238794,
+      "chunks": 42,
+      "all_bytes": 4117324
+    }
+  },
+  "notes": [
+    "Chunk paths are relative to the package root (.build/world/).",
+    "Chunk lod<N>/<cx>_<cy>.png covers world pixels [cx*512, cx*512+w) x [cy*512, cy*512+h) at that LOD; edge chunks are clipped, never padded, so the last row/column can be smaller than 512. The list is row-major (cy outer, cx inner) and complete: the app never has to discover a chunk.",
+    "lod0/lod1/lod2 are exact 2^k integer box averages of lod0 (rounded), so a stitched LOD equals a direct downsample of the source pixel for pixel.",
+    "<chunk>-p8.png is the same pixels through a 32-entry palette that every chunk of that LOD shares; it is lossy, see lod[].quantisation for the per-LOD error.",
+    "Render with nearest-neighbour: the art is an integer pixel grid and bilinear filtering destroys the dither.",
+    "Pick the LOD from the display scale: lod0 at 1:1, lod1 at 1/2, lod2 at 1/4 and coarser; stream only the chunks under the viewport plus one ring."
+  ]
+}

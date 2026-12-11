@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Assemble the three Zicatela artboards from the shared painter plus one tail.
+
+Every board keeps its own HTML shell; only the single <script> block is
+regenerated as::
+
+    (function(){
+    "use strict";
+
+    <terrain atlas, base64 data URI + tile index>
+    <prop kit, base64 data URI + prop index>
+    <src/common.js>
+    <src/b0N.js>
+    })();
+
+The two approved atlases (art/out/tiles.png + tiles.json and art/out/props.png
++ props.json) are inlined into that script so each board stays one
+self-contained file with no external request. The prop index keeps the atlas
+rect plus the ground anchor of every prop, so the painter can sample the kit
+without reading props.json at runtime.
+
+With no arguments the boards are written to .build/preview/ and the repo boards
+are left untouched; pass --write to update the three repo boards.
+"""
+
+import base64
+import json
+import re
+import struct
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+ART = HERE / "art" / "out"
+PRELUDE = '(function(){\n"use strict";\n\n'
+POSTLUDE = "\n})();\n"
+
+BOARDS = [
+    ("01-corredor-costero.html", "b01.js"),
+    ("02-diorama-abierto.html", "b02.js"),
+    ("03-cartografia-viva.html", "b03.js"),
+]
+
+SCRIPT_RE = re.compile(r"<script>\n(.*?)\n</script>", re.S)
+
+
+def read_atlas():
+    """Return the atlas as (base64 payload, tile index, cols, rows)."""
+    png = (ART / "tiles.png").read_bytes()
+    index = json.loads((ART / "tiles.json").read_text(encoding="utf-8"))
+
+    if png[:8] != b"\x89PNG\r\n\x1a\n" or png[12:16] != b"IHDR":
+        raise SystemExit("art/out/tiles.png: not a PNG")
+    width, height = struct.unpack(">II", png[16:24])
+
+    tile = int(index["tileSize"])
+    pad = int(index["padding"])
+    if tile != 32 or pad != 1:
+        raise SystemExit(f"art/out/tiles.json: expected 32 px tiles with 1 px padding")
+
+    tiles = {}
+    for entry in index["tiles"]:
+        tiles[entry["id"]] = [int(entry["x"]), int(entry["y"])]
+    if not tiles:
+        raise SystemExit("art/out/tiles.json: no tiles")
+
+    step = tile + pad
+    cols = width // step
+    rows = height // step
+    for tile_id, (x, y) in tiles.items():
+        if not (0 <= x and x + tile <= width and 0 <= y and y + tile <= height):
+            raise SystemExit(f"art/out/tiles.json: tile {tile_id} falls outside the atlas")
+
+    payload = base64.b64encode(png).decode("ascii")
+    return payload, tiles, cols, rows
+
+
+def read_props():
+    """Return the prop kit as (base64 payload, {id: [x, y, w, h, ax, ay]})."""
+    png = (ART / "props.png").read_bytes()
+    index = json.loads((ART / "props.json").read_text(encoding="utf-8"))
+
+    if png[:8] != b"\x89PNG\r\n\x1a\n" or png[12:16] != b"IHDR":
+        raise SystemExit("art/out/props.png: not a PNG")
+    width, height = struct.unpack(">II", png[16:24])
+    colour = png[25]
+    if colour != 6:
+        raise SystemExit(f"art/out/props.png: expected an RGBA atlas, found colour type {colour}")
+
+    cells = {}
+    for entry in index["props"]:
+        pid = entry["id"]
+        x, y, w, h = (int(entry[k]) for k in ("x", "y", "w", "h"))
+        # props.json keeps the anchor in atlas coordinates; the painter wants
+        # it relative to the cell rect, which is the only form blits can use.
+        ax, ay = int(entry["anchorX"]) - x, int(entry["anchorY"]) - y
+        if not (0 <= x and x + w <= width and 0 <= y and y + h <= height):
+            raise SystemExit(f"art/out/props.json: prop {pid} falls outside the atlas")
+        if not (0 <= ax < w and 0 <= ay < h):
+            raise SystemExit(f"art/out/props.json: prop {pid} anchor outside its own cell")
+        cells[pid] = [x, y, w, h, ax, ay]
+    if not cells:
+        raise SystemExit("art/out/props.json: no props")
+
+    payload = base64.b64encode(png).decode("ascii")
+    return payload, cells
+
+
+def atlas_module(payload, tiles, cols, rows):
+    index = json.dumps(tiles, sort_keys=True, separators=(",", ":"))
+    return (
+        "/* ---- approved terrain atlas, inlined by .build/build.py ----\n"
+        f"   art/out/tiles.png · {cols}x{rows} tiles of 32 px, base64 PNG ---- */\n"
+        f'var ATLAS_URI="data:image/png;base64,{payload}";\n'
+        f"var ATLAS_INDEX={index};\n"
+    )
+
+
+def props_module(payload, cells, width, height):
+    index = json.dumps(cells, sort_keys=True, separators=(",", ":"))
+    return (
+        "/* ---- approved coastal prop kit, inlined by .build/build.py ----\n"
+        f"   art/out/props.png · {len(cells)} cut-outs on {width}x{height} px, base64 PNG ---- */\n"
+        f'var PROPS_URI="data:image/png;base64,{payload}";\n'
+        f"var PROPS_INDEX={index};\n"
+    )
+
+
+def assemble(board, tail_name, atlas, props):
+    html = (ROOT / board).read_text(encoding="utf-8")
+    blocks = SCRIPT_RE.findall(html)
+    if len(blocks) != 1:
+        raise SystemExit(f"{board}: expected exactly one <script> block, found {len(blocks)}")
+    common = (HERE / "src" / "common.js").read_text(encoding="utf-8")
+    tail = (HERE / "src" / tail_name).read_text(encoding="utf-8")
+    script = PRELUDE + atlas + props + common + "\n" + tail + POSTLUDE
+    new_html, count = SCRIPT_RE.subn(
+        lambda m: "<script>\n" + script + "</script>", html, count=1
+    )
+    if count != 1:
+        raise SystemExit(f"{board}: could not replace the script block")
+    return new_html
+
+
+def main(argv):
+    write = argv[1:] == ["--write"]
+    if argv[1:] and not write:
+        raise SystemExit("usage: build.py [--write]")
+
+    payload, tiles, cols, rows = read_atlas()
+    atlas = atlas_module(payload, tiles, cols, rows)
+
+    prop_png = (ART / "props.png").read_bytes()
+    prop_w, prop_h = struct.unpack(">II", prop_png[16:24])
+    prop_payload, cells = read_props()
+    props = props_module(prop_payload, cells, prop_w, prop_h)
+
+    out_dir = ROOT if write else HERE / "preview"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    for board, tail_name in BOARDS:
+        new_html = assemble(board, tail_name, atlas, props)
+        target = out_dir / board
+        target.write_text(new_html, encoding="utf-8")
+        where = target.relative_to(ROOT.parent)
+        print(f"{'wrote' if write else 'previewed'} {where}")
+
+    print(
+        f"inlined atlases: tiles {len(payload)} B base64, "
+        f"props {len(prop_payload)} B base64 for {len(cells)} cut-outs "
+        f"({len(prop_png)} B PNG)"
+    )
+    if not write:
+        print("no board touched; rerun with --write to update design/zicatela-world/")
+
+
+if __name__ == "__main__":
+    main(sys.argv)

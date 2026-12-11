@@ -1,0 +1,442 @@
+{
+ "tileSize": 32,
+ "padding": 1,
+ "tiles": [
+  {
+   "id": "water.deep",
+   "x": 0,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "deep"
+   ]
+  },
+  {
+   "id": "water.deeper",
+   "x": 33,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "deepest"
+   ]
+  },
+  {
+   "id": "water.mid",
+   "x": 66,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "mid"
+   ]
+  },
+  {
+   "id": "water.mid2",
+   "x": 99,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "mid"
+   ]
+  },
+  {
+   "id": "water.shallow",
+   "x": 132,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "shallow"
+   ]
+  },
+  {
+   "id": "water.shoal",
+   "x": 165,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "shallow",
+    "shoal"
+   ]
+  },
+  {
+   "id": "surf.foamThin",
+   "x": 198,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "surf",
+    "seamless",
+    "opaque",
+    "foam",
+    "thin"
+   ]
+  },
+  {
+   "id": "surf.foamThick",
+   "x": 231,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "surf",
+    "seamless",
+    "opaque",
+    "foam",
+    "thick"
+   ]
+  },
+  {
+   "id": "surf.whitewater",
+   "x": 0,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "surf",
+    "seamless",
+    "opaque",
+    "foam",
+    "break"
+   ]
+  },
+  {
+   "id": "surf.crest",
+   "x": 33,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "surf",
+    "seamless",
+    "opaque",
+    "foam",
+    "lip"
+   ]
+  },
+  {
+   "id": "surf.spray",
+   "x": 66,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "surf",
+    "seamless",
+    "opaque",
+    "spray"
+   ]
+  },
+  {
+   "id": "surf.trail",
+   "x": 99,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "surf",
+    "seamless",
+    "opaque",
+    "foam",
+    "trail"
+   ]
+  },
+  {
+   "id": "sand.dry",
+   "x": 132,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "sand",
+    "seamless",
+    "opaque",
+    "dry"
+   ]
+  },
+  {
+   "id": "sand.dryRipple",
+   "x": 165,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "sand",
+    "seamless",
+    "opaque",
+    "dry",
+    "ripple"
+   ]
+  },
+  {
+   "id": "sand.drySpeck",
+   "x": 198,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "sand",
+    "seamless",
+    "opaque",
+    "dry",
+    "grit"
+   ]
+  },
+  {
+   "id": "sand.wet",
+   "x": 231,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "sand",
+    "seamless",
+    "opaque",
+    "wet"
+   ]
+  },
+  {
+   "id": "sand.wetDark",
+   "x": 0,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "sand",
+    "seamless",
+    "opaque",
+    "wet"
+   ]
+  },
+  {
+   "id": "sand.tideline",
+   "x": 33,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "sand",
+    "seamless",
+    "opaque",
+    "wet",
+    "swash"
+   ]
+  },
+  {
+   "id": "rock.top",
+   "x": 66,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "rock",
+    "seamless",
+    "opaque",
+    "top"
+   ]
+  },
+  {
+   "id": "rock.topMoss",
+   "x": 99,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "rock",
+    "seamless",
+    "opaque",
+    "top",
+    "moss"
+   ]
+  },
+  {
+   "id": "rock.face",
+   "x": 132,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "rock",
+    "seamless",
+    "opaque",
+    "face"
+   ]
+  },
+  {
+   "id": "rock.faceDark",
+   "x": 165,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "rock",
+    "seamless",
+    "opaque",
+    "face"
+   ]
+  },
+  {
+   "id": "rock.edge",
+   "x": 198,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "rock",
+    "seamless",
+    "opaque",
+    "edge",
+    "lit"
+   ]
+  },
+  {
+   "id": "rock.boulder",
+   "x": 231,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "rock",
+    "seamless",
+    "opaque",
+    "boulder"
+   ]
+  },
+  {
+   "id": "ground.grassA",
+   "x": 0,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "ground",
+    "seamless",
+    "opaque",
+    "grass"
+   ]
+  },
+  {
+   "id": "ground.grassB",
+   "x": 33,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "ground",
+    "seamless",
+    "opaque",
+    "grass"
+   ]
+  },
+  {
+   "id": "ground.grassC",
+   "x": 66,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "ground",
+    "seamless",
+    "opaque",
+    "grass",
+    "tall"
+   ]
+  },
+  {
+   "id": "ground.earth",
+   "x": 99,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "ground",
+    "seamless",
+    "opaque",
+    "earth"
+   ]
+  },
+  {
+   "id": "ground.plot",
+   "x": 132,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "ground",
+    "seamless",
+    "opaque",
+    "plot",
+    "crop"
+   ]
+  },
+  {
+   "id": "path.dirt",
+   "x": 165,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "path",
+    "seamless",
+    "opaque",
+    "dirt"
+   ]
+  },
+  {
+   "id": "path.road",
+   "x": 198,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "path",
+    "seamless",
+    "opaque",
+    "road"
+   ]
+  },
+  {
+   "id": "path.roadEdge",
+   "x": 231,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "path",
+    "seamless",
+    "opaque",
+    "road",
+    "verge"
+   ]
+  }
+ ]
+}
