@@ -14,3 +14,18 @@ Buildings follow the map's strict top-down projection: the roof is the building 
 `python3 .build/art/props.py` regenerates `out/props.png` (one atlas of fixed 48×56 cells, 1 px gutter), `out/props.json` (`{"props":[{id,x,y,w,h,anchorX,anchorY,tags}]}`; the anchor is the pixel that meets the ground — base centre when standing, centre when flat), `out/props-preview.png` (every prop at 4× on a sand checkerboard, labelled by row and column) and `out/props-scene.png` (a 320×240 composite proof: a real terrain region sampled from `out/tiles.png`, 25 props on their ground anchors, a compositor drop shadow per prop, y-sorted on `anchorY`).
 The run also prints the atlas checks (prop count, off-palette pixels, overlaps, anchors) and the measured south-wall height per building prop; the asserted limit is 4 px.
 The map samples `out/props.png` through those rects and y-sorts on `anchorY`. Never hand-edit a rendered file — change `props.py` and regenerate.
+
+## Beach fauna kit
+
+Nine native cut-outs of the animals that punctuate the coast, on the same palette, dither and top-down projection as the tiles and props: the brown pelican perched (two poses) and in flight (three frames), the gull perched and in flight (three frames), the iguana on its rock, the ghost crab (two frames), a standing and a lying dog, and the sea turtle.
+Every animal is drawn as its back seen from above — wings and folded wings for the pelicans, a grey mantle for the gull, a spiny dorsal ridge for the iguana, a shell with legs radiating for the crab, a shell with four flippers for the turtle — with no outline stroke and no cast shadow.
+`python3 .build/art/fauna.py` regenerates:
+
+- `out/fauna.png` — atlas of fixed 96×32 cells, 1 px gutter, RGBA;
+- `out/fauna.json` — `{"props":[{id,x,y,w,h,anchorX,anchorY,tags,frames,animated}]}`. An entry's `w`×`h` is **one frame**; the frames sit side by side from `x` on a stride of `w`, sharing the same frame-local anchor, so frame *i* is `[x + i*w, y, w, h]`;
+- `out/fauna-preview.png` — every sprite at 4× on a sand checkerboard with a legend, each animation's frames side by side, and the same frames again as flat black silhouettes (the read has to survive the blob);
+- `out/fauna-placements.json` — where each animal stands in the painter's `(s, d)` metres, with its generated pose, phase and animated flag.
+
+The placements are the single source of truth for both consumers: `build.py` inlines the atlas, index and placement table into the three boards, whose painter bakes every static animal into the world; `bake.py` projects the animated ones into `src/world/fauna.ts`, the committed table the app draws at runtime.
+The static animals are y-sorted with the props on their anchor; the three animated families (pelican in flight, gull in flight, crab) are never baked, so the app can cycle them over the world.
+The run also prints the atlas checks (count, off-palette pixels, overlaps, anchors, a 1 px gutter, one connected silhouette per frame) and the placement counts. Never hand-edit a rendered file — change `fauna.py` and regenerate.

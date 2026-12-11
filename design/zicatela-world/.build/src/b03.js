@@ -1,17 +1,20 @@
   /* ---------------- board 03 · cartografía viva ----------------
      North-up chart plates with a stepped zoom, cartouche, compass and
-     numbered legend. Same measured coast and native 2x canvas as board 02. */
-  var W=2600,H=3400;
-  var SX=W/2800, SY=H/3900;
-  var coast=buildCoast(W,H,SX,SY,15.84303,-97.053725);
+     numbered legend. Same measured coast and native 2x canvas as board 02,
+     grown west to take in the Bay of Puerto Escondido without moving the
+     Zicatela geometry: the projection origin travels with the canvas. */
+  var W=4800,H=4352,OX=2800,OY=2200;
+  var SX=2600/2800, SY=3400/3900;
+  var coast=buildCoast(W,H,SX,SY,15.84303,-97.053725,OX,OY);
   var B1=coast.beachEnd;
 
   var GEO={
-    W:W,H:H,pm:coast.pm,px:2,
+    W:W,H:H,pm:coast.pm,px:2,bay0:coast.sMin,
     sMin:coast.sMin,sMax:coast.sMax,beach0:0,beach1:B1,
     at:coast.at,inv:coast.fromPx
   };
   function anchor(id){ for(var i=0;i<POI_GEO.length;i++) if(POI_GEO[i].id===id) return coast.locate(POI_GEO[i].lat,POI_GEO[i].lon); }
+  GEO.bay=bayFrame(coast.locate);
   GEO.poi=[
     {s:anchor("swing").s,      d:anchor("swing").d},
     {s:anchor("rock").s,       d:anchor("rock").d-22},

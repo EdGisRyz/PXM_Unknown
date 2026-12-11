@@ -3,22 +3,86 @@
      The world is NOT rotated at runtime: the decoupling is baked in.
      The canvas is 2x the legacy art scale, so one canvas pixel is one
      art pixel (`px:2`); every geometry constant below is the legacy
-     one doubled, which keeps the coast identical. */
-  var W=3600,H=1744;
-  var KX=0.859, KY=0.84, X0=336, SHORE=1192;
+     one doubled, which keeps the coast identical.
+
+     The world was extended west to take in the Bay of Puerto Escondido.
+     The original corridor keeps its own painter frame (X=0..3600, the
+     `PAINT_X0` axis) and the whole canvas is shifted east by `FX`; every
+     drawing primitive adds that offset, so the Zicatela strip is painted
+     at exactly the coordinates (and hash phases) it always had. The bay
+     occupies the new frame from `-FX` to 0. */
+  var FX=1008, W=3600+FX, H=2048;
+  var KX=0.859, KY=0.84, X0=336+FX, SHORE=1192, PAINT_X0=336;
+
+  /* ---- the bay's shore curve ----
+     For s >= 0 the corridor keeps the exact waterline it always had. West
+     of the north end the coast turns into the real bay: it runs down-left
+     along Playa Marinero and Playa Principal, rounds the Angelito /
+     Manzanillo headland, and turns south into the Carrizalillo / Poetas
+     coves. `bayDrop` is the extra cross-shore metres the waterline gains
+     (southward, i.e. +y) at a given along-shore position; it is C1 and zero
+     at s = 0, so the Zicatela strip joins the bay without a seam. Values are
+     the manifest georef's own projections of the real places (see
+     `GEO.bay` below), rounded to the metre. */
+  var BAY_DROP=[
+    [-1700,470],[-1500,455],[-1350,395],[-1244,300],[-1200,362],
+    [-1170,430],[-1116,415],[-1105,340],[-1098,270],[-1000,252],
+    [-781,190],[-600,175],[-459,145],[-390,165],[-300,112],
+    [-220,46],[-120,20],[-40,4],[0,0]
+  ];
+  /* shape-preserving cubic (Fritsch-Carlson): no overshoot between the
+     hand-picked points, which is what keeps the cove walls legible */
+  function pchip(P,x){
+    var n=P.length,i;
+    if(x<=P[0][0]) return P[0][1];
+    if(x>=P[n-1][0]) return P[n-1][1];
+    var d=[],m=[];
+    for(i=0;i<n-1;i++) d.push((P[i+1][1]-P[i][1])/(P[i+1][0]-P[i][0]));
+    for(i=1;i<n-1;i++){
+      if(d[i-1]*d[i]<=0) m.push(0);
+      else {
+        var w1=2*(P[i+1][0]-P[i][0])+(P[i][0]-P[i-1][0]);
+        var w2=(P[i+1][0]-P[i][0])+2*(P[i][0]-P[i-1][0]);
+        m.push((w1+w2)/(w1/d[i-1]+w2/d[i]));
+      }
+    }
+    m.unshift(d[0]); m.push(0);            /* 0 slope at s = 0 */
+    for(i=0;i<n-1;i++){
+      if(x>=P[i][0]&&x<=P[i+1][0]){
+        var h=P[i+1][0]-P[i][0], t=(x-P[i][0])/h;
+        var t2=t*t,t3=t2*t;
+        return (2*t3-3*t2+1)*P[i][1]+(t3-2*t2+t)*h*m[i]
+              +(3*t2-2*t3)*P[i+1][1]+(t3-t2)*h*m[i+1];
+      }
+    }
+    return 0;
+  }
+  function bayDrop(s){ return s<0?pchip(BAY_DROP,s):0; }
   function shoreY(s){
-    return SHORE+Math.sin(s/236)*5.2+Math.sin(s/61)*2.4+Math.sin(s/33)*1.2;
+    return SHORE+Math.sin(s/236)*5.2+Math.sin(s/61)*2.4+Math.sin(s/33)*1.2+bayDrop(s);
   }
   var coast=buildCoast(W,H,KX,KY,15.84303,-97.053725);
   var B1=coast.beachEnd;
 
+  /* ---- the bay places, in this board's corridor metres ----
+     Each value is `(x-X0+FX)/KX` from the manifest georef's projection of
+     the recorded latitude/longitude, i.e. the same x the app will use. They
+     are kept in lockstep with bake.py (`BAY_S`) and the painter reads them
+     as `GEO.bay`. */
+  var BAY_S={
+    quebradora:-219.75, marinero:-459.31, principal:-781.30, angelito:-1098.00,
+    manzanillo:-1244.38, carrizalillo:-1116.36, poetas:-1170.04, piedra:-389.95
+  };
+
   var GEO={
-    W:W,H:H,pm:0.88,px:2,
+    W:3600,H:H,pm:0.88,px:2,
+    x0:-FX,fx:FX,cw:W,ch:H,bay0:-1600,bay:BAY_S,
     sMin:-430,sMax:3800,beach0:0,beach1:B1,riverD0:104,
-    at:function(s,d){ return [X0+s*KX, shoreY(s)-d*KY]; },
+    /* the painter's frame: the art is authored on the original corridor */
+    at:function(s,d){ return [PAINT_X0+s*KX, shoreY(s)-d*KY]; },
     /* exact inverse of at(): the tile painter classifies every cell by (s,d) */
     inv:function(x,y){
-      var s=(x-X0)/KX;
+      var s=(x-PAINT_X0)/KX;
       return {s:s, d:(shoreY(s)-y)/KY};
     }
   };
@@ -54,7 +118,8 @@
   ];
   for(var qi=0;qi<POIS.length;qi++){
     var pp=GEO.at(POIS[qi].x,GEO.poi[qi].d);
-    POIS[qi].cx=pp[0]; POIS[qi].cy=pp[1];
+    /* at() is the painter frame; overlays live on the canvas */
+    POIS[qi].cx=pp[0]+FX; POIS[qi].cy=pp[1];
   }
 
   /* ================= camera =================

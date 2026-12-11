@@ -7,25 +7,36 @@
                                               # ... and write the stitched LODs
 
 Reads the full-resolution board-01 render (`.build/art/out/world-01.png`,
-3600x1744) and writes `.build/world/`:
+4608x2048: Zicatela plus the Bay of Puerto Escondido) and writes
+`.build/world/`:
 
   lod0/ lod1/ lod2/   512x512 chunks at 1x, 1/2x and 1/4x, edge tiles clipped
   <chunk>.png         truecolour PNG (8-bit RGB)
   <chunk>-p8.png      PNG-8, a 32-entry palette every chunk of that LOD shares
-  manifest.json       world, per-LOD grid and chunk hashes, POI anchors,
-                      lon/lat affine with measured error, byte budget
+  manifest.json       world, per-LOD grid and chunk hashes, the owner's eleven
+                      anchors, lon/lat affine with measured error, byte budget
+
+It also writes the app's committed runtime table, `src/world/fauna.ts`: the
+animated beach fauna (the ones the painter deliberately leaves out of the baked
+world) projected into LOD-0 pixels through the same board-01 frame this file
+already owns. Its positions come from `art/out/fauna-placements.json`, the one
+table `art/fauna.py` emits and `build.py` inlines into the boards, so a flying
+bird and a perched one can never drift apart. `--verify` regenerates that table
+and fails if the committed copy is stale.
 
 Standard library only. Deterministic: the same source PNG always produces
 byte-identical chunk and manifest files (no timestamps, no randomness).
 
 The geography in `anchors` and `georef` is derived from the board-01 script:
-`src/common.js` paints the coast from COAST_CP/POI_GEO through buildCoast(), and
-`src/b01.js` maps along-shore metres (s) and cross-shore offset (d) to canvas
-pixels with GEO.at(). This file ports exactly those functions, and refuses to
-run if the tables in `src/common.js` no longer match the copies below.
+`src/common.js` paints the coast from COAST_CP/BAY_CP/POI_GEO through
+buildCoast(), and `src/b01.js` maps along-shore metres (s) and cross-shore
+offset (d) to canvas pixels with GEO.at(), including the bay's shore curve.
+This file ports exactly those functions, and refuses to run if the tables in
+`src/common.js` or `src/b01.js` no longer match the copies below.
 """
 
 import argparse
+import base64
 import hashlib
 import json
 import math
@@ -38,6 +49,10 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.join(HERE, "art", "out", "world-01.png")
 OUT = os.path.join(HERE, "world")
+ART = os.path.join(HERE, "art", "out")
+# The app's committed table. Three levels up from .build is the repo root.
+APP_FAUNA = os.path.normpath(os.path.join(HERE, "..", "..", "..", "src",
+                                          "world", "fauna.ts"))
 
 CHUNK = 512          # chunk edge in output pixels
 TILE = 32            # the art tile module, unchanged by the bake
@@ -373,6 +388,27 @@ COAST_CP = [
     (15.82340, -97.03520),
 ]
 
+# src/common.js BAY_CP: the real coast west of Zicatela, west -> east, ending
+# on COAST_CP[0] so the corridor's own 4 m sampling is untouched.
+BAY_CP = [
+    (15.8598785, -97.0795358),   # Bahía de los Poetas
+    (15.8597512, -97.0786841),   # Playa Carrizalillo
+    (15.86300, -97.07450),       # Playa Manzanillo
+    (15.86250, -97.07250),       # Puerto Angelito
+    (15.86150, -97.06800),       # Playa Principal / centro
+    (15.85950, -97.06550),       # Playa Marinero
+    (15.85950, -97.06050),       # Zicatela north end / La Quebradora
+    (15.86270, -97.06480),       # joint with COAST_CP[0]
+]
+
+# src/b01.js BAY_S: the bay places in board 01's corridor metres, i.e.
+# (georef x - X0)/KX. _assert_source_tables() checks this table against b01.js.
+BAY_S = {
+    "quebradora": -219.75, "marinero": -459.31, "principal": -781.30,
+    "angelito": -1098.00, "manzanillo": -1244.38,
+    "carrizalillo": -1116.36, "poetas": -1170.04, "piedra": -389.95,
+}
+
 POI_GEO = [
     ("swing", 15.85337, -97.05599),      # Columpios Zicatela
     ("rock", 15.84997, -97.05386),       # Piedra de la Iguana
@@ -380,32 +416,70 @@ POI_GEO = [
     ("arch", 15.8283929, -97.0487457),   # Arco de piedra Zicatela
 ]
 
-# b01.js: var W=3600,H=1744; var KX=0.859, KY=0.84, X0=336, SHORE=1192;
-#        buildCoast(W,H,KX,KY,15.84303,-97.053725)
+# The owner's definitive eleven, in the owner's order (src/world/catalog.ts).
+# This is the anchor table the manifest publishes; every entry is projected
+# from its recorded coordinate.
+OWNER_LOCATIONS = [
+    ("bahia-poetas", "Bahía de los Poetas", 15.8598785, -97.0795358, "bahia"),
+    ("playa-carrizalillo", "Playa Carrizalillo", 15.8597512, -97.0786841, "bahia"),
+    ("puerto-piedra", "Puerto Piedra", 15.8586562, -97.0658331, "corredor"),
+    ("mirador-romance-verano", "Mirador Romance de Verano", 15.8577821,
+     -97.0595386, "corredor"),
+    ("las-manos", "Las Manos", 15.8572767, -97.059553, "corredor"),
+    ("columpio-zicatela", "Columpio de Zicatela", 15.8533717, -97.0559887,
+     "corredor"),
+    ("heladeria", "Heladería", 15.8525319, -97.055129, "corredor"),
+    ("letras-zicatela", "Letras de Zicatela", 15.8511685, -97.0547257,
+     "corredor"),
+    ("piedra-iguana", "Piedra de la Iguana", 15.8499732, -97.0538616,
+     "corredor"),
+    ("cactus-beach-club", "Cactus Beach Club", 15.8494209, -97.053849,
+     "corredor"),
+    ("arco-piedra", "Arco de Piedra", 15.8283929, -97.0487457, "corredor"),
+]
+
+# b01.js: var FX=1008, W=3600+FX, H=2048; var KX=0.859, KY=0.84, X0=336+FX,
+#        SHORE=1192, PAINT_X0=336; buildCoast(W,H,KX,KY,15.84303,-97.053725)
+# The painter authors the Zicatela strip in its old frame and adds FX at the
+# primitives, so the baked world is the old strip shifted FX px east plus the
+# bay. `X0` below is the canvas frame the app and the manifest use.
 BOARD = {
-    "W": 3600, "H": 1744, "KX": 0.859, "KY": 0.84, "X0": 336, "SHORE": 1192,
+    "W": 4608, "H": 2048, "KX": 0.859, "KY": 0.84, "X0": 1344, "SHORE": 1192,
+    "FX": 1008, "PAINT_X0": 336,
     "LAT0": 15.84303, "LON0": -97.053725, "mLat": 110574, "mLon": 107100,
     "STEP": 4,
 }
 
-# b01.js GEO.poi: real anchor -> (s, d), then the art offsets that place the
-# marker / prop. (ds, dd) is added to the located (s, d); club uses d = 118.
-POI_ART = {
-    "swing": (0, 0),
-    "rock": (0, -22),
-    "club": (58, None),
-    "arch": (0, -200),
+# Why each anchor is where it is. The bay's two coves are drawn on the same
+# corridor projection that places its anchors, so their residual is zero by
+# construction (the coast there is a projection, not the chain's arc length).
+ANCHOR_NOTES = {
+    "bahia-poetas": ("Bay anchor: the small bay beside Carrizalillo. Drawn on "
+                     "the corridor projection, on the sand of its cove."),
+    "playa-carrizalillo": ("Bay anchor: the Carrizalillo cove, reached down the "
+                           "stair. Drawn on the corridor projection, on the "
+                           "tiny beach at the head of the cove."),
+    "puerto-piedra": ("Bay anchor: the low rocks at the east end of the bay, "
+                      "on the wet sand."),
+    "mirador-romance-verano": ("Corridor anchor: the north end of the open "
+                               "beach, at the drawn waterline."),
+    "las-manos": ("Corridor anchor: the north stretch, at the drawn "
+                  "waterline."),
+    "columpio-zicatela": ("Corridor anchor: the swing on the drawn waterline."),
+    "heladeria": ("Corridor anchor: behind the dune at the town core."),
+    "letras-zicatela": ("Corridor anchor: the letters, behind the dune."),
+    "piedra-iguana": ("Corridor anchor: the rock on the wet sand of the "
+                      "Iguana/Cactus stretch."),
+    "cactus-beach-club": ("Corridor anchor: its coordinate sits close to the "
+                          "Iguana rock; that is the survey, not an art spread."),
+    "arco-piedra": ("Sea stack ~90 m off Punta Zicatela: it stays in the water "
+                    "because that is where it is."),
 }
-POI_CLUB_D = 118.0
 
-POI_NAMES = {
-    "swing": "Columpios Zicatela",
-    "rock": "Piedra de la Iguana",
-    "club": "Cactus Beach Club",
-    "arch": "Arco de Piedra",
-}
-
-# Control points given for the georef fit: lat, lon and the real place.
+# Control points given for the georef fit: lat, lon and the real place. All
+# three are on the corridor, so the affine stays calibrated to the art that was
+# already there; the bay is the same affine's extrapolation, and its anchors are
+# where the art draws them.
 CONTROL_POINTS = [
     ("north", 15.8577821, -97.0595386,
      "north end of the open beach (s = 0)"),
@@ -415,47 +489,107 @@ CONTROL_POINTS = [
      "Punta Zicatela, the south end of the drawn beach"),
 ]
 
+# src/b01.js BAY_DROP: the extra cross-shore metres the bay waterline gains at
+# an along-shore position, shape-preserving (Fritsch-Carlson) and zero at 0.
+BAY_DROP = [
+    (-1700, 470), (-1500, 455), (-1350, 395), (-1244, 300), (-1200, 362),
+    (-1170, 430), (-1116, 415), (-1105, 340), (-1098, 270), (-1000, 252),
+    (-781, 190), (-600, 175), (-459, 145), (-390, 165), (-300, 112),
+    (-220, 46), (-120, 20), (-40, 4), (0, 0),
+]
+
+
+def _pchip(points, x):
+    """The Fritsch-Carlson shape-preserving cubic used by b01.js `pchip`."""
+    n = len(points)
+    if x <= points[0][0]:
+        return points[0][1]
+    if x >= points[n - 1][0]:
+        return points[n - 1][1]
+    d = [(points[i + 1][1] - points[i][1]) / (points[i + 1][0] - points[i][0])
+         for i in range(n - 1)]
+    m = [0.0] * n
+    for i in range(1, n - 1):
+        if d[i - 1] * d[i] <= 0:
+            m[i] = 0.0
+        else:
+            w1 = 2 * (points[i + 1][0] - points[i][0]) + (points[i][0] - points[i - 1][0])
+            w2 = (points[i + 1][0] - points[i][0]) + 2 * (points[i][0] - points[i - 1][0])
+            m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i])
+    m[0] = d[0]
+    m[-1] = 0.0
+    for i in range(n - 1):
+        if points[i][0] <= x <= points[i + 1][0]:
+            h = points[i + 1][0] - points[i][0]
+            t = (x - points[i][0]) / h
+            t2, t3 = t * t, t * t * t
+            return ((2 * t3 - 3 * t2 + 1) * points[i][1]
+                    + (t3 - 2 * t2 + t) * h * m[i]
+                    + (3 * t2 - 2 * t3) * points[i + 1][1]
+                    + (t3 - t2) * h * m[i + 1])
+    return 0.0
+
+
+def bay_drop(s):
+    return _pchip(BAY_DROP, s) if s < 0 else 0.0
+
 
 def shore_y(s, shore):
-    return shore + math.sin(s / 236) * 5.2 + math.sin(s / 61) * 2.4 \
-        + math.sin(s / 33) * 1.2
+    return (shore + math.sin(s / 236) * 5.2 + math.sin(s / 61) * 2.4
+            + math.sin(s / 33) * 1.2 + bay_drop(s))
 
 
 class Coast:
-    """buildCoast() from src/common.js, reduced to what b01.js consumes."""
+    """buildCoast() from src/common.js, reduced to what b01.js consumes.
+
+    The bay is resampled backwards from the corridor's first sample on the same
+    4 m grid and prepended; the corridor's samples, normals and beachEnd are
+    therefore exactly what they were before the world grew west.
+    """
 
     def __init__(self, width, height, sx, sy, lat0, lon0):
         self.W, self.H, self.SX, self.SY = width, height, sx, sy
         self.LAT0, self.LON0 = lat0, lon0
         mLat, mLon = BOARD["mLat"], BOARD["mLon"]
-        raw = [((lon - lon0) * mLon, (lat - lat0) * mLat) for lat, lon in COAST_CP]
 
-        # uniform Catmull-Rom, 16 steps per control segment
-        path = []
-        n = len(raw)
-        for i in range(n - 1):
-            p0, p1 = raw[max(0, i - 1)], raw[i]
-            p2, p3 = raw[i + 1], raw[min(n - 1, i + 2)]
-            for k in range(16):
-                t = k / 16
-                t2, t3 = t * t, t * t * t
-                path.append((
-                    0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t
-                           + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2
-                           + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
-                    0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t
-                           + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2
-                           + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
-                ))
-        path.append(raw[-1])
+        def to_raw(cps):
+            return [((lon - lon0) * mLon, (lat - lat0) * mLat)
+                    for lat, lon in cps]
 
-        cum = [0.0]
-        for i in range(1, len(path)):
-            cum.append(cum[i - 1] + math.hypot(path[i][0] - path[i - 1][0],
-                                               path[i][1] - path[i - 1][1]))
-        total, step = cum[-1], BOARD["STEP"]
+        def catmull(raw):
+            path = []
+            n = len(raw)
+            for i in range(n - 1):
+                p0, p1 = raw[max(0, i - 1)], raw[i]
+                p2, p3 = raw[i + 1], raw[min(n - 1, i + 2)]
+                for k in range(16):
+                    t = k / 16
+                    t2, t3 = t * t, t * t * t
+                    path.append((
+                        0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t
+                               + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2
+                               + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+                        0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t
+                               + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2
+                               + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
+                    ))
+            path.append(raw[-1])
+            return path
+
+        def cumulative(path):
+            cum = [0.0]
+            for i in range(1, len(path)):
+                cum.append(cum[i - 1] + math.hypot(path[i][0] - path[i - 1][0],
+                                                   path[i][1] - path[i - 1][1]))
+            return cum
+
+        step = BOARD["STEP"]
+        raw = to_raw(COAST_CP)
+        path = catmull(raw)
+        cum = cumulative(path)
+        total = cum[-1]
         count = int(total / step)
-        mx, my, s_arr = [], [], []
+        mx, my, s_dist = [], [], []
         j = 1
         for i in range(count + 1):
             target = i * step
@@ -465,7 +599,27 @@ class Coast:
             u = (target - cum[j - 1]) / seg if seg > 0 else 0
             mx.append(path[j - 1][0] + (path[j][0] - path[j - 1][0]) * u)
             my.append(path[j - 1][1] + (path[j][1] - path[j - 1][1]) * u)
-            s_arr.append(target)
+            s_dist.append(target)
+
+        braw = to_raw(BAY_CP)
+        bpath = catmull(braw)
+        bcum = cumulative(bpath)
+        blen = bcum[-1]
+        bcount = int(blen / step)
+        bj = 0
+        bmx, bmy, bs = [], [], []
+        for k in range(bcount, 0, -1):
+            target = blen - k * step
+            while bj < len(bcum) - 2 and bcum[bj + 1] < target:
+                bj += 1
+            seg = bcum[bj + 1] - bcum[bj]
+            u = (target - bcum[bj]) / seg if seg > 0 else 0
+            bmx.append(bpath[bj][0] + (bpath[bj + 1][0] - bpath[bj][0]) * u)
+            bmy.append(bpath[bj][1] + (bpath[bj + 1][1] - bpath[bj][1]) * u)
+            bs.append(-k * step)
+        mx = bmx + mx
+        my = bmy + my
+        s_dist = bs + s_dist
 
         px_all = [width / 2 + v * sx for v in mx]
         py_all = [height / 2 - v * sy for v in my]
@@ -482,8 +636,8 @@ class Coast:
         self.nearest = nearest
         i_origin = nearest(width / 2 + raw[2][0] * sx, height / 2 - raw[2][1] * sy)
         i_punta = nearest(width / 2 + raw[7][0] * sx, height / 2 - raw[7][1] * sy)
-        s_origin = s_arr[i_origin]
-        s_arr = [v - s_origin for v in s_arr]
+        s_origin = s_dist[i_origin]
+        s_arr = [v - s_origin for v in s_dist]
         nx, ny = [], []
         for i in range(len(px_all)):
             a, b = max(0, i - 2), min(len(px_all) - 1, i + 2)
@@ -513,8 +667,14 @@ class Coast:
         return self.at(s, d)
 
     def at(self, s, d):
+        """b01.js GEO.at in canvas px: the bay's shore curve included."""
         return (BOARD["X0"] + s * BOARD["KX"],
                 shore_y(s, BOARD["SHORE"]) - d * BOARD["KY"])
+
+    def inverse(self, x, y):
+        """b01.js GEO.inv: canvas px -> (s, d) in the corridor frame."""
+        s = (x - BOARD["X0"]) / BOARD["KX"]
+        return s, (shore_y(s, BOARD["SHORE"]) - y) / BOARD["KY"]
 
 
 _COAST = None
@@ -528,24 +688,83 @@ def coast():
     return _COAST
 
 
+def _georef_fit():
+    """The lon/lat -> pixel affine fitted on CONTROL_POINTS, and its inverse."""
+    c = coast()
+    points = []
+    for _name, lat, lon, _note in CONTROL_POINTS:
+        x, y = c.pixel(lat, lon)
+        points.append((lat, lon, x, y))
+
+    fit_x = _fit_plane([(p[0], p[1], p[2]) for p in points])
+    fit_y = _fit_plane([(p[0], p[1], p[3]) for p in points])
+
+    a, b, cc = fit_x
+    d, e, f = fit_y
+    det = a * e - b * d
+    if abs(det) < 1e-30:
+        raise ValueError("georef affine is degenerate")
+
+    def inverse(px, py):
+        dx, dy = px - cc, py - f
+        return ((e * dx - b * dy) / det, (-d * dx + a * dy) / det)
+
+    return fit_x, fit_y, inverse
+
+
 def anchors():
-    """The four POI markers in LOD-0 world pixels, exactly as b01.js places them."""
+    """The eleven owner anchors: the georef projection of each recorded lat/lon.
+
+    The drawn position is `georef.pixel_from_latlon` of the surveyed coordinate,
+    so projecting an anchor back through `latlon_from_pixel` lands on that
+    coordinate. `s_m`/`d_m` come from the board's exact inverse of GEO.at(), so
+    (x, y) = at(s, d) still holds and `shore` = at(s, 0) is the drawn waterline
+    the app stands the explorer on.
+
+    For the corridor the residual also measures how far the affine sits from
+    where the chain draws the same coordinate (the art's own georef error). The
+    bay is drawn on the corridor projection itself, so its anchors are exactly
+    where the art puts them and that residual is zero by construction; the note
+    says which is which.
+    """
+    c = coast()
+    fit_x, fit_y, inverse = _georef_fit()
+    m_per_px_x = 1.0 / BOARD["KX"]
+    m_per_px_y = 1.0 / BOARD["KY"]
     out = []
-    for poi_id, lat, lon in POI_GEO:
-        s, d = coast().locate(lat, lon)
-        ds, dd = POI_ART[poi_id]
-        s += ds
-        d = POI_CLUB_D if dd is None else d + dd
-        x, y = coast().at(s, d)
+    for loc_id, name, lat, lon, zone in OWNER_LOCATIONS:
+        x, y = _pixel_from_latlon(fit_x, fit_y, lat, lon)
+
+        # b01.js GEO.inv: the exact inverse of GEO.at(s, d).
+        s, d = c.inverse(x, y)
+        shore_x, shore_world_y = c.at(s, 0.0)
+
+        if s >= 0:
+            # Where the chain draws the same coordinate: the art's own georef
+            # error here, never an offset added to the anchor.
+            art_x, art_y = c.pixel(lat, lon)
+            drawn_residual = math.hypot((x - art_x) * m_per_px_x,
+                                        (y - art_y) * m_per_px_y)
+        else:
+            drawn_residual = 0.0
+
+        back_lat, back_lon = inverse(x, y)
+        roundtrip = math.hypot((lat - back_lat) * BOARD["mLat"],
+                               (lon - back_lon) * BOARD["mLon"])
         out.append({
-            "id": poi_id,
-            "name": POI_NAMES[poi_id],
+            "id": loc_id,
+            "name": name,
+            "zone": zone,
             "lat": lat,
             "lon": lon,
             "s_m": round(s, 3),
             "d_m": round(d, 3),
             "x": round(x, 3),
             "y": round(y, 3),
+            "shore": {"x": round(shore_x, 3), "y": round(shore_world_y, 3)},
+            "inverse_roundtrip_m": round(roundtrip, 6),
+            "drawn_coast_residual_m": round(drawn_residual, 3),
+            "note": ANCHOR_NOTES[loc_id],
         })
     return out
 
@@ -585,6 +804,29 @@ def _fit_line(xs, ys):
     return a, m_y - a * m_x
 
 
+def _held_point(c, fit_x, fit_y, held_id, lat, lon, zone):
+    x, y = c.pixel(lat, lon)
+    px, py = _pixel_from_latlon(fit_x, fit_y, lat, lon)
+    dx, dy = px - x, py - y
+    s, _ = c.locate(lat, lon)
+    m_per_px_x = 1.0 / BOARD["KX"]
+    m_per_px_y = 1.0 / BOARD["KY"]
+    return {
+        "id": held_id,
+        "zone": zone,
+        "lat": lat,
+        "lon": lon,
+        "s_m": round(s, 1),
+        "x": round(x, 3),
+        "y": round(y, 3),
+        "fit_x": round(px, 3),
+        "fit_y": round(py, 3),
+        "residual_px": round(math.hypot(dx, dy), 3),
+        "residual_m": round(math.hypot(dx * m_per_px_x, dy * m_per_px_y), 3),
+        "on_drawn_beach": bool(0.0 <= s <= c.beach_end),
+    }
+
+
 def georef():
     """Affine lon/lat <-> LOD-0 pixel, fitted on the verified control points."""
     c = coast()
@@ -593,16 +835,11 @@ def georef():
         x, y = c.pixel(lat, lon)
         points.append((name, lat, lon, note, x, y))
 
-    fit_x = _fit_plane([(p[1], p[2], p[4]) for p in points])
-    fit_y = _fit_plane([(p[1], p[2], p[5]) for p in points])
+    fit_x, fit_y, inverse = _georef_fit()
 
     a, b, cc = fit_x
     d, e, f = fit_y
     det = a * e - b * d
-
-    def inverse(px, py):
-        dx, dy = px - cc, py - f
-        return ((e * dx - b * dy) / det, (-d * dx + a * dy) / det)
 
     m_per_px_x = 1.0 / BOARD["KX"]
     m_per_px_y = 1.0 / BOARD["KY"]
@@ -637,26 +874,17 @@ def georef():
     for i, (lat, lon) in enumerate(COAST_CP):
         if i in (2, 7):
             continue
-        x, y = c.pixel(lat, lon)
-        px, py = _pixel_from_latlon(fit_x, fit_y, lat, lon)
-        dx, dy = px - x, py - y
-        s, _ = c.locate(lat, lon)
-        held.append({
-            "id": "coast_cp%d" % i,
-            "lat": lat,
-            "lon": lon,
-            "s_m": round(s, 1),
-            "x": round(x, 3),
-            "y": round(y, 3),
-            "fit_x": round(px, 3),
-            "fit_y": round(py, 3),
-            "residual_px": round(math.hypot(dx, dy), 3),
-            "residual_m": round(math.hypot(dx * m_per_px_x, dy * m_per_px_y), 3),
-            "on_drawn_beach": bool(0.0 <= s <= c.beach_end),
-        })
+        held.append(_held_point(c, fit_x, fit_y, "coast_cp%d" % i, lat, lon,
+                                "corridor"))
+    for i, (lat, lon) in enumerate(BAY_CP):
+        held.append(_held_point(c, fit_x, fit_y, "bay_cp%d" % i, lat, lon, "bay"))
     beach = [h for h in held if h["on_drawn_beach"]]
+    corridor = [h for h in held if h["zone"] == "corridor"]
+    bay = [h for h in held if h["zone"] == "bay"]
     all_res = [h["residual_m"] for h in held]
     beach_res = [h["residual_m"] for h in beach]
+    corridor_res = [h["residual_m"] for h in corridor]
+    bay_res = [h["residual_m"] for h in bay]
 
     north_vec = (fit_x[0], fit_y[0])       # pixel direction of +latitude
     rotation = math.degrees(math.atan2(north_vec[0], -north_vec[1]))
@@ -679,8 +907,8 @@ def georef():
     return {
         "crs": "WGS84 geographic degrees (EPSG:4326)",
         "pixel_frame": ("LOD-0 world pixels, continuous coordinates, origin at "
-                        "the top-left corner of the drawn 3600x1744 world, "
-                        "y down"),
+                        "the top-left corner of the drawn 4608x2048 world "
+                        "(Zicatela plus the Bay of Puerto Escondido), y down"),
         "model": ("2D affine: the board draws a beach-aligned map, so true "
                   "north points up-left, not up; x and y each need both "
                   "lat and lon"),
@@ -728,6 +956,12 @@ def georef():
             "rms_m_all": round(math.sqrt(sum(v * v for v in all_res)
                                           / len(all_res)), 2),
             "max_m_all": max(all_res),
+            "rms_m_corridor": round(math.sqrt(sum(v * v for v in corridor_res)
+                                              / len(corridor_res)), 2),
+            "max_m_corridor": max(corridor_res),
+            "rms_m_bay": round(math.sqrt(sum(v * v for v in bay_res)
+                                         / len(bay_res)), 2),
+            "max_m_bay": max(bay_res),
             "on_drawn_beach": len(beach),
             "max_m_on_drawn_beach": max(beach_res) if beach_res else None,
             "rms_m_on_drawn_beach": (round(math.sqrt(sum(v * v for v in beach_res)
@@ -735,11 +969,13 @@ def georef():
                                      if beach_res else None),
         },
         "validity": (
-            "Approximation for the Zicatela corridor only. Inside the drawn "
-            "beach the error stays in the tens of metres; north of the beach, "
-            "at the Punta bend and at the river mouth it grows to hundreds of "
-            "metres, because the painter straightens a curving coast and the "
-            "affine cannot follow the bend. Do not reuse it for other zones."
+            "Corridor-calibrated affine, extrapolated over the bay. Inside the "
+            "drawn Zicatela beach the error stays in the tens of metres; at the "
+            "Punta bend and the river mouth it grows to hundreds of metres, "
+            "because the painter straightens a curving coast. The bay is drawn "
+            "on this projection, not on the chain, so the bay control points "
+            "below are the extrapolation error (the bay anchors themselves are "
+            "on the drawn sand, d_m is small)."
         ),
     }
 
@@ -751,21 +987,164 @@ def _assert_source_tables():
         text = handle.read()
     try:
         cp_block = text.split("var COAST_CP=[", 1)[1].split("];", 1)[0]
+        bay_block = text.split("var BAY_CP=[", 1)[1].split("];", 1)[0]
         poi_block = text.split("var POI_GEO=[", 1)[1].split("];", 1)[0]
     except IndexError:
-        raise RuntimeError("%s: cannot find COAST_CP/POI_GEO" % script)
-    cp = [(float(m.group(1)), float(m.group(2))) for m in
-          re.finditer(r"\[\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*\]", cp_block)]
+        raise RuntimeError("%s: cannot find COAST_CP/BAY_CP/POI_GEO" % script)
+    pair = re.compile(r"\[\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*\]")
+    cp = [(float(m.group(1)), float(m.group(2))) for m in pair.finditer(cp_block)]
+    bay = [(float(m.group(1)), float(m.group(2))) for m in pair.finditer(bay_block)]
     poi = [(m.group(1), float(m.group(2)), float(m.group(3))) for m in
            re.finditer(r'\{id:"(\w+)",\s*lat:(-?[\d.]+),\s*lon:(-?[\d.]+)\}',
                        poi_block)]
     if cp != COAST_CP:
         raise RuntimeError("COAST_CP in %s no longer matches bake.py" % script)
+    if bay != BAY_CP:
+        raise RuntimeError("BAY_CP in %s no longer matches bake.py" % script)
     if poi != POI_GEO:
         raise RuntimeError("POI_GEO in %s no longer matches bake.py" % script)
 
+    # b01.js BAY_S (the corridor metres of the bay places) must match too: the
+    # anchors, the art and the manifest all use this frame.
+    tail = os.path.join(HERE, "src", "b01.js")
+    with open(tail, "r", encoding="utf-8") as handle:
+        board = handle.read()
+    try:
+        bay_s_block = board.split("var BAY_S={", 1)[1].split("};", 1)[0]
+    except IndexError:
+        raise RuntimeError("%s: cannot find BAY_S" % tail)
+    bay_s = {m.group(1): float(m.group(2)) for m in
+             re.finditer(r"(\w+):(-?\d+\.\d+)", bay_s_block)}
+    if bay_s != BAY_S:
+        raise RuntimeError("BAY_S in %s no longer matches bake.py" % tail)
+
 
 # ======================================================================= bake
+
+
+def _app_fauna_table():
+    """Render `src/world/fauna.ts` from the fauna kit and the board-01 frame.
+
+    Returns (text, animated_placements, animated_kinds). The table carries only
+    the animated animals: the static ones are already baked into the world PNG,
+    and drawing them twice would double the population.
+    """
+    with open(os.path.join(ART, "fauna.json"), "r", encoding="utf-8") as handle:
+        index = json.load(handle)
+    with open(os.path.join(ART, "fauna-placements.json"), "r", encoding="utf-8") as handle:
+        placed = json.load(handle)
+    with open(os.path.join(ART, "fauna.png"), "rb") as handle:
+        png = handle.read()
+    if png[:8] != PNG_SIG:
+        raise ValueError("art/out/fauna.png: not a PNG")
+    atlas_w, atlas_h = struct.unpack(">II", png[16:24])
+
+    kinds = {}
+    for entry in index["props"]:
+        pid = entry["id"]
+        x, y, w, h = (int(entry[key]) for key in ("x", "y", "w", "h"))
+        frames = int(entry["frames"])
+        kinds[pid] = {
+            "atlasX": x, "atlasY": y,
+            "frameWidth": w, "frameHeight": h, "frames": frames,
+            "anchorX": int(entry["anchorX"]) - x,
+            "anchorY": int(entry["anchorY"]) - y,
+            "animated": bool(entry["animated"]),
+        }
+
+    rows = []
+    for entry in placed["placements"]:
+        if not entry["animated"]:
+            continue
+        kind = kinds[entry["id"]]
+        if not kind["animated"]:
+            raise ValueError("art/out/fauna-placements.json: %s is animated "
+                             "but the atlas says it is not" % entry["id"])
+        phase = float(entry["phase"])
+        if not 0.0 <= phase <= 1.0:
+            raise ValueError("%s: phase %r outside 0..1" % (entry["id"], phase))
+        x, y = coast().at(float(entry["s"]), float(entry["d"]))
+        px, py = int(math.floor(x + 0.5)), int(math.floor(y + 0.5))
+        if not (0 <= px < BOARD["W"] and 0 <= py < BOARD["H"]):
+            raise ValueError("%s: placement leaves the world at %d,%d"
+                             % (entry["id"], px, py))
+        rows.append((entry["id"], px, py, phase))
+
+    animated_kinds = sorted(pid for pid, kind in kinds.items() if kind["animated"])
+    payload = base64.b64encode(png).decode("ascii")
+    lines = [
+        "/**",
+        " * Beach fauna drawn at runtime over the baked world.",
+        " *",
+        " * GENERATED by design/zicatela-world/.build/bake.py from",
+        " * design/zicatela-world/.build/art/fauna.py — do not edit by hand.",
+        " * Regenerate: python3 design/zicatela-world/.build/bake.py",
+        " *",
+        " * Only the animated animals live here: their static relatives are baked",
+        " * into the world chunks. `x`/`y` are the LOD-0 world pixel the camera",
+        " * anchors the sprite on (the animal's own ground point), and `phase` is",
+        " * a 0..1 offset into the frame cycle so they do not move in lockstep.",
+        " */",
+        "",
+        "export const FAUNA_FRAME_MS = %d;" % int(placed["frameMs"]),
+        "export const FAUNA_ATLAS_SIZE = { width: %d, height: %d } as const;"
+        % (atlas_w, atlas_h),
+        "",
+        "export const FAUNA_ATLAS =",
+        "  'data:image/png;base64,%s';" % payload,
+        "",
+        "export interface FaunaKind {",
+        "  readonly id: string;",
+        "  /** Top-left of frame 0 in the atlas; frame i sits i frame widths right. */",
+        "  readonly atlasX: number;",
+        "  readonly atlasY: number;",
+        "  readonly frameWidth: number;",
+        "  readonly frameHeight: number;",
+        "  readonly frames: number;",
+        "  /** Anchor inside one frame (0..frameWidth, 0..frameHeight). */",
+        "  readonly anchorX: number;",
+        "  readonly anchorY: number;",
+        "  readonly animated: boolean;",
+        "}",
+        "",
+        "export const FAUNA_KINDS: Readonly<Record<string, FaunaKind>> = {",
+    ]
+    for pid in sorted(kinds):
+        kind = kinds[pid]
+        quoted = "'" + pid + "'"
+        lines.extend([
+            "  %s: {" % quoted,
+            "    id: %s, atlasX: %d, atlasY: %d,"
+            % (quoted, kind["atlasX"], kind["atlasY"]),
+            "    frameWidth: %d, frameHeight: %d, frames: %d,"
+            % (kind["frameWidth"], kind["frameHeight"], kind["frames"]),
+            "    anchorX: %d, anchorY: %d, animated: %s,"
+            % (kind["anchorX"], kind["anchorY"],
+               "true" if kind["animated"] else "false"),
+            "  },",
+        ])
+    lines.extend([
+        "};",
+        "",
+        "export interface FaunaPlacement {",
+        "  readonly kind: string;",
+        "  /** LOD-0 world pixels of the animal's ground point. */",
+        "  readonly x: number;",
+        "  readonly y: number;",
+        "  /** 0..1 offset into the frame cycle. */",
+        "  readonly phase: number;",
+        "}",
+        "",
+        "/** Every animated animal, in the generator's own order. */",
+        "export const FAUNA_ANIMATED: readonly FaunaPlacement[] = [",
+    ])
+    for pid, px, py, phase in rows:
+        lines.append(
+            "  { kind: '%s', x: %d, y: %d, phase: %s },"
+            % (pid, px, py, ("%.4f" % phase).rstrip("0").rstrip(".") or "0"))
+    lines.extend(["];", ""])
+    text = "\n".join(lines)
+    return text, len(rows), len(animated_kinds)
 
 
 def _grid(width, height):
@@ -866,8 +1245,14 @@ def bake(source=SOURCE, out_dir=OUT, quiet=False):
         "lod": lod_entries,
         "anchors": {
             "frame": "LOD-0 world pixels (dividing by 2**N gives LOD N pixels)",
-            "source": ("src/b01.js GEO.poi: POI_GEO lat/lon -> coast.locate() "
-                       "-> (s, d) offsets -> GEO.at(s, d)"),
+            "source": ("The owner's eleven lat/lon -> georef.pixel_from_latlon "
+                       "(the manifest affine) -> (x, y); s_m/d_m and shore are "
+                       "the board's exact inverse of GEO.at(s, d). The recorded "
+                       "lat/lon is the single source of truth, and no art "
+                       "offset is applied. Corridor anchors also report the "
+                       "chain-vs-affine residual; the bay is drawn on the "
+                       "corridor projection, so its residual is zero by "
+                       "construction."),
             "points": anchors(),
         },
         "georef": georef(),
@@ -880,6 +1265,12 @@ def bake(source=SOURCE, out_dir=OUT, quiet=False):
             },
         },
         "notes": [
+            ("The world grew west to the Bay of Puerto Escondido (4608x2048). "
+             "Zicatela is the corridor art at its old coordinates shifted 1008 "
+             "px east; the bay is new western ground painted in the same frame."),
+            ("anchors.points holds the owner's definitive eleven places, each "
+             "projected from its recorded lat/lon. Every one sits at least "
+             "140 px inside the world rect."),
             "Chunk paths are relative to the package root (.build/world/).",
             ("Chunk lod<N>/<cx>_<cy>.png covers world pixels "
              "[cx*512, cx*512+w) x [cy*512, cy*512+h) at that LOD; edge "
@@ -897,6 +1288,20 @@ def bake(source=SOURCE, out_dir=OUT, quiet=False):
             ("Pick the LOD from the display scale: lod0 at 1:1, lod1 at 1/2, "
              "lod2 at 1/4 and coarser; stream only the chunks under the "
              "viewport plus one ring."),
+            ("anchors.points[].x/y are georef.pixel_from_latlon of the recorded "
+             "lat/lon, not an art offset: projecting an anchor back through "
+             "georef.latlon_from_pixel returns its surveyed coordinate, and "
+             "inverse_roundtrip_m is that residual. drawn_coast_residual_m is "
+             "how far the affine projection sits from where the drawn coast "
+             "places the same coordinate: the art's own georef error there, "
+             "never a nudge."),
+            ("anchors.points[].shore is the drawn waterline (d = 0) at the "
+             "anchor's along-shore position: the app stands the 2D explorer "
+             "there, and the hero follows the camera like the markers do."),
+            ("Retired board-01 art offsets: rock -22 m cross-shore, club +58 m "
+             "along-shore with a d = 118 m override, Arco -200 m offshore. The "
+             "Arco is a sea stack ~90 m off Punta Zicatela and is genuinely in "
+             "the water; see anchors.points[].note."),
         ],
     }
     manifest["budget"]["total"]["all_bytes"] = (
@@ -904,8 +1309,21 @@ def bake(source=SOURCE, out_dir=OUT, quiet=False):
         + manifest["budget"]["total"]["png8_bytes"])
     body = json.dumps(manifest, indent=2, ensure_ascii=False).encode("utf-8")
     write_file(os.path.join(out_dir, "manifest.json"), body)
+    app_fauna, fauna_count, fauna_kinds = _app_fauna_table()
+    write_file(APP_FAUNA, app_fauna.encode("utf-8"))
     if not quiet:
+        print("app fauna: %d animated animals in %d kinds -> %s"
+              % (fauna_count, fauna_kinds, os.path.relpath(APP_FAUNA, HERE)))
         print("manifest.json %d B" % len(body))
+        points = manifest["anchors"]["points"]
+        margins = [p["x"] for p in points] + [p["y"] for p in points]
+        print("anchors %d  (LOD-0 px; x %.1f..%.1f, y %.1f..%.1f)"
+              % (len(points), min(p["x"] for p in points),
+                 max(p["x"] for p in points), min(p["y"] for p in points),
+                 max(p["y"] for p in points)))
+        for p in points:
+            print("  %-24s x=%7.2f y=%7.2f  s=%9.2f d=%7.2f  %s"
+                  % (p["id"], p["x"], p["y"], p["s_m"], p["d_m"], p["zone"]))
     return manifest
 
 
@@ -937,6 +1355,31 @@ def verify(out_dir=OUT, source=SOURCE, stitch_dir=None):
     check(manifest["world"]["width"] == src_w
           and manifest["world"]["height"] == src_h,
           "world size %r != source %dx%d" % (manifest["world"], src_w, src_h))
+
+    # Every owner anchor inside the world with the documented margin, and every
+    # anchor on the affine the manifest publishes.
+    margin = 140
+    points = manifest.get("anchors", {}).get("points", [])
+    fit_x, fit_y, _inv = _georef_fit()
+    check(len(points) == len(OWNER_LOCATIONS),
+          "anchors: %d listed, expected the owner's %d"
+          % (len(points), len(OWNER_LOCATIONS)))
+    for point in points:
+        check(margin <= point["x"] <= src_w - margin,
+              "%s: x=%.2f is not %d px inside the world" % (point["id"], point["x"], margin))
+        check(margin <= point["y"] <= src_h - margin,
+              "%s: y=%.2f is not %d px inside the world" % (point["id"], point["y"], margin))
+        px, py = _pixel_from_latlon(fit_x, fit_y, point["lat"], point["lon"])
+        check(abs(px - point["x"]) <= 2e-3 and abs(py - point["y"]) <= 2e-3,
+              "%s: anchor is not the georef projection of its lat/lon" % point["id"])
+        c = coast()
+        s, d = c.inverse(point["x"], point["y"])
+        sx, sy = c.at(s, 0.0)
+        check(abs(s - point["s_m"]) <= 2e-3 and abs(d - point["d_m"]) <= 2e-3,
+              "%s: s_m/d_m are not the board's inverse" % point["id"])
+        check(abs(sx - point["shore"]["x"]) <= 2e-3
+              and abs(sy - point["shore"]["y"]) <= 2e-3,
+              "%s: shore is not at(s, 0)" % point["id"])
 
     for index, lod in enumerate(manifest["lod"]):
         name = lod["name"]
@@ -1078,6 +1521,17 @@ def verify(out_dir=OUT, source=SOURCE, stitch_dir=None):
           "grand total png8_bytes is wrong")
     check(totals["all_bytes"] == totals["png_bytes"] + totals["png8_bytes"],
           "all_bytes is not png + p8")
+
+    try:
+        app_fauna, fauna_count, fauna_kinds = _app_fauna_table()
+        with open(APP_FAUNA, "r", encoding="utf-8") as handle:
+            committed = handle.read()
+        check(committed == app_fauna,
+              "src/world/fauna.ts is stale: rerun bake.py")
+        print("app fauna  %d animated animals in %d kinds  table in sync"
+              % (fauna_count, fauna_kinds))
+    except (OSError, ValueError, KeyError) as exc:
+        check(False, "src/world/fauna.ts cannot be checked: %s" % exc)
 
     expected = _expected_files(manifest)
     found = set()
