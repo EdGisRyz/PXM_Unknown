@@ -14,21 +14,37 @@ import test from 'node:test';
 
 import { worldToScreen, type Camera, type Size } from './camera.ts';
 import {
+  BUBBLE_CLEARANCE,
+  BUBBLE_GAP,
+  BUBBLE_HEIGHT,
+  BUBBLE_MARGIN,
+  BUBBLE_TAIL,
   HERO_HEIGHT,
   HERO_PALETTE,
   HERO_WIDTH,
   INITIAL_HERO,
   THINKING_MS,
   TRAVEL_MS,
+  bubbleText,
+  bubbleWidth,
   heroDelayMs,
   heroPixels,
   heroWorldPoint,
   initialHero,
   paintHero,
+  placeHeroBubble,
   reduceHero,
   travelPoint,
   type HeroTimeline,
 } from './hero.ts';
+import {
+  estimateLabelWidth,
+  labelRect,
+  layoutLabels,
+  type LabelRect,
+  type LabelTarget,
+} from './labels.ts';
+import { buildCatalogue } from './catalog.ts';
 import { destinationsFromAnchors } from './destinations.ts';
 import {
   FAUNA_ATLAS_SIZE,
@@ -304,6 +320,303 @@ test('prefers-reduced-motion keeps the poses but removes the bobbing and leaning
 });
 
 
+/* ------------------------------------------------------------------------- */
+/* The explorer's speech bubble                                              */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The owner's verdict on board 01: the four-button "Estado del personaje" panel
+ * is design scaffolding and must not ship, and the cream bubble above the
+ * character is right. The bubble therefore carries the state on its own, in
+ * Spanish, and only when there is something to say.
+ */
+test('the bubble says what the explorer is doing, and is silent when the motion says it', () => {
+  assert.equal(bubbleText('pensar'), '¿Qué zona?', 'pensar pregunta a dónde ir');
+  assert.equal(
+    bubbleText('leer', 'Columpio de Zicatela'),
+    'Columpio de Zicatela',
+    'leer dice el nombre del destino, no "Leyendo"',
+  );
+  assert.equal(bubbleText('caminar', 'Columpio de Zicatela'), '', 'caminar no habla: el movimiento lo dice');
+  assert.equal(bubbleText('esperar', 'Columpio de Zicatela'), '', 'esperar no habla');
+  assert.equal(bubbleText('leer', null), '', 'sin nombre no hay nada que decir');
+
+  // A state with nothing to say renders nothing: no box, nothing to read.
+  const noText = placeHeroBubble({
+    state: 'caminar',
+    destinationName: 'Columpio de Zicatela',
+    hero: { x: 200, y: 400 },
+    sprite: { width: HERO_WIDTH, height: HERO_HEIGHT },
+    viewport: { width: 1440, height: 900 },
+    chip: null,
+  });
+  assert.equal(noText.visible, false);
+  assert.equal(noText.text, '');
+  assert.equal(noText.rect.width, 0);
+  assert.equal(noText.rect.height, 0);
+
+  // The copy follows the real timeline, not a prop: click, walk, arrive, close.
+  const atSwing = initialHero('columpio-zicatela');
+  const thinking = reduceHero(atSwing, { type: 'seleccionar', id: 'arco-piedra' });
+  assert.equal(bubbleText(thinking.state, null), '¿Qué zona?');
+  const walking = reduceHero(thinking, { type: 'abrir-ficha' });
+  assert.equal(bubbleText(walking.state, 'Arco de Piedra'), '');
+  const arrived = reduceHero(walking, { type: 'llegar' });
+  assert.equal(bubbleText(arrived.state, 'Arco de Piedra'), 'Arco de Piedra');
+  assert.equal(
+    bubbleText(reduceHero(arrived, { type: 'cerrar' }).state, null),
+    '',
+    'cerrar la ficha calla la burbuja',
+  );
+});
+
+const bubbleViewports: readonly Size[] = [
+  { width: 1440, height: 900 },
+  { width: 412, height: 924 },
+];
+const spriteAt = (zoom: number): Size => ({ width: HERO_WIDTH * zoom, height: HERO_HEIGHT * zoom });
+
+const insideBubble = (rect: LabelRect, viewport: Size): boolean =>
+  rect.x >= BUBBLE_MARGIN - 1e-9 &&
+  rect.y >= BUBBLE_MARGIN - 1e-9 &&
+  rect.x + rect.width <= viewport.width - BUBBLE_MARGIN + 1e-9 &&
+  rect.y + rect.height <= viewport.height - BUBBLE_MARGIN + 1e-9;
+
+/** The bubble keeps `BUBBLE_CLEARANCE` from the chip: the inflated chip wins. */
+const crossesChip = (rect: LabelRect, chip: LabelRect): boolean =>
+  rect.x < chip.x + chip.width + BUBBLE_CLEARANCE &&
+  chip.x - BUBBLE_CLEARANCE < rect.x + rect.width &&
+  rect.y < chip.y + chip.height + BUBBLE_CLEARANCE &&
+  chip.y - BUBBLE_CLEARANCE < rect.y + rect.height;
+
+const crosses = (a: LabelRect, b: LabelRect): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/** The real catalogue: names, world points and the chip layout a visitor sees. */
+const bubbleCatalogue = manifest.georef
+  ? buildCatalogue(manifest.georef, world).destinations
+  : destinations;
+const bubbleTargets: LabelTarget[] = bubbleCatalogue.map((destination) => ({
+  id: destination.id,
+  name: destination.name,
+  point: destination.point,
+}));
+const bubbleWidths = new Map(
+  bubbleTargets.map((target) => [target.id, estimateLabelWidth(target.name)]),
+);
+
+/** Where the character's feet are put on screen: fractions of the viewport. */
+const bubbleSpots: ReadonlyArray<readonly [number, number]> = [
+  [0.5, 0],
+  [0.5, 20],
+  [0.5, 140],
+  [0.5, 0.5],
+  [0, 0.5],
+  [1, 0.5],
+  [0.5, 1],
+];
+
+test('the bubble never clips and never lands on the destination chip, at zoom 1, 2 and 3', () => {
+  const report: string[] = [];
+  let checked = 0;
+  let pushed = 0;
+  let flipped = 0;
+
+  for (const viewport of bubbleViewports) {
+    for (const zoom of [1, 2, 3]) {
+      const sprite = spriteAt(zoom);
+      const before = checked;
+      for (const chipOwner of bubbleCatalogue) {
+        for (const state of ['leer', 'pensar'] as const) {
+          // `leer` is the character standing on the destination whose card is
+          // open; `pensar` is the character still where it was while the chip
+          // already marks the destination it just clicked, which is the case
+          // that puts the two boxes over the same slot.
+          const standings = state === 'leer' ? [chipOwner] : bubbleCatalogue;
+          for (const standing of standings) {
+            for (const [fx, fy] of bubbleSpots) {
+              const sx = Math.min(Math.max(fx * viewport.width, 60), viewport.width - 60);
+              const sy = Math.min(Math.max(fy * viewport.height, 20), viewport.height - 20);
+              const camera: Camera = {
+                x: standing.shore.x - sx / zoom,
+                y: standing.shore.y - sy / zoom,
+                zoom,
+              };
+              const placements = layoutLabels({
+                camera,
+                viewport,
+                targets: bubbleTargets,
+                selectedId: chipOwner.id,
+                widths: bubbleWidths,
+              });
+              const own = placements.find((placement) => placement.id === chipOwner.id);
+              const chip = own?.showLabel ? labelRect(own) : null;
+              const hero = worldToScreen(camera, standing.shore);
+              assert.ok(
+                Math.abs(hero.x - sx) < 1e-6 && Math.abs(hero.y - sy) < 1e-6,
+                'la cámara de la prueba tiene que poner los pies en el punto pedido',
+              );
+
+              const destinationName = state === 'leer' ? standing.name : null;
+              const input = {
+                state,
+                destinationName,
+                hero,
+                sprite,
+                viewport,
+                chip,
+              };
+              const bubble = placeHeroBubble(input);
+              checked += 1;
+
+              const where =
+                `${viewport.width}x${viewport.height} zoom ${zoom} ` +
+                `${standing.id}/${chipOwner.id} ${state} pies=(${sx},${sy}) ` +
+                `chip=${chip ? `(${chip.x.toFixed(1)},${chip.y.toFixed(1)} ${chip.width}x${chip.height})` : 'ninguno'}`;
+
+              assert.equal(bubble.visible, true, where);
+              assert.equal(
+                bubble.text,
+                state === 'leer' ? standing.name : '¿Qué zona?',
+                where,
+              );
+              assert.equal(bubble.rect.width, bubbleWidth(bubble.text, viewport), where);
+              assert.equal(bubble.rect.height, BUBBLE_HEIGHT, where);
+              assert.ok(
+                insideBubble(bubble.rect, viewport),
+                `recortada: ${where} burbuja=${JSON.stringify(bubble.rect)}`,
+              );
+
+              const body: LabelRect = {
+                x: hero.x - sprite.width / 2,
+                y: hero.y - sprite.height,
+                width: sprite.width,
+                height: sprite.height,
+              };
+              assert.ok(!crosses(bubble.rect, body), `encima del personaje: ${where}`);
+
+              if (chip) {
+                assert.ok(
+                  !crossesChip(bubble.rect, chip),
+                  `pisa la etiqueta: ${where} burbuja=${JSON.stringify(bubble.rect)}`,
+                );
+                const plainY = hero.y - sprite.height - BUBBLE_GAP - BUBBLE_HEIGHT;
+                const plainRect: LabelRect = { ...bubble.rect, y: plainY };
+                if (plainY >= BUBBLE_MARGIN && crossesChip(plainRect, chip)) {
+                  // The plain slot would have hit the chip, so the bubble had to
+                  // be pushed clear of it: above it or under it, never on it.
+                  pushed += 1;
+                }
+              }
+
+              if (bubble.side === 'below') {
+                flipped += 1;
+                assert.ok(
+                  bubble.rect.y >= hero.y - 1e-9,
+                  `girada pero no bajo los pies: ${where}`,
+                );
+              }
+
+              assert.ok(
+                bubble.tailX >= bubble.rect.x + 12 - 1e-9 &&
+                  bubble.tailX <= bubble.rect.x + bubble.rect.width - 12 + 1e-9,
+                `la cola se sale de la burbuja: ${where}`,
+              );
+              // Deterministic: the same frame always gives the same slot.
+              assert.deepEqual(
+                placeHeroBubble(input),
+                bubble,
+                `no es determinista: ${where}`,
+              );
+            }
+          }
+        }
+      }
+      report.push(
+        `${viewport.width}x${viewport.height} zoom ${zoom}: ${checked - before} posiciones`,
+      );
+    }
+  }
+
+  assert.ok(checked > 500, `faltan casos: ${checked}`);
+  assert.ok(pushed > 0, 'ningún caso empuja la burbuja más allá de la etiqueta');
+  assert.ok(flipped > 0, 'ningún caso da la vuelta a la burbuja');
+  console.log(
+    `burbuja del explorador contra el catálogo real: ${checked} posiciones, ` +
+      `${pushed} empujadas más allá de la etiqueta, ${flipped} giradas bajo los pies\n  ` +
+      report.join('\n  '),
+  );
+});
+
+test('the chip wins the slot over the head, and the top edge flips the bubble under the feet', () => {
+  const viewport: Size = { width: 1440, height: 900 };
+  const sprite = spriteAt(1);
+  const text = 'Columpio de Zicatela';
+  const width = bubbleWidth(text, viewport);
+
+  // A chip sitting over the head: the plain slot would cover it, so the bubble
+  // is pushed past it and stops at exactly the gap the chip itself keeps. The
+  // clearance is wider than the tail, so the tail cannot touch the chip either.
+  assert.ok(BUBBLE_CLEARANCE > BUBBLE_TAIL, 'el hueco tiene que pasar de la cola');
+  const headChip: LabelRect = { x: 560, y: 322, width: 158, height: 22 };
+  const pushedBubble = placeHeroBubble({
+    state: 'leer',
+    destinationName: text,
+    hero: { x: 720, y: 400 },
+    sprite,
+    viewport,
+    chip: headChip,
+  });
+  assert.equal(pushedBubble.side, 'above');
+  assert.equal(
+    pushedBubble.rect.y + pushedBubble.rect.height,
+    headChip.y - BUBBLE_CLEARANCE,
+    'la burbuja se detiene justo encima de la etiqueta, no encima de ella',
+  );
+  assert.equal(pushedBubble.rect.width, width);
+  assert.equal(pushedBubble.rect.x, 720 - width / 2, 'centrada en el personaje');
+
+  // Near the top edge there is no room above the sprite: under the feet.
+  const flippedBubble = placeHeroBubble({
+    state: 'pensar',
+    hero: { x: 720, y: 40 },
+    sprite,
+    viewport,
+    chip: null,
+  });
+  assert.equal(flippedBubble.side, 'below');
+  assert.equal(flippedBubble.rect.y, 40 + BUBBLE_GAP);
+  assert.equal(flippedBubble.text, '¿Qué zona?');
+
+  // Room above: the artboard's slot, one gap over the hood, tail on the head.
+  const normal = placeHeroBubble({
+    state: 'leer',
+    destinationName: text,
+    hero: { x: 720, y: 600 },
+    sprite,
+    viewport,
+    chip: null,
+  });
+  assert.equal(normal.side, 'above');
+  assert.equal(normal.rect.y, 600 - HERO_HEIGHT - BUBBLE_GAP - BUBBLE_HEIGHT);
+  assert.equal(normal.tailX, 720, 'la cola apunta al personaje');
+
+  // At the left edge the box is clamped inside the viewport and the tail stays
+  // on the bubble's edge, so it is never half off screen.
+  const edge = placeHeroBubble({
+    state: 'leer',
+    destinationName: text,
+    hero: { x: 6, y: 600 },
+    sprite,
+    viewport,
+    chip: null,
+  });
+  assert.equal(edge.rect.x, BUBBLE_MARGIN);
+  assert.ok(edge.rect.x + edge.rect.width <= viewport.width - BUBBLE_MARGIN);
+  assert.equal(edge.tailX, edge.rect.x + 12, 'la cola se queda en el borde de la burbuja');
+});
+
+/* --------------------------------------------------------------------------- */
 /* ---------------------------------------------------------------------------
  * Beach fauna scheduler
  *

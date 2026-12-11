@@ -54,15 +54,23 @@ import {
   HERO_HEIGHT,
   HERO_WIDTH,
   TRAVEL_MS,
+  bubbleText,
   heroDelayMs,
   heroWorldPoint,
   initialHero,
   paintHero,
+  placeHeroBubble,
   reduceHero,
   type HeroTimeline,
 } from './hero.ts';
 import { FaunaLayer, type FaunaLayerHandle } from './FaunaLayer.tsx';
-import { labelAtPoint, layoutLabels, type LabelPlacement, type LabelTarget } from './labels.ts';
+import {
+  labelAtPoint,
+  labelRect,
+  layoutLabels,
+  type LabelPlacement,
+  type LabelTarget,
+} from './labels.ts';
 import { PoiCard } from './PoiCard.tsx';
 import type { WorldPackage } from './types.ts';
 
@@ -160,6 +168,11 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
     () => new Map(destinations.map((destination) => [destination.id, destination.shore])),
     [destinations],
   );
+  /** Spanish name per destination: the explorer's bubble says it while reading. */
+  const heroNames = useMemo(
+    () => new Map(destinations.map((destination) => [destination.id, destination.name])),
+    [destinations],
+  );
   const initialCenter = useMemo<Point>(() => {
     // Centre on the corridor's middle destination, not on the mean of the four
     // anchors: at zoom 1 a phone only shows ~390 world pixels, and the mean
@@ -203,6 +216,7 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
   const placementsRef = useRef<LabelPlacement[]>([]);
   const heroLayerRef = useRef<HTMLDivElement | null>(null);
   const heroCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const heroBubbleRef = useRef<HTMLDivElement | null>(null);
   const faunaLayerRef = useRef<FaunaLayerHandle | null>(null);
   const travelProgressRef = useRef(1);
   /** Read by the diagnostic panel; the panel is inert when it is off. */
@@ -236,6 +250,15 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
   const selectedId = hero.reading ?? hero.choosing;
   const selectedIdRef = useRef<string | null>(selectedId);
   const card = destinations.find((destination) => destination.id === hero.reading) ?? null;
+  /**
+   * The explorer's voice for this render, from the same pure rule the placement
+   * uses: `pensar` asks where, `leer` says the destination's name, and walking
+   * or waiting says nothing because the motion says it.
+   */
+  const bubbleCopy = bubbleText(
+    hero.state,
+    hero.reading === null ? null : heroNames.get(hero.reading) ?? null,
+  );
 
   const draw = useCallback(() => {
     const viewport = viewportRef.current;
@@ -285,25 +308,47 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
 
     // The explorer is a world-anchored sprite: the camera projection of its
     // world point, scaled with the world like the tiles, under the labels.
+    const heroPoint = heroWorldPoint(
+      heroTimelineRef.current,
+      (id) => heroAnchors.get(id) ?? null,
+      startPoint,
+      travelProgressRef.current,
+    );
+    const heroScreen = worldToScreen(view, heroPoint);
     const layer = heroLayerRef.current;
     if (layer) {
-      const point = heroWorldPoint(
-        heroTimelineRef.current,
-        (id) => heroAnchors.get(id) ?? null,
-        startPoint,
-        travelProgressRef.current,
-      );
-      const screen = worldToScreen(view, point);
       // The sprite's feet sit on the anchor: bottom-centre of the 32x48 frame.
-      layer.style.transform = `translate3d(${screen.x}px, ${screen.y}px, 0) translate(-50%, -100%)`;
+      layer.style.transform = `translate3d(${heroScreen.x}px, ${heroScreen.y}px, 0) translate(-50%, -100%)`;
       layer.style.width = `${HERO_WIDTH * view.zoom}px`;
       layer.style.height = `${HERO_HEIGHT * view.zoom}px`;
+    }
+
+    // The explorer's speech bubble: the same anchor, but screen-sized (it never
+    // scales with the world) and clamped inside the viewport, pushed past the
+    // selected destination's chip so the two can never touch.
+    const bubbleElement = heroBubbleRef.current;
+    if (bubbleElement) {
+      const timeline = heroTimelineRef.current;
+      const selected = placements.find((placement) => placement.id === selectedIdRef.current);
+      const bubble = placeHeroBubble({
+        state: timeline.state,
+        destinationName: timeline.reading === null ? null : heroNames.get(timeline.reading) ?? null,
+        hero: heroScreen,
+        sprite: { width: HERO_WIDTH * view.zoom, height: HERO_HEIGHT * view.zoom },
+        viewport,
+        chip: selected?.showLabel ? labelRect(selected) : null,
+      });
+      bubbleElement.style.transform = `translate3d(${bubble.rect.x}px, ${bubble.rect.y}px, 0)`;
+      bubbleElement.style.width = bubble.visible ? `${bubble.rect.width}px` : '';
+      bubbleElement.style.setProperty('--pxm-bubble-tail', `${bubble.tailX - bubble.rect.x}px`);
+      bubbleElement.dataset.side = bubble.side;
+      bubbleElement.dataset.visible = bubble.visible ? 'true' : 'false';
     }
 
     // The animated beach fauna are world-anchored too: the same camera
     // projection, the same zoom, under the explorer and the labels.
     faunaLayerRef.current?.place(view, viewport);
-  }, [axis, camera, destinations, heroAnchors, railPublisher, startPoint, targets]);
+  }, [axis, camera, destinations, heroAnchors, heroNames, railPublisher, startPoint, targets]);
 
   const scheduleDraw = useCallback(() => {
     if (frameRef.current !== null) return;
@@ -781,6 +826,23 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
           <canvas ref={heroCanvasRef} width={HERO_WIDTH} height={HERO_HEIGHT} />
         </div>
 
+        {/* The explorer's voice: a cream bubble that says what it is doing, in
+            place of the artboard's state panel. It is screen-sized (never scaled
+            with the world), placed by the draw loop above the sprite or flipped
+            under it at the top edge, and completely inert: `pointer-events:
+            none` so it never blocks a drag, and `aria-hidden` because the card
+            already gives the same information and must stay the one accessible
+            source. */}
+        <div
+          className="hero-bubble"
+          ref={heroBubbleRef}
+          data-side="above"
+          data-visible="false"
+          aria-hidden="true"
+        >
+          {bubbleCopy}
+        </div>
+
         {destinations.map((destination) => (
           <div
             className="poi"
@@ -804,10 +866,13 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
               <span className="poi-dot" aria-hidden="true" />
             </button>
 
-            {/* Permanently visible name; screen-sized and positioned by the camera. */}
+            {/* Permanently visible name; screen-sized and positioned by the camera.
+                While its card is open the explorer's bubble already says the
+                name, so the chip steps aside instead of printing it twice. */}
             <span
               className="poi-label"
               data-kind={destination.kind}
+              data-suppressed={card && card.id === destination.id ? 'true' : undefined}
               ref={(element) => {
                 if (element) labelRefs.current.set(destination.id, element);
                 else labelRefs.current.delete(destination.id);

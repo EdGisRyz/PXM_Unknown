@@ -387,6 +387,75 @@ button {
   image-rendering: crisp-edges;
 }
 
+/* The explorer's speech bubble: what the character is doing, in its own voice.
+   Cream surface and dark ink, as on the board-01 artboard, with a small tail
+   pointing down at the character. It is screen-sized (never scaled with the
+   world's zoom, and never `image-rendering: pixelated`, so the copy stays
+   crisp). The draw loop writes the transform, the width, the side and the tail
+   offset. Nothing here may take a pointer event, and `aria-hidden` keeps it out
+   of the accessibility tree because the card already says the same thing. */
+.hero-bubble {
+  --pxm-bubble-tail: 50%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: var(--pxm-sand);
+  color: var(--pxm-ocean-deep);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: 0.01em;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 1px rgb(23 35 51 / 16%),
+    0 3px 8px rgb(3 12 18 / 38%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    opacity 140ms ease,
+    visibility 0s linear 140ms;
+  will-change: transform;
+}
+
+/* The tail is a border triangle on the edge facing the character: below the
+   bubble while it sits above the sprite, above it once it has flipped under. */
+.hero-bubble::after {
+  content: '';
+  position: absolute;
+  left: var(--pxm-bubble-tail);
+  margin-left: -5px;
+  width: 0;
+  height: 0;
+  border: 5px solid transparent;
+}
+
+.hero-bubble[data-side='above']::after {
+  top: 100%;
+  border-bottom-width: 0;
+  border-top-color: var(--pxm-sand);
+}
+
+.hero-bubble[data-side='below']::after {
+  bottom: 100%;
+  border-top-width: 0;
+  border-bottom-color: var(--pxm-sand);
+}
+
+.hero-bubble[data-visible='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 140ms ease;
+}
+
 /* --------------------------------------------------------------- depurar=1 */
 
 /* The diagnostic panel: only rendered when the URL carries `?depurar=1`. It is
@@ -499,6 +568,11 @@ button {
 /* The chip is dark on purpose: the name has to read on pale sand and on the
    deep ocean alike. Screen-sized, so it never scales with the world zoom.
    `pointer-events: none` means a drag that starts on a name still pans. */
+/* The bubble names the place while its card is open; the chip steps aside. */
+.poi-label[data-suppressed='true'] {
+  display: none;
+}
+
 .poi-label {
   position: absolute;
   top: 0;
@@ -968,6 +1042,11 @@ button {
   /* No cross-fade between Día, Atardecer and Noche. */
   .world-grade,
   .cross-zone {
+    transition: none;
+  }
+
+  /* The explorer's bubble appears and disappears instantly. */
+  .hero-bubble {
     transition: none;
   }
 }

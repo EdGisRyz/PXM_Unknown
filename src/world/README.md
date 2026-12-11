@@ -39,7 +39,7 @@ npm run sync:world   # explicit re-sync
 | `lightMode.ts` | Día · Atardecer · Noche selection: Spanish labels, session-storage read/write with a safe fallback, and the arrow/Home/End keys of the segmented control. |
 | `labels.ts` | Pure label layout: permanent destination names, screen-sized at every zoom, flipped and clamped at the viewport edges, stacked instead of overlapping, reduced to the nearest few on a narrow viewport. Also the chip hit test a tap uses. |
 | `BeachRail.tsx` | The along-shore rail: one tick per destino (hitos are not stops), the camera's position, the km from the north-west end, the two bay cross-zone links, and its pointer/keyboard behaviour. |
-| `hero.ts` | Pure explorer layer: the 32×48 canvas sprite (colour and pixel layout of the board-01 `paintHero`), its four poses (esperar, caminar, pensar, leer), the state machine that drives them and the travel curve. |
+| `hero.ts` | Pure explorer layer: the 32×48 canvas sprite (colour and pixel layout of the board-01 `paintHero`), its four poses (esperar, caminar, pensar, leer), the state machine that drives them, the travel curve, and the speech bubble: the copy per state and the placement ladder that keeps it on screen and clear of the destination chip. |
 | `fauna.ts` | **Generated, committed.** Every animal of the world: for the fauna kit the inlined atlas data URI, one kind per animal (frame size, frames, frame-local anchor, and its own `frameMs` when the kit gives it one) and all 56 world-anchored placements — 28 coastal and 28 inland — each with its home point, its authored pose, its frame period and a slow wander plan (`radius`, `orbitMs`, `driftMs`, `swayMs` and two phases). Then the same block for the people kit (`PEOPLE_ATLAS`, `PEOPLE_KINDS`, `PEOPLE_ANIMATED`, `PEOPLE_FRAME_MS`), its own atlas and its own slower period; people carry no wander. Written by `design/zicatela-world/.build/bake.py` from the two kits' `*.json` + `*-placements.json`, projected through the board-01 frame; never hand-edited. |
 | `faunaAnimation.ts` | Pure sprite scheduler shared by both kits: the wander point at time `t` (a bounded, stateless function of the placement — see below), the frame at `t` (still animals hold their authored pose, animated ones step once per their frame period), the world/screen pose under the camera, and an animator that paints a sprite only when its frame changed and it is on screen. A sprite that only moved costs no repaint: the layer moves its canvas with a transform. Reduced motion pins every animal to its home point, holds one frame and starts no timer. |
 | `FaunaLayer.tsx` | The world-anchored sprite canvases over the tiles (56 animals and 10 people): positioned by the map's draw loop and re-placed by one slow timer as the animals wander, repainted only on a frame change, `pointer-events: none`, `aria-hidden`. |
@@ -187,6 +187,24 @@ bake refuses a people set whose sprite rects overlap on the beach).
   destination (a short fixed duration along a curve), `leer` while a card is
   open and `esperar` otherwise. `prefers-reduced-motion` keeps the poses but
   removes the bobbing, the stepping leg and the walk animation.
+- The explorer speaks through one speech bubble, not a panel. Board 01 drew both
+  a cream bubble above the character and a four-button "Estado del personaje"
+  panel; the owner's verdict is that the panel is design scaffolding and must not
+  ship, so the product has no state switcher and the bubble carries the state on
+  its own. It says `¿Qué zona?` while `pensar`, the destination's own name while
+  `leer` (warmer and more useful than "Leyendo"), and nothing while `caminar` or
+  `esperar`, because the motion says it. It is screen-sized (it never scales with
+  the world's zoom and is never `image-rendering: pixelated`), placed from the
+  same camera projection of the sprite's feet, `pointer-events: none` so it never
+  blocks a drag, and `aria-hidden` because the card is the one accessible source
+  of the same information. `placeHeroBubble` picks the slot from a fixed ladder:
+  above the sprite, above the selected chip (pushed past it, as long as that slot
+  also clears the sprite), under the sprite (the top-edge flip, with the tail
+  pointing up), under the chip; the first slot that is fully inside the viewport
+  and clear of the chip wins, so the choice is deterministic and the two boxes
+  never touch. `BUBBLE_CLEARANCE` is wider than `BUBBLE_TAIL`, so the tail cannot
+  reach the chip either. The bubble fades in and out over 140 ms, and appears and
+  disappears instantly under `prefers-reduced-motion`.
 - Anchors are the georef projection of the recorded latitude/longitude
   (`anchors.points[].x/y`), and `anchors.points[].shore` is the drawn waterline
   at the same along-shore position. No art offset is applied: the drawn
@@ -264,6 +282,13 @@ manifest, so the label positions, the explorer's projection, the anchor
 round-trip and the rail's along-shore mapping are asserted against the real
 package geometry rather than a fixture; no browser is needed to prove the
 labels stay on screen or that a rail stop centres its destination.
+`hero.test.ts` also sweeps the real catalogue at zoom 1, 2 and 3 over two
+viewports (desktop and a 412 px phone), with the character standing on its own
+destination and with the chip belonging to a destination it just clicked, and
+asserts for every position that the bubble keeps its Spanish copy, stays fully
+inside the viewport, never covers the sprite and never touches the chip —
+including the positions where the plain slot would have hit the chip and the
+bubble has to be pushed past it.
 `lightMode.test.ts` covers the session persistence and the keyboard keys with an
 injected store, so it needs no browser storage either. `catalog.test.ts` proves
 the eleven-entry owner list, the eleven georef projections, that no entry is

@@ -12,7 +12,8 @@
  * Everything here is pure (no DOM, no React) so the poses, the travel curve and
  * the state transitions can be tested outside the browser.
  */
-import type { Point } from './camera.ts';
+import type { Point, Size } from './camera.ts';
+import type { LabelRect } from './labels.ts';
 
 export type HeroState = 'esperar' | 'caminar' | 'pensar' | 'leer';
 
@@ -299,4 +300,207 @@ export function heroWorldPoint(
     if (anchor) return anchor;
   }
   return startPoint;
+}
+
+/* ------------------------------------------------------------------------- */
+/* The speech bubble                                                          */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The explorer's voice: a small cream bubble anchored on the sprite that says
+ * what it is doing, instead of a panel of state buttons.
+ *
+ * The board-01 artboard (`design/zicatela-world/01-corredor-costero.html`) draws
+ * exactly this: a cream bubble with a downward tail above the character, and a
+ * four-button "Estado del personaje" panel below it. The owner's verdict is that
+ * the panel is design scaffolding and must not ship, and that the bubble is
+ * right. The panel is therefore absent from the product and this is the bubble.
+ *
+ * The rules, all pure and DOM-free so they can be tested outside the browser:
+ *
+ * - it is screen-sized: never scaled with the world's zoom, so the copy stays
+ *   legible at zoom 1..3, and it is placed from the same camera projection as
+ *   the sprite (its feet point) so it follows the explorer exactly;
+ * - it speaks only when there is something to say: `pensar` asks `¿Qué zona?`,
+ *   `leer` shows the destination's own name (warmer and more useful than
+ *   "Leyendo"), and `caminar`/`esperar` say nothing because the motion says it;
+ * - it is never clipped by the viewport: it sits above the sprite, and when the
+ *   character is too close to the top edge it flips below it (the tail then
+ *   points up);
+ * - it never lands on the selected destination's chip: the chips sit beside the
+ *   same marker, so the bubble is pushed past the chip (above it, or under it
+ *   when flipped) whenever the plain slot would touch it. The ladder of
+ *   candidate slots below is fixed, so the choice is deterministic and a test
+ *   can assert it against the real catalogue geometry at zoom 1, 2 and 3.
+ *
+ * `BUBBLE_HEIGHT` and the type size are mirrored in `styles.css`; the width is
+ * estimated here and set on the element, so what is measured and what is drawn
+ * are the same box. The clearance from the chip is wider than the tail, so the
+ * tail can never touch the chip either.
+ */
+export const BUBBLE_HEIGHT = 24;
+/** Smallest gap, in CSS pixels, between the bubble and the viewport edge. */
+export const BUBBLE_MARGIN = 8;
+/** Gap between the sprite and the bubble, in CSS pixels. */
+export const BUBBLE_GAP = 6;
+/** Smallest gap between the bubble and the selected destination chip. */
+export const BUBBLE_CLEARANCE = 8;
+/** The tail's own height, in CSS pixels (mirrored in `styles.css`). */
+export const BUBBLE_TAIL = 5;
+
+/** Horizontal padding plus border of the bubble, in CSS pixels. */
+const BUBBLE_CHROME = 18;
+/** One character at the bubble's type size; slightly generous on purpose. */
+const BUBBLE_CHAR_WIDTH = 7;
+const BUBBLE_MIN_WIDTH = 44;
+/** Keeps the whole tail triangle on the bubble's edge. */
+const BUBBLE_TAIL_INSET = 12;
+const EPSILON = 1e-9;
+
+/** Where the bubble sits relative to the character. */
+export type BubbleSide = 'above' | 'below';
+
+export interface HeroBubbleInput {
+  state: HeroState;
+  /** Name of the destination being read; only `leer` speaks it. */
+  destinationName?: string | null;
+  /** The sprite's feet on screen, bottom-centre, from the camera projection. */
+  hero: Point;
+  /** The sprite's on-screen size at this zoom (`HERO_*` × zoom). */
+  sprite: Size;
+  viewport: Size;
+  /** The selected destination's chip, when it is actually drawn. */
+  chip: LabelRect | null;
+}
+
+export interface HeroBubble {
+  text: string;
+  side: BubbleSide;
+  /** Top-left anchored box on screen, in CSS pixels. */
+  rect: LabelRect;
+  /** Tail centre on screen, in CSS pixels: it points at the character. */
+  tailX: number;
+  /** False when there is nothing to say: nothing is drawn, nothing is read. */
+  visible: boolean;
+}
+
+/**
+ * What the explorer says in a state, in Spanish.
+ *
+ * `leer` says the destination's name instead of "Leyendo": the visitor clicked
+ * a name and the character walked there, so the name is the useful thing to
+ * read next to it. With no name there is nothing to say.
+ */
+export function bubbleText(state: HeroState, destinationName: string | null = null): string {
+  switch (state) {
+    case 'pensar':
+      return '¿Qué zona?';
+    case 'leer':
+      return destinationName ?? '';
+    case 'caminar':
+    case 'esperar':
+    default:
+      return '';
+  }
+}
+
+/** The bubble's box width for a text, in CSS pixels. */
+export function bubbleWidth(text: string, viewport: Size): number {
+  if (text === '') return 0;
+  const natural = Math.max(
+    BUBBLE_MIN_WIDTH,
+    Math.round(text.length * BUBBLE_CHAR_WIDTH + BUBBLE_CHROME),
+  );
+  // A viewport narrower than the bubble wins: the box never grows past it, so
+  // the text is never pushed off screen by its own bubble.
+  const room = Math.max(BUBBLE_MIN_WIDTH, viewport.width - BUBBLE_MARGIN * 2);
+  return Math.min(natural, room);
+}
+
+const intersects = (bubble: LabelRect, chip: LabelRect): boolean =>
+  bubble.x < chip.x + chip.width + BUBBLE_CLEARANCE &&
+  chip.x - BUBBLE_CLEARANCE < bubble.x + bubble.width &&
+  bubble.y < chip.y + chip.height + BUBBLE_CLEARANCE &&
+  chip.y - BUBBLE_CLEARANCE < bubble.y + bubble.height;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), Math.max(min, max));
+}
+
+/**
+ * Where the bubble goes for one frame.
+ *
+ * The candidate slots are tried in a fixed order and the first one that is
+ * fully inside the viewport and clear of the chip wins:
+ *
+ * 1. above the sprite (the artboard's slot);
+ * 2. above the chip: pushed past it, as long as that slot also clears the
+ *    sprite (a chip beside the feet would otherwise put the bubble on the
+ *    character's own head);
+ * 3. below the sprite: the top-edge flip;
+ * 4. below the chip: the same push when the bubble has flipped.
+ *
+ * Horizontal position is the character's centre, clamped inside the viewport;
+ * the tail follows the character independently, so it still points at it after
+ * a clamp. The ladder always resolves on a real viewport: the four slots span
+ * the sprite plus one chip, and a viewport taller than ~120 px always has room
+ * for one of them. The last resort clamps the preferred slot into the viewport,
+ * so the bubble is never clipped even then.
+ */
+export function placeHeroBubble(input: HeroBubbleInput): HeroBubble {
+  const { hero, sprite, viewport } = input;
+  const chip = input.chip;
+  const text = bubbleText(input.state, input.destinationName ?? null);
+  if (text === '') {
+    return {
+      text,
+      side: 'above',
+      rect: { x: hero.x, y: hero.y, width: 0, height: 0 },
+      tailX: hero.x,
+      visible: false,
+    };
+  }
+
+  const width = bubbleWidth(text, viewport);
+  const minY = BUBBLE_MARGIN;
+  const maxY = Math.max(minY, viewport.height - BUBBLE_MARGIN - BUBBLE_HEIGHT);
+  const minX = BUBBLE_MARGIN;
+  const maxX = Math.max(minX, viewport.width - BUBBLE_MARGIN - width);
+  const x = clamp(hero.x - width / 2, minX, maxX);
+  const aboveSprite = hero.y - sprite.height - BUBBLE_GAP - BUBBLE_HEIGHT;
+  const spriteRect: LabelRect = {
+    x: hero.x - sprite.width / 2,
+    y: hero.y - sprite.height,
+    width: sprite.width,
+    height: sprite.height,
+  };
+
+  const candidates: Array<{ y: number; side: BubbleSide; pushed?: boolean }> = [
+    { y: aboveSprite, side: 'above' },
+  ];
+  if (chip) {
+    candidates.push({ y: chip.y - BUBBLE_CLEARANCE - BUBBLE_HEIGHT, side: 'above', pushed: true });
+  }
+  candidates.push({ y: hero.y + BUBBLE_GAP, side: 'below' });
+  if (chip) {
+    candidates.push({
+      y: chip.y + chip.height + BUBBLE_CLEARANCE,
+      side: 'below',
+      pushed: true,
+    });
+  }
+
+  const fits = (candidate: { y: number; pushed?: boolean }): boolean => {
+    const rect: LabelRect = { x, y: candidate.y, width, height: BUBBLE_HEIGHT };
+    if (candidate.y < minY - EPSILON || candidate.y > maxY + EPSILON) return false;
+    // A slot pushed past the chip may not end up on the character itself.
+    if (candidate.pushed && intersects(rect, spriteRect)) return false;
+    return chip ? !intersects(rect, chip) : true;
+  };
+
+  const chosen = candidates.find(fits) ?? { y: clamp(aboveSprite, minY, maxY), side: 'above' as const };
+  const rect: LabelRect = { x, y: chosen.y, width, height: BUBBLE_HEIGHT };
+  const tailX = clamp(hero.x, rect.x + BUBBLE_TAIL_INSET, rect.x + rect.width - BUBBLE_TAIL_INSET);
+
+  return { text, side: chosen.side, rect, tailX, visible: true };
 }
