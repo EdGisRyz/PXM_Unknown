@@ -20,7 +20,9 @@
    anchorX, anchorY, frames], one frame; frame i sits at x + i*w) and
    FAUNA_PLACEMENTS ([id, s, d, frame, phase, animated] in the painter's
    metres), so the animals are placed from one generated table instead of
-   coordinates copied into this file.
+   coordinates copied into this file. The people kit travels the same way:
+   PEOPLE_URI, PEOPLE_INDEX and PEOPLE_PLACEMENTS, so the bathers, the towels
+   and the beached panga land on the same metres on every board.
 
    The five board colours the terrain never spends (#C4703F, #8E4A2C,
    #F28C59, #F2A65A, #F6C877) are reserved as the accent language: they
@@ -255,14 +257,14 @@ var TILE=32;              /* the atlas tile is 32×32 art px */
    data URIs decode: until all three are ready the canvas keeps its palette
    background. */
 function paintWorld(ctx,GEO,seed){
-  var tiles=new Image(), props=new Image(), fauna=new Image();
-  var got={tiles:false,props:false,fauna:false}, done=false;
+  var tiles=new Image(), props=new Image(), fauna=new Image(), people=new Image();
+  var got={tiles:false,props:false,fauna:false,people:false}, done=false;
   function ready(which){
     if(done||got[which]) return;
     got[which]=true;
-    if(!got.tiles||!got.props||!got.fauna) return;
+    if(!got.tiles||!got.props||!got.fauna||!got.people) return;
     done=true;
-    paintTerrain(ctx,GEO,seed,tiles,props,fauna);
+    paintTerrain(ctx,GEO,seed,tiles,props,fauna,people);
   }
   function failed(){
     if(done) return;
@@ -273,18 +275,22 @@ function paintWorld(ctx,GEO,seed){
   tiles.onload=function(){ ready("tiles"); };
   props.onload=function(){ ready("props"); };
   fauna.onload=function(){ ready("fauna"); };
+  people.onload=function(){ ready("people"); };
   tiles.onerror=failed;
   props.onerror=failed;
   fauna.onerror=failed;
+  people.onerror=failed;
   tiles.src=ATLAS_URI;
   props.src=PROPS_URI;
   fauna.src=FAUNA_URI;
+  people.src=PEOPLE_URI;
   if(tiles.complete&&tiles.naturalWidth) ready("tiles");
   if(props.complete&&props.naturalWidth) ready("props");
   if(fauna.complete&&fauna.naturalWidth) ready("fauna");
+  if(people.complete&&people.naturalWidth) ready("people");
 }
 
-function paintTerrain(ctx,GEO,seed,img,propsImg,faunaImg){
+function paintTerrain(ctx,GEO,seed,img,propsImg,faunaImg,peopleImg){
   var P=PAL;
   var W=GEO.W,H=GEO.H,at=GEO.at,inv=GEO.inv,PM=GEO.pm;
   var S0=GEO.sMin,S1=GEO.sMax,B0=GEO.beach0,B1=GEO.beach1,SPAN=S1-S0;
@@ -456,6 +462,16 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,faunaImg){
     if(!c) throw new Error("paintWorld: unknown fauna '"+id+"'");
     if(frame<0||frame>=c[6])
       throw new Error("paintWorld: fauna '"+id+"' has no frame "+frame);
+    return [c[0]+frame*c[2],c[1],c[2],c[3],c[4],c[5]];
+  }
+  /* People cell: same contract, its own index. A figure is indexed on the
+     ground point under its body, so a standing person sorts where they stand
+     and a lying one where the towel lies. */
+  function peopleCell(id,frame){
+    var c=PEOPLE_INDEX[id];
+    if(!c) throw new Error("paintWorld: unknown figure '"+id+"'");
+    if(frame<0||frame>=c[6])
+      throw new Error("paintWorld: figure '"+id+"' has no frame "+frame);
     return [c[0]+frame*c[2],c[1],c[2],c[3],c[4],c[5]];
   }
   function inPoly(poly,x,y){
@@ -2875,6 +2891,20 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,faunaImg){
     return sceneItem({px:Math.round(p[0]),py:Math.round(p[1]),cell:c,
                       w:c[2],h:c[3],tall:false,fauna:true});
   }
+  /* A placement's along-shore metre. The bay is laid out in each board's own
+     frame (the north-up boards use the chain's arc length), so a bay row
+     hangs off a named anchor: `place` names it and `s` is then the offset. */
+  function placeS(Q){
+    return Q[6]?(GEO.bay[Q[6]]+Q[1]):Q[1];
+  }
+  /* People and their beach kit: the same (s, d) table, the same ground anchor
+     and the same y-sort as the props and the animals. Anyone standing in the
+     water (d < 0) casts no shadow: there is no sand under them to catch it. */
+  function addPeople(id,s,d,frame){
+    var p=at(s,d), c=peopleCell(id,frame);
+    return sceneItem({px:Math.round(p[0]),py:Math.round(p[1]),cell:c,
+                      w:c[2],h:c[3],tall:false,people:true,shadow:d>=0});
+  }
   function addLandmark(s,d,fn){
     var p=at(s,d);
     return sceneItem({px:Math.round(p[0]),py:Math.round(p[1]),draw:fn});
@@ -2884,8 +2914,9 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,faunaImg){
     for(var i=0;i<SCENE.length;i++){
       var it=SCENE[i];
       if(it.draw){ it.draw(it); continue; }
-      castShadow(it.px,it.py,it.w,it.h,it.tall);
-      ctx.drawImage(it.fauna?faunaImg:propsImg,it.cell[0],it.cell[1],it.w,it.h,
+      if(it.shadow!==false) castShadow(it.px,it.py,it.w,it.h,it.tall);
+      ctx.drawImage(it.people?peopleImg:(it.fauna?faunaImg:propsImg),
+                    it.cell[0],it.cell[1],it.w,it.h,
                     it.px-it.cell[4]+FX,it.py-it.cell[5],it.w,it.h);
     }
   }
@@ -3376,10 +3407,38 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,faunaImg){
     }
   }
 
+  /* ---- the people: the same generated table, dressed after the props ----
+     Authored in .build/art/people.py as (s, d) metres, so a sunbather lands on
+     the same metre on every board. The three animated families (the couple,
+     the surfer and the children) are skipped on purpose: the app cycles those
+     over the baked world, exactly like the flying birds. */
+  /* The people stand where the table says, so their ground is claimed before
+     the generated passes pick their props: a bather is never buried under a
+     driftwood log and a sunbather never under a rock. The panga gets a wider
+     ring because it is 40 px long. */
+  function reservePeople(){
+    var i,Q;
+    for(i=0;i<PEOPLE_PLACEMENTS.length;i++){
+      Q=PEOPLE_PLACEMENTS[i];
+      RESERVED.push({s:placeS(Q),d:Q[2],r:(Q[0]==="object.lancha")?34:20});
+    }
+  }
+
+  function dressPeople(){
+    var i,Q;
+    for(i=0;i<PEOPLE_PLACEMENTS.length;i++){
+      Q=PEOPLE_PLACEMENTS[i];
+      if(Q[5]) continue;                 /* animated: the app draws these */
+      addPeople(Q[0],placeS(Q),Q[2],Q[3]);
+    }
+  }
+
   paintWear();
+  reservePeople();
   dressCoast();
   dressBayCoast();
   dressInland();
   dressFauna();
+  dressPeople();
   drawScene();
 }

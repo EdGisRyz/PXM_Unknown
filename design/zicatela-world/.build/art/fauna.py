@@ -514,22 +514,43 @@ PLACEMENTS = [
 ]
 
 
-def placements():
-    """The placement table with its generated pose, phase and flags."""
-    rnd = Rand(PLACE_SEED)
-    animated = {pid: anim for pid, _t, _w, _h, _f, anim, _p in SPECS}
-    frames = {pid: fr for pid, _t, _w, _h, fr, _a, _p in SPECS}
+def placements_from(rows, specs, seed):
+    """A kit's placement table with its generated pose, phase and flags.
+
+    `rows` is the hand-authored list and `specs` says which ids are animated
+    and how many frames each has. A row is either `(id, s, d)` — `s` is an
+    absolute along-shore metre — or `(id, place, ds, d)`, where `place` is one
+    of the bay anchors (`GEO.bay` in the painter, `BAY_S` in bake.py) and `ds`
+    is the offset in metres from that anchor. The bay is laid out in each
+    board's own along-shore frame, so a bay placement can only be pinned to an
+    anchor; an absolute `s` is the Zicatela corridor's own axis. The stream is
+    seeded, so the poses and phases are stable across runs; both the painter
+    and bake.py read the result, and the people kit reuses this function.
+    """
+    rnd = Rand(seed)
+    animated = {pid: anim for pid, _t, _w, _h, _f, anim, _p in specs}
+    frames = {pid: fr for pid, _t, _w, _h, fr, _a, _p in specs}
     out = []
-    for pid, s, d in PLACEMENTS:
+    for row in rows:
+        if len(row) == 3:
+            pid, s, d = row
+            place = ""
+        else:
+            pid, place, s, d = row
         is_animated = animated[pid]
         count = frames[pid]
-        # one pose per placement for the static two-pose pelican; the animated
+        # one pose per placement for a static multi-pose sprite; the animated
         # frames are driven at runtime, so they always start on frame 0
         frame = 0 if is_animated else rnd.below(count)
         phase = round(rnd.rand(), 4) if is_animated else 0.0
-        out.append({"id": pid, "s": s, "d": d, "frame": frame,
-                    "phase": phase, "animated": is_animated})
+        out.append({"id": pid, "place": place, "s": s, "d": d,
+                    "frame": frame, "phase": phase, "animated": is_animated})
     return out
+
+
+def placements():
+    """The placement table with its generated pose, phase and flags."""
+    return placements_from(PLACEMENTS, SPECS, PLACE_SEED)
 
 
 # ------------------------------------------------------------------ atlas --
@@ -566,10 +587,10 @@ def build_atlas(built):
 
 
 # ---------------------------------------------------------------- preview --
-def build_preview(built, index):
+def build_preview(built, index, title="FAUNA 4X  FRAMES + SILHOUETTES",
+                  label_w=214):
     scale = 4
     margin = 10
-    label_w = 214
     group_gap = 18
     row_gap = 10
     widest = max(w * frames * scale for _p, _t, w, _h, frames, _a, _q in built)
@@ -578,7 +599,7 @@ def build_preview(built, index):
     for _pid, _t, _w, h, frames, _a, _p in built:
         height += max(h * scale, 34) + row_gap
     sh = Sheet(width, height, "night")
-    sh.text(margin, margin, "FAUNA 4X  FRAMES + SILHOUETTES", 2, "white")
+    sh.text(margin, margin, title, 2, "white")
 
     y = margin + 14
     for i, (pid, _tags, w, h, frames, animated, paint) in enumerate(built):
@@ -635,25 +656,29 @@ def silhouette_components(p):
 
 
 # ------------------------------------------------------------------- main --
-def main(argv):
-    stats = "--stats" in argv[1:]
-    built = [(pid, tags, w, h, frames, animated, paint)
-             for pid, tags, w, h, frames, animated, paint in SPECS]
+def run_kit(prefix, title, built, placed, frame_ms=FRAME_MS, stats=False,
+            label_w=214):
+    """Build one cut-out kit: atlas, index, preview, placement table, checks.
+
+    Shared by the fauna kit and the people kit, so both are drawn, indexed,
+    previewed and validated by the same pipeline and cannot drift apart in
+    conventions. Returns 0 when every check passes (it raises otherwise).
+    """
     OUT.mkdir(parents=True, exist_ok=True)
 
     at_w, at_h, cell_w, cell_h, grid, index = build_atlas(built)
-    write_png_rgba(OUT / "fauna.png", at_w, at_h, grid)
-    (OUT / "fauna.json").write_text(
+    write_png_rgba(OUT / (prefix + ".png"), at_w, at_h, grid)
+    (OUT / (prefix + ".json")).write_text(
         json.dumps({"props": index}, indent=1) + "\n", encoding="utf-8")
-    sh = build_preview(built, index)
-    write_png_rgba(OUT / "fauna-preview.png", sh.w, sh.h,
+    sh = build_preview(built, index, title, label_w)
+    write_png_rgba(OUT / (prefix + "-preview.png"), sh.w, sh.h,
                    [[c + (255,) for c in row] for row in sh.rows])
-    table = {"frameMs": FRAME_MS, "placements": placements()}
-    (OUT / "fauna-placements.json").write_text(
+    table = {"frameMs": frame_ms, "placements": placed}
+    (OUT / (prefix + "-placements.json")).write_text(
         json.dumps(table, indent=1) + "\n", encoding="utf-8")
 
     ids = [e["id"] for e in index]
-    assert len(ids) == len(set(ids)), "duplicate fauna id"
+    assert len(ids) == len(set(ids)), "duplicate %s id" % prefix
     owned = [[0] * at_w for _ in range(at_h)]
     for i, entry in enumerate(index):
         strip_w = entry["w"] * entry["frames"]
@@ -678,18 +703,20 @@ def main(argv):
     assert off_pal == 0, "off-palette pixel"
     assert anchors_ok, "anchor outside its own frame rect"
     assert gap_ok, "entries closer than a 1 px gutter"
-    assert len(index) == len(SPECS)
+    assert len(index) == len(built)
 
     # every frame must read as one black blob: the silhouette carries the art
     for i, (pid, _t, _w, _h, frames, _a, paint) in enumerate(built):
         for f in range(frames):
             comps = silhouette_components(paint(f))
-            assert comps == 1, "%s frame %d has %d silhouette pieces" % (pid, f, comps)
+            assert comps == 1, "%s frame %d has %d silhouette pieces" % (
+                pid, f, comps)
 
     anim = sum(1 for e in index if e["animated"])
-    print("fauna: %d sprites (%d animated)  atlas: %dx%d px  "
+    print("%s: %d sprites (%d animated)  atlas: %dx%d px  "
           "(cell %dx%dpx, %dpx gutter, %d per row)"
-          % (len(index), anim, at_w, at_h, cell_w, cell_h, GUTTER, GRID_COLS))
+          % (prefix, len(index), anim, at_w, at_h, cell_w, cell_h, GUTTER,
+             GRID_COLS))
     print("palette: %d board colours, off-palette px: %d" % (len(PALETTE_RGB), off_pal))
     print("index: %d ids, %d unique; %d filled px, %d overlaps, 1px gutter: %s, "
           "anchors inside: %s" % (len(ids), len(set(ids)), filled, overlap,
@@ -703,17 +730,23 @@ def main(argv):
               % (e["id"], e["w"], e["h"], e["frames"], e["w"] * e["frames"],
                  "anim" if e["animated"] else "static",
                  e["anchorX"], e["anchorY"], px))
-    table = json.loads((OUT / "fauna-placements.json").read_text(encoding="utf-8"))
     print("placements: %d (%d static, %d animated) · frame %d ms"
-          % (len(table["placements"]),
-             sum(1 for x in table["placements"] if not x["animated"]),
-             sum(1 for x in table["placements"] if x["animated"]),
-             table["frameMs"]))
+          % (len(placed),
+             sum(1 for x in placed if not x["animated"]),
+             sum(1 for x in placed if x["animated"]), frame_ms))
     if stats:
-        for x in table["placements"]:
+        for x in placed:
             print("  %-24s s %7.1f  d %6.1f  frame %d  phase %.3f"
                   % (x["id"], x["s"], x["d"], x["frame"], x["phase"]))
     return 0
+
+
+def main(argv):
+    stats = "--stats" in argv[1:]
+    built = [(pid, tags, w, h, frames, animated, paint)
+             for pid, tags, w, h, frames, animated, paint in SPECS]
+    return run_kit("fauna", "FAUNA 4X  FRAMES + SILHOUETTES", built,
+                   placements(), stats=stats)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,12 @@
 /**
- * Runtime animation of the three animated beach fauna (the flying pelican, the
- * flying gull and the crab).
+ * Runtime animation of the animated beach fauna (the flying pelican, the flying
+ * gull and the crab) and of the animated people (the couple walking the shore,
+ * the surfer carrying a board and the children playing).
+ *
+ * Both kits share this one scheduler: the same frame maths, the same phase
+ * offsets, the same reduced-motion rule and the same off-screen skip. A sprite
+ * only adds which atlas it comes from and, optionally, its own frame period —
+ * people walk on a slower loop than birds flap.
  *
  * Their static relatives are baked into the world chunks; these ten sprites are
  * drawn over the world as world-anchored canvases so they follow the camera
@@ -18,14 +24,21 @@
 import { visibleWorldRect, worldToScreen, type Camera, type Size, type WorldRect } from './camera.ts';
 import { FAUNA_FRAME_MS, type FaunaKind, type FaunaPlacement } from './fauna.ts';
 
+/** Which inlined atlas a sprite is cut from. */
+export type SpriteAtlas = 'fauna' | 'people';
+
 /** How often the layer looks for a frame change: a quarter of a frame. */
 export const FAUNA_TICK_MS = Math.max(60, Math.round(FAUNA_FRAME_MS / 4));
 
-/** One animated animal: its generated kind, placement and stable index. */
+/** One animated sprite: its generated kind, placement and stable index. */
 export interface FaunaSprite {
   readonly index: number;
   readonly kind: FaunaKind;
   readonly placement: FaunaPlacement;
+  /** Atlas the frames come from (defaults to the fauna atlas). */
+  readonly atlas?: SpriteAtlas;
+  /** Frame period in ms (defaults to the fauna period). */
+  readonly frameMs?: number;
 }
 
 /** Where a sprite is drawn on screen, and whether it is on screen at all. */
@@ -34,6 +47,8 @@ export interface FaunaPose {
   readonly kind: FaunaKind;
   readonly placement: FaunaPlacement;
   readonly frame: number;
+  /** Which atlas this sprite's frames live in. */
+  readonly atlas: SpriteAtlas;
   /** CSS pixels, top-left of the frame. */
   readonly left: number;
   readonly top: number;
@@ -54,12 +69,14 @@ export function faunaFrameAt(
   frames: number,
   nowMs: number,
   reducedMotion: boolean,
+  frameMs: number = FAUNA_FRAME_MS,
 ): number {
   if (frames <= 1) return 0;
   if (reducedMotion) return 0;
   const offset = Number.isFinite(phase) ? phase : 0;
   const time = Number.isFinite(nowMs) && nowMs > 0 ? nowMs : 0;
-  const step = Math.floor(time / FAUNA_FRAME_MS + offset * frames);
+  const period = Number.isFinite(frameMs) && frameMs > 0 ? frameMs : FAUNA_FRAME_MS;
+  const step = Math.floor(time / period + offset * frames);
   return ((step % frames) + frames) % frames;
 }
 
@@ -97,7 +114,14 @@ export function faunaPoseAt(
     index: sprite.index,
     kind,
     placement,
-    frame: faunaFrameAt(placement.phase, kind.frames, nowMs, reducedMotion),
+    frame: faunaFrameAt(
+      placement.phase,
+      kind.frames,
+      nowMs,
+      reducedMotion,
+      sprite.frameMs,
+    ),
+    atlas: sprite.atlas ?? 'fauna',
     left: screen.x,
     top: screen.y,
     width: rect.width * camera.zoom,

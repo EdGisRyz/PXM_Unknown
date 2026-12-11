@@ -29,3 +29,45 @@ Every animal is drawn as its back seen from above — wings and folded wings for
 The placements are the single source of truth for both consumers: `build.py` inlines the atlas, index and placement table into the three boards, whose painter bakes every static animal into the world; `bake.py` projects the animated ones into `src/world/fauna.ts`, the committed table the app draws at runtime.
 The static animals are y-sorted with the props on their anchor; the three animated families (pelican in flight, gull in flight, crab) are never baked, so the app can cycle them over the world.
 The run also prints the atlas checks (count, off-palette pixels, overlaps, anchors, a 1 px gutter, one connected silhouette per frame) and the placement counts. Never hand-edit a rendered file — change `fauna.py` and regenerate.
+
+## People and beach kit
+
+Eight figures and five beach objects on the same palette, dither and top-down
+projection, drawn by the same atlas/preview/check pipeline as the fauna (the
+people kit imports it from `fauna.py`, which imports it from `props.py` and
+`tiles.py`): the sunbather on a towel, someone standing at the waterline, a
+couple walking the shore (two frames), a surfer carrying a board (two frames),
+the vendor with a cooler, someone seated at a terrace, two children playing
+(two frames) and a bather chest-deep in the shorebreak; then the cooler, a
+towel laid flat, a bucket with its spade, a beached panga and a board stood up
+in the sand.
+
+A person seen from directly overhead is shoulders, a head and the cast of their
+posture, never a face: the head is the top of the head (hair or a straw hat) and
+no eyes or mouth are drawn at any size. Each figure carries one flat clothing
+colour and one warm skin tone, and the silhouettes are what tell them apart —
+arms clear of the body for the person standing, legs out behind for the couple
+and the surfer (who carry the board beside them, the couple with hands clasped so
+the pair is one blob), knees forward for the person seated, a collar of foam for
+the bather, and a long splayed body past the towel for the sunbather.
+`python3 .build/art/people.py` regenerates:
+
+- `out/people.png` — atlas of cut-outs in one shared cell, 1 px gutter, RGBA;
+- `out/people.json` — the same `{"props":[...]}` contract as the fauna (one
+  frame rect per id, frames side by side on a stride of `w`, frame-local
+  anchor);
+- `out/people-preview.png` — every sprite at 4x on a sand checkerboard, each
+  animation's frames side by side, and the same frames again as flat black
+  silhouettes;
+- `out/people-placements.json` — where each one stands in the painter's `(s, d)`
+  metres, with its generated pose, phase and animated flag. A Zicatela row is an
+  absolute `s`; a bay row carries `place` (a bay anchor) and `s` as the offset
+  from it, because each board lays the bay out in its own along-shore frame.
+
+The run prints the same atlas checks as the fauna (count, off-palette pixels,
+overlaps, anchors, a 1 px gutter, one connected silhouette per frame) and the
+placement counts. The painter bakes the static figures and objects with the
+props; the three animated families are drawn by the app, from the table
+`bake.py` writes. The bake also refuses a placement set where any two sprites
+overlap in world pixels. Never hand-edit a rendered file — change `people.py`
+and regenerate.

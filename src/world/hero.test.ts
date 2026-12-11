@@ -30,7 +30,17 @@ import {
   type HeroTimeline,
 } from './hero.ts';
 import { destinationsFromAnchors } from './destinations.ts';
-import { FAUNA_ANIMATED, FAUNA_ATLAS_SIZE, FAUNA_FRAME_MS, FAUNA_KINDS, type FaunaKind } from './fauna.ts';
+import {
+  FAUNA_ANIMATED,
+  FAUNA_ATLAS_SIZE,
+  FAUNA_FRAME_MS,
+  FAUNA_KINDS,
+  PEOPLE_ANIMATED,
+  PEOPLE_ATLAS_SIZE,
+  PEOPLE_FRAME_MS,
+  PEOPLE_KINDS,
+  type FaunaKind,
+} from './fauna.ts';
 import {
   createFaunaAnimator,
   faunaFrameAt,
@@ -428,4 +438,50 @@ test('the generated fauna table stays inside the world and is animated', () => {
     );
     assert.ok(new Set(phases).size > 1, `${kind}: fases idénticas`);
   }
+});
+
+// ------------------------------------------------------------------ people --
+// The people kit rides the same scheduler with its own atlas and its own,
+// much slower frame period: a couple walking should not flicker like a crab.
+test('the people table is a separate animated set with its own period', () => {
+  assert.equal(PEOPLE_ANIMATED.length, 10, 'diez figuras animadas');
+  const kinds = [...new Set(PEOPLE_ANIMATED.map((placement) => placement.kind))].sort();
+  assert.deepEqual(kinds, ['people.ninos', 'people.pareja', 'people.tablista'], 'tres clases');
+
+  for (const placement of PEOPLE_ANIMATED) {
+    const kind = PEOPLE_KINDS[placement.kind];
+    assert.ok(kind, `${placement.kind}: clase desconocida`);
+    assert.ok(kind.animated, `${placement.kind}: debería ser animada`);
+    assert.ok(kind.frames > 1, `${placement.kind}: un solo frame`);
+    assert.ok(
+      kind.atlasX + kind.frameWidth * kind.frames <= PEOPLE_ATLAS_SIZE.width &&
+      kind.atlasY + kind.frameHeight <= PEOPLE_ATLAS_SIZE.height,
+      `${placement.kind}: fuera del atlas de personas`,
+    );
+    assert.ok(placement.phase >= 0 && placement.phase < 1, 'fase fuera de 0..1');
+    const rect = faunaWorldRect(kind, placement);
+    assert.ok(
+      rect.x >= 0 &&
+        rect.y >= 0 &&
+        rect.x + rect.width <= world.width &&
+        rect.y + rect.height <= world.height,
+      `${placement.kind} se sale del mundo`,
+    );
+  }
+
+  for (const kind of kinds) {
+    const phases = PEOPLE_ANIMATED.filter((placement) => placement.kind === kind).map(
+      (placement) => placement.phase,
+    );
+    assert.ok(new Set(phases).size > 1, `${kind}: fases idénticas`);
+  }
+});
+
+test('people step on their own 900 ms clock and hold a pose with reduced motion', () => {
+  assert.ok(PEOPLE_FRAME_MS > FAUNA_FRAME_MS, 'la gente va más despacio que los animales');
+  assert.equal(faunaFrameAt(0, 2, 0, false, PEOPLE_FRAME_MS), 0);
+  assert.equal(faunaFrameAt(0, 2, PEOPLE_FRAME_MS - 1, false, PEOPLE_FRAME_MS), 0);
+  assert.equal(faunaFrameAt(0, 2, PEOPLE_FRAME_MS, false, PEOPLE_FRAME_MS), 1);
+  assert.equal(faunaFrameAt(0, 2, PEOPLE_FRAME_MS * 2, false, PEOPLE_FRAME_MS), 0);
+  assert.equal(faunaFrameAt(0.42, 2, PEOPLE_FRAME_MS * 7, true, PEOPLE_FRAME_MS), 0, 'sin movimiento');
 });

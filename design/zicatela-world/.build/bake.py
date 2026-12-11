@@ -1022,13 +1022,106 @@ def _assert_source_tables():
 # ======================================================================= bake
 
 
-def _app_fauna_table():
-    """Render `src/world/fauna.ts` from the fauna kit and the board-01 frame.
+def _sprite_kinds(index):
+    """The index of one kit, as the app's kind table: frame-local anchors."""
+    kinds = {}
+    for entry in index["props"]:
+        pid = entry["id"]
+        x, y, w, h = (int(entry[key]) for key in ("x", "y", "w", "h"))
+        frames = int(entry["frames"])
+        kinds[pid] = {
+            "atlasX": x, "atlasY": y,
+            "frameWidth": w, "frameHeight": h, "frames": frames,
+            "anchorX": int(entry["anchorX"]) - x,
+            "anchorY": int(entry["anchorY"]) - y,
+            "animated": bool(entry["animated"]),
+        }
+    return kinds
 
-    Returns (text, animated_placements, animated_kinds). The table carries only
-    the animated animals: the static ones are already baked into the world PNG,
-    and drawing them twice would double the population.
+
+def _placement_s(entry):
+    """A placement's along-shore metre: absolute, or hung off a bay anchor."""
+    place = str(entry.get("place", ""))
+    if not place:
+        return float(entry["s"])
+    if place not in BAY_S:
+        raise ValueError("%s: unknown bay anchor %r" % (entry["id"], place))
+    return BAY_S[place] + float(entry["s"])
+
+
+def _place_rows(kinds, placed):
+    """Resolve one kit's placements to (id, LOD-0 x, y, phase, animated).
+
+    Every placement is projected here, animated or not: the static ones are
+    already in the chunks, but the projection is checked for all of them so a
+    static figure that leaves the world fails the bake as loudly as a moving
+    one.
     """
+    rows = []
+    for entry in placed["placements"]:
+        pid = entry["id"]
+        if pid not in kinds:
+            raise ValueError("art/out/people-placements.json: unknown "
+                             "placement %s" % pid)
+        phase = float(entry["phase"])
+        if not 0.0 <= phase <= 1.0:
+            raise ValueError("%s: phase %r outside 0..1" % (pid, phase))
+        x, y = coast().at(_placement_s(entry), float(entry["d"]))
+        px, py = int(math.floor(x + 0.5)), int(math.floor(y + 0.5))
+        if not (0 <= px < BOARD["W"] and 0 <= py < BOARD["H"]):
+            raise ValueError("%s: placement leaves the world at %d,%d"
+                             % (pid, px, py))
+        rows.append((pid, px, py, phase, bool(entry["animated"])))
+    return rows
+
+
+def _people_sprites():
+    """The people kit's kinds, placements and the spacing check.
+
+    People and their beach kit are icons at map scale, so two of them must
+    never share ground: the bake refuses a set where any two sprite rects
+    overlap, which is what keeps a sunbather out from under the panga.
+    """
+    with open(os.path.join(ART, "people.json"), "r", encoding="utf-8") as handle:
+        index = json.load(handle)
+    with open(os.path.join(ART, "people-placements.json"), "r",
+              encoding="utf-8") as handle:
+        placed = json.load(handle)
+    kinds = _sprite_kinds(index)
+    rows = _place_rows(kinds, placed)
+    rects = []
+    for pid, px, py, _phase, _anim in rows:
+        k = kinds[pid]
+        rects.append((pid, px - k["anchorX"], py - k["anchorY"],
+                      k["frameWidth"], k["frameHeight"]))
+    for i, a in enumerate(rects):
+        for b in rects[i + 1:]:
+            if (a[1] < b[1] + b[3] and b[1] < a[1] + a[3] and
+                    a[2] < b[2] + b[4] and b[2] < a[2] + a[4]):
+                raise ValueError("%s and %s overlap on the beach"
+                                 % (a[0], b[0]))
+    return kinds, rows
+
+
+def _app_sprite_table():
+    """Render `src/world/fauna.ts` from the two kits and the board-01 frame.
+
+    Returns (text, fauna_animated, fauna_kinds, people_animated, people_kinds).
+    Each table carries only its animated sprites: the static ones are already
+    baked into the world PNG, and drawing them twice would double the
+    population. The people table rides in the same generated module as the
+    fauna one so the app has a single generated sprite contract; it is a
+    separate list with its own atlas so the fauna assertions keep their
+    meaning.
+    """
+    fauna_lines, fauna_rows, fauna_kinds = _app_fauna_lines()
+    people_lines, people_rows, people_kinds = _app_people_lines()
+    text = "\n".join(fauna_lines + people_lines)
+    return text, len(fauna_rows), len(fauna_kinds), len(people_rows), len(people_kinds)
+
+
+def _app_fauna_lines():
+    """The fauna half of the generated table: (lines, rows, animated kinds)."""
     with open(os.path.join(ART, "fauna.json"), "r", encoding="utf-8") as handle:
         index = json.load(handle)
     with open(os.path.join(ART, "fauna-placements.json"), "r", encoding="utf-8") as handle:
@@ -1143,8 +1236,78 @@ def _app_fauna_table():
             "  { kind: '%s', x: %d, y: %d, phase: %s },"
             % (pid, px, py, ("%.4f" % phase).rstrip("0").rstrip(".") or "0"))
     lines.extend(["];", ""])
-    text = "\n".join(lines)
-    return text, len(rows), len(animated_kinds)
+    return lines, rows, animated_kinds
+
+
+def _app_people_lines():
+    """The people half of the generated table: (lines, rows, animated kinds)."""
+    kinds, rows = _people_sprites()
+    with open(os.path.join(ART, "people-placements.json"), "r",
+              encoding="utf-8") as handle:
+        placed = json.load(handle)
+    with open(os.path.join(ART, "people.png"), "rb") as handle:
+        png = handle.read()
+    if png[:8] != PNG_SIG:
+        raise ValueError("art/out/people.png: not a PNG")
+    atlas_w, atlas_h = struct.unpack(">II", png[16:24])
+    payload = base64.b64encode(png).decode("ascii")
+
+    animated = [row for row in rows if row[4]]
+    for pid, _px, _py, _phase, _anim in animated:
+        if not kinds[pid]["animated"]:
+            raise ValueError("art/out/people-placements.json: %s is animated "
+                             "but the atlas says it is not" % pid)
+    animated_kinds = sorted(pid for pid, kind in kinds.items() if kind["animated"])
+
+    lines = [
+        "/**",
+        " * The people and their beach kit, drawn at runtime over the baked world.",
+        " *",
+        " * GENERATED by design/zicatela-world/.build/bake.py from",
+        " * design/zicatela-world/.build/art/people.py — do not edit by hand.",
+        " * Regenerate: python3 design/zicatela-world/.build/bake.py",
+        " *",
+        " * Same contract as the fauna table above, with its own atlas and its own",
+        " * (slower) frame period. Only the animated families live here: the",
+        " * walking couple, the surfer carrying a board and the children. Every",
+        " * other figure is already in the chunks.",
+        " */",
+        "",
+        "export const PEOPLE_FRAME_MS = %d;" % int(placed["frameMs"]),
+        "export const PEOPLE_ATLAS_SIZE = { width: %d, height: %d } as const;"
+        % (atlas_w, atlas_h),
+        "",
+        "export const PEOPLE_ATLAS =",
+        "  'data:image/png;base64,%s';" % payload,
+        "",
+        "export const PEOPLE_KINDS: Readonly<Record<string, FaunaKind>> = {",
+    ]
+    for pid in sorted(kinds):
+        kind = kinds[pid]
+        quoted = "'" + pid + "'"
+        lines.extend([
+            "  %s: {" % quoted,
+            "    id: %s, atlasX: %d, atlasY: %d,"
+            % (quoted, kind["atlasX"], kind["atlasY"]),
+            "    frameWidth: %d, frameHeight: %d, frames: %d,"
+            % (kind["frameWidth"], kind["frameHeight"], kind["frames"]),
+            "    anchorX: %d, anchorY: %d, animated: %s,"
+            % (kind["anchorX"], kind["anchorY"],
+               "true" if kind["animated"] else "false"),
+            "  },",
+        ])
+    lines.extend([
+        "};",
+        "",
+        "/** Every animated figure, in the generator's own order. */",
+        "export const PEOPLE_ANIMATED: readonly FaunaPlacement[] = [",
+    ])
+    for pid, px, py, phase, _anim in animated:
+        lines.append(
+            "  { kind: '%s', x: %d, y: %d, phase: %s },"
+            % (pid, px, py, ("%.4f" % phase).rstrip("0").rstrip(".") or "0"))
+    lines.extend(["];", ""])
+    return lines, animated, animated_kinds
 
 
 def _grid(width, height):
@@ -1309,11 +1472,14 @@ def bake(source=SOURCE, out_dir=OUT, quiet=False):
         + manifest["budget"]["total"]["png8_bytes"])
     body = json.dumps(manifest, indent=2, ensure_ascii=False).encode("utf-8")
     write_file(os.path.join(out_dir, "manifest.json"), body)
-    app_fauna, fauna_count, fauna_kinds = _app_fauna_table()
+    (app_fauna, fauna_count, fauna_kinds,
+     people_count, people_kinds) = _app_sprite_table()
     write_file(APP_FAUNA, app_fauna.encode("utf-8"))
     if not quiet:
         print("app fauna: %d animated animals in %d kinds -> %s"
               % (fauna_count, fauna_kinds, os.path.relpath(APP_FAUNA, HERE)))
+        print("app people: %d animated figures in %d kinds -> %s"
+              % (people_count, people_kinds, os.path.relpath(APP_FAUNA, HERE)))
         print("manifest.json %d B" % len(body))
         points = manifest["anchors"]["points"]
         margins = [p["x"] for p in points] + [p["y"] for p in points]
@@ -1523,13 +1689,16 @@ def verify(out_dir=OUT, source=SOURCE, stitch_dir=None):
           "all_bytes is not png + p8")
 
     try:
-        app_fauna, fauna_count, fauna_kinds = _app_fauna_table()
+        (app_fauna, fauna_count, fauna_kinds,
+         people_count, people_kinds) = _app_sprite_table()
         with open(APP_FAUNA, "r", encoding="utf-8") as handle:
             committed = handle.read()
         check(committed == app_fauna,
               "src/world/fauna.ts is stale: rerun bake.py")
         print("app fauna  %d animated animals in %d kinds  table in sync"
               % (fauna_count, fauna_kinds))
+        print("app people %d animated figures in %d kinds  table in sync"
+              % (people_count, people_kinds))
     except (OSError, ValueError, KeyError) as exc:
         check(False, "src/world/fauna.ts cannot be checked: %s" % exc)
 

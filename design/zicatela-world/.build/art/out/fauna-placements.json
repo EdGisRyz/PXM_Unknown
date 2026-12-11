@@ -3,6 +3,7 @@
  "placements": [
   {
    "id": "fauna.pelicano.posado",
+   "place": "",
    "s": 3496,
    "d": 9,
    "frame": 1,
@@ -11,6 +12,7 @@
   },
   {
    "id": "fauna.pelicano.posado",
+   "place": "",
    "s": 3556,
    "d": 12,
    "frame": 0,
@@ -19,6 +21,7 @@
   },
   {
    "id": "fauna.pelicano.posado",
+   "place": "",
    "s": 1066,
    "d": 8,
    "frame": 1,
@@ -27,6 +30,7 @@
   },
   {
    "id": "fauna.pelicano.vuelo",
+   "place": "",
    "s": 2864,
    "d": -51,
    "frame": 0,
@@ -35,6 +39,7 @@
   },
   {
    "id": "fauna.pelicano.vuelo",
+   "place": "",
    "s": 3652,
    "d": -85,
    "frame": 0,
@@ -43,6 +48,7 @@
   },
   {
    "id": "fauna.gaviota.posada",
+   "place": "",
    "s": 742,
    "d": 36,
    "frame": 0,
@@ -51,6 +57,7 @@
   },
   {
    "id": "fauna.gaviota.posada",
+   "place": "",
    "s": 1518,
    "d": 58,
    "frame": 0,
@@ -59,6 +66,7 @@
   },
   {
    "id": "fauna.gaviota.posada",
+   "place": "",
    "s": 2436,
    "d": 44,
    "frame": 0,
@@ -67,6 +75,7 @@
   },
   {
    "id": "fauna.gaviota.posada",
+   "place": "",
    "s": 3258,
    "d": 30,
    "frame": 0,
@@ -75,6 +84,7 @@
   },
   {
    "id": "fauna.gaviota.posada",
+   "place": "",
    "s": 940,
    "d": 42,
    "frame": 0,
@@ -83,6 +93,7 @@
   },
   {
    "id": "fauna.gaviota.posada",
+   "place": "",
    "s": 3552,
    "d": 22,
    "frame": 0,
@@ -91,6 +102,7 @@
   },
   {
    "id": "fauna.gaviota.vuelo",
+   "place": "",
    "s": 408,
    "d": -28,
    "frame": 0,
@@ -99,6 +111,7 @@
   },
   {
    "id": "fauna.gaviota.vuelo",
+   "place": "",
    "s": 1244,
    "d": -42,
    "frame": 0,
@@ -107,6 +120,7 @@
   },
   {
    "id": "fauna.gaviota.vuelo",
+   "place": "",
    "s": 2976,
    "d": -32,
    "frame": 0,
@@ -115,6 +129,7 @@
   },
   {
    "id": "fauna.iguana.roca",
+   "place": "",
    "s": 1042,
    "d": 54,
    "frame": 0,
@@ -123,6 +138,7 @@
   },
   {
    "id": "fauna.iguana.roca",
+   "place": "",
    "s": 3436,
    "d": 32,
    "frame": 0,
@@ -131,6 +147,7 @@
   },
   {
    "id": "fauna.iguana.roca",
+   "place": "",
    "s": 3496,
    "d": 30,
    "frame": 0,
@@ -139,6 +156,7 @@
   },
   {
    "id": "fauna.cangrejo",
+   "place": "",
    "s": 486,
    "d": 9,
    "frame": 0,
@@ -147,6 +165,7 @@
   },
   {
    "id": "fauna.cangrejo",
+   "place": "",
    "s": 1348,
    "d": 7,
    "frame": 0,
@@ -155,6 +174,7 @@
   },
   {
    "id": "fauna.cangrejo",
+   "place": "",
    "s": 2094,
    "d": 11,
    "frame": 0,
@@ -163,6 +183,7 @@
   },
   {
    "id": "fauna.cangrejo",
+   "place": "",
    "s": 2926,
    "d": 8,
    "frame": 0,
@@ -171,6 +192,7 @@
   },
   {
    "id": "fauna.cangrejo",
+   "place": "",
    "s": 3484,
    "d": 10,
    "frame": 0,
@@ -179,6 +201,7 @@
   },
   {
    "id": "fauna.perro.pie",
+   "place": "",
    "s": 842,
    "d": 42,
    "frame": 0,
@@ -187,6 +210,7 @@
   },
   {
    "id": "fauna.perro.pie",
+   "place": "",
    "s": 1602,
    "d": 266,
    "frame": 0,
@@ -195,6 +219,7 @@
   },
   {
    "id": "fauna.perro.echado",
+   "place": "",
    "s": 1168,
    "d": 113,
    "frame": 0,
@@ -203,6 +228,7 @@
   },
   {
    "id": "fauna.perro.echado",
+   "place": "",
    "s": 2004,
    "d": 63,
    "frame": 0,
@@ -211,6 +237,7 @@
   },
   {
    "id": "fauna.tortuga",
+   "place": "",
    "s": 1396,
    "d": 68,
    "frame": 0,
@@ -219,6 +246,7 @@
   },
   {
    "id": "fauna.tortuga",
+   "place": "",
    "s": 2788,
    "d": 62,
    "frame": 0,

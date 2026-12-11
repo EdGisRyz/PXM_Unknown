@@ -1,0 +1,224 @@
+{
+ "props": [
+  {
+   "id": "people.tumbado",
+   "x": 11,
+   "y": 5,
+   "w": 26,
+   "h": 12,
+   "anchorX": 23,
+   "anchorY": 11,
+   "tags": [
+    "people",
+    "lying",
+    "towel",
+    "sunbathing"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "people.orilla",
+   "x": 67,
+   "y": 4,
+   "w": 12,
+   "h": 14,
+   "anchorX": 73,
+   "anchorY": 10,
+   "tags": [
+    "people",
+    "standing",
+    "waterline"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "people.pareja",
+   "x": 98,
+   "y": 5,
+   "w": 24,
+   "h": 12,
+   "anchorX": 109,
+   "anchorY": 11,
+   "tags": [
+    "people",
+    "couple",
+    "walking",
+    "shore"
+   ],
+   "frames": 2,
+   "animated": true
+  },
+  {
+   "id": "people.tablista",
+   "x": 12,
+   "y": 24,
+   "w": 12,
+   "h": 20,
+   "anchorX": 18,
+   "anchorY": 36,
+   "tags": [
+    "people",
+    "surfer",
+    "walking",
+    "board",
+    "water"
+   ],
+   "frames": 2,
+   "animated": true
+  },
+  {
+   "id": "people.vendedor",
+   "x": 66,
+   "y": 26,
+   "w": 14,
+   "h": 16,
+   "anchorX": 72,
+   "anchorY": 36,
+   "tags": [
+    "people",
+    "vendor",
+    "cooler",
+    "access"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "people.sentado",
+   "x": 116,
+   "y": 28,
+   "w": 12,
+   "h": 12,
+   "anchorX": 122,
+   "anchorY": 34,
+   "tags": [
+    "people",
+    "seated",
+    "chair",
+    "terrace"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "people.ninos",
+   "x": 6,
+   "y": 51,
+   "w": 18,
+   "h": 12,
+   "anchorX": 15,
+   "anchorY": 57,
+   "tags": [
+    "people",
+    "children",
+    "playing",
+    "palapa"
+   ],
+   "frames": 2,
+   "animated": true
+  },
+  {
+   "id": "people.banista",
+   "x": 67,
+   "y": 49,
+   "w": 12,
+   "h": 16,
+   "anchorX": 73,
+   "anchorY": 58,
+   "tags": [
+    "people",
+    "bather",
+    "shorebreak",
+    "water"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "object.nevera",
+   "x": 116,
+   "y": 52,
+   "w": 12,
+   "h": 10,
+   "anchorX": 122,
+   "anchorY": 57,
+   "tags": [
+    "object",
+    "cooler",
+    "beach"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "object.toalla",
+   "x": 13,
+   "y": 73,
+   "w": 22,
+   "h": 14,
+   "anchorX": 24,
+   "anchorY": 80,
+   "tags": [
+    "object",
+    "towel",
+    "flat",
+    "beach"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "object.cubo",
+   "x": 68,
+   "y": 76,
+   "w": 10,
+   "h": 8,
+   "anchorX": 72,
+   "anchorY": 80,
+   "tags": [
+    "object",
+    "bucket",
+    "spade",
+    "children"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "object.lancha",
+   "x": 102,
+   "y": 71,
+   "w": 40,
+   "h": 18,
+   "anchorX": 122,
+   "anchorY": 80,
+   "tags": [
+    "object",
+    "boat",
+    "panga",
+    "beached"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "object.tabla",
+   "x": 20,
+   "y": 92,
+   "w": 8,
+   "h": 22,
+   "anchorX": 23,
+   "anchorY": 110,
+   "tags": [
+    "object",
+    "board",
+    "standing",
+    "sand"
+   ],
+   "frames": 1,
+   "animated": false
+  }
+ ]
+}

@@ -304,10 +304,20 @@ var PROPS_INDEX={"bin.street":[19,270,10,14,4,13],"bush.dense":[206,34,28,22,14,
    art/out/fauna.png · 9 animals on 290x68 px, base64 PNG
    FAUNA_INDEX: id -> [x, y, w, h, anchorX, anchorY, frames] (one frame;
    frame i sits at x + i*w). FAUNA_PLACEMENTS: [id, s, d, frame, phase,
-   animated] in the painter's metres. ---- */
+   animated, place] in the painter's metres; `place`, when set, names
+   a bay anchor and makes `s` an offset from it. ---- */
 var FAUNA_URI="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASIAAABECAYAAAAlZDhFAAAFjklEQVR42u2du4ocRxRA9y+UKXHiSIkcbGSMAgkUGpzIicGZMUqFDfoCgYTS/QBjf4GdObVx4H9w4MQoUWCEkhY14sLdS726Xv2oc+DSszP92K7tOn1vzU7N1RUAAPh5+u1Xy82r55dwj0dvDwBw5QTy+MH1RSR3Prm/jN4eAODKScRlMhJrZVK7/VHayAbHB2iYCenSSsoryXB6bn+0trLB8ecdxsAejS8sEYYN/XyP7RERxz/6NYBFENEmbSV3RPvc6Dvylp3PZr8zdUhE1LEs80nEyqTH9ntJsyVi56E7Yen6LTqA7/gjM6DU+Z+9z7x/93bRgUUQUTF2wDVXLr5xsFwJlQ7wrjl+TwGtPf8z9xl7vWCShiLSDasf54qoZPu9yEhfWKkIiSYVJSIqEUHPDCh1/mcVUupvTpnWQUS2gdeKaM32eyjLfG9Jx+SUI6LYPmtKsVwR1JSn9mZScv6+1xARZMko1KHWvH1fsv0eS7UeImp90ee8XpIVtjz/2rJ0TzcsNx4UGyfj0wSNOqI0toRcQCO23/u4Ua2ISjOTFqXhGvnmtEHq+Dn7PeogdWw8kIHrRvz+5t/qdwP09m5/R5ZyrQjWdjjd+WMyiB3fbpfq+FuI6Kj9w75b5gss0qGht9rHXlLx2qgtDUsG0msEUHvsFmXpkWWEQRrx/x/PmorI7e/obeLraLb8bDUomyuC1PFbiCAmmtTxzzA4Hbu+3WcodRvIzxikAW9/erIcab9bCcmVmzp0ZxxVPtvjj5Rx7PxnGawlG+qYCR1x36Oxd0J9R+T48/UZqSAwyEFEcSYZScmpy1iOD3AQQZxJRlvfDWc/PpyILcZuzjJe5M5jy3OZ/fgAAAAAAAAAAAAAAAAAAAAAAABwUGTSJpnY6Sz7OTu/3jxdXPRaHwARIaIs7n7x2dJjXajntxffLC+/e3SJ0Dryult36sbSn5LWAij5nFCLb2do+fvMJKOf//z+0j6pJbQXi84yfWJJrT9VI8oUnr75YkId364bk0utQHzTR9j9IKSP/PDLk+XzH7+8hH1OLz/9+uGtJSpphxPIf3+9vhU+qYiYQuunMqbTlmBWRrrT60m+rYhiWY6Vh91PSh4lv8+sHUAE5Ob4kccu20ktnYxkiUbqBLRGLPI4tL7LjqYTke30azp+qPPbfdn9xLaPZWmx/YgYZ/x6FpGPDleahZZOPHapQ2dVkJaQFZK8AWBLMl95Flt/2jEiW5aFSqFY9hHLrkJZVUpEuaUiIrodVjC+0ELSgWLyx4i0ZFxWKmJxj2UMyYolZ/2pqf36EztHsW97/XpMHKHt14hxBu5c31skdDYjUvHJR2SDeNoKyfezfvzmn78XF6n1ZT1kpL5pQM87XNRR1H728PvMQI5cEFA9ucJALJVCajG95972g4SQERyMVvNG720/Z4X/rAYAAAAAAAAAAAAAAAAAAAAAAAAAANgT009zCQD7gOkMYEYeP7heRm4HmTKacupLmBo3vU3u3Fhr1gVkBFAkJMl2bOjXYYCE3HiR+4Q3s8/BbMg8RE447ssKJPuRoBwblAWJhCSQ0bYZKW0/DicZkZBMgSyBjBDRqXHtmxu6RIA+ZZn9Xj9fUJ4N6hhWRLTKvkQkP9N6bbMhXxakl/p5bggD/iD6wueC34eErIjcsnROcQiLSEeoNENEA/4YUp7pi5+W2Y+MKNP6lGS5GZGbM1yvT+sNEJF7zMU+XkT2ZqAHrkPf3Q7lEgplQbExIh20YkP0xe3rBLTQ+L+FbvvQY2gnIVuexd41Q0adL37f3ZmLHmYQUWisyDc2hIg6I1+jK8GAKJxVQlo6vmEK339W+0TG8MWgMQtaBc4qo9gNWZdmsRsyGVEHUncBgBlw8pE+IDKiVQAAAAAAAKCAD+tgWySIk7NLAAAAAElFTkSuQmCC";
 var FAUNA_INDEX={"fauna.cangrejo":[230,29,12,10,6,5,2],"fauna.gaviota.posada":[235,4,14,14,7,8,1],"fauna.gaviota.vuelo":[21,28,18,12,9,6,3],"fauna.iguana.roca":[134,28,22,12,11,6,1],"fauna.pelicano.posado":[32,0,16,22,8,12,2],"fauna.pelicano.vuelo":[97,1,32,20,16,10,3],"fauna.perro.echado":[136,52,18,10,9,5,1],"fauna.perro.pie":[40,49,16,16,8,8,1],"fauna.tortuga":[232,49,20,16,10,8,1]};
-var FAUNA_PLACEMENTS=[["fauna.pelicano.posado",3496.0,9.0,1,0.0,false],["fauna.pelicano.posado",3556.0,12.0,0,0.0,false],["fauna.pelicano.posado",1066.0,8.0,1,0.0,false],["fauna.pelicano.vuelo",2864.0,-51.0,0,0.3189,true],["fauna.pelicano.vuelo",3652.0,-85.0,0,0.5507,true],["fauna.gaviota.posada",742.0,36.0,0,0.0,false],["fauna.gaviota.posada",1518.0,58.0,0,0.0,false],["fauna.gaviota.posada",2436.0,44.0,0,0.0,false],["fauna.gaviota.posada",3258.0,30.0,0,0.0,false],["fauna.gaviota.posada",940.0,42.0,0,0.0,false],["fauna.gaviota.posada",3552.0,22.0,0,0.0,false],["fauna.gaviota.vuelo",408.0,-28.0,0,0.6736,true],["fauna.gaviota.vuelo",1244.0,-42.0,0,0.2931,true],["fauna.gaviota.vuelo",2976.0,-32.0,0,0.6583,true],["fauna.iguana.roca",1042.0,54.0,0,0.0,false],["fauna.iguana.roca",3436.0,32.0,0,0.0,false],["fauna.iguana.roca",3496.0,30.0,0,0.0,false],["fauna.cangrejo",486.0,9.0,0,0.6071,true],["fauna.cangrejo",1348.0,7.0,0,0.3137,true],["fauna.cangrejo",2094.0,11.0,0,0.2455,true],["fauna.cangrejo",2926.0,8.0,0,0.8473,true],["fauna.cangrejo",3484.0,10.0,0,0.2869,true],["fauna.perro.pie",842.0,42.0,0,0.0,false],["fauna.perro.pie",1602.0,266.0,0,0.0,false],["fauna.perro.echado",1168.0,113.0,0,0.0,false],["fauna.perro.echado",2004.0,63.0,0,0.0,false],["fauna.tortuga",1396.0,68.0,0,0.0,false],["fauna.tortuga",2788.0,62.0,0,0.0,false]];
+var FAUNA_PLACEMENTS=[["fauna.pelicano.posado",3496.0,9.0,1,0.0,false,""],["fauna.pelicano.posado",3556.0,12.0,0,0.0,false,""],["fauna.pelicano.posado",1066.0,8.0,1,0.0,false,""],["fauna.pelicano.vuelo",2864.0,-51.0,0,0.3189,true,""],["fauna.pelicano.vuelo",3652.0,-85.0,0,0.5507,true,""],["fauna.gaviota.posada",742.0,36.0,0,0.0,false,""],["fauna.gaviota.posada",1518.0,58.0,0,0.0,false,""],["fauna.gaviota.posada",2436.0,44.0,0,0.0,false,""],["fauna.gaviota.posada",3258.0,30.0,0,0.0,false,""],["fauna.gaviota.posada",940.0,42.0,0,0.0,false,""],["fauna.gaviota.posada",3552.0,22.0,0,0.0,false,""],["fauna.gaviota.vuelo",408.0,-28.0,0,0.6736,true,""],["fauna.gaviota.vuelo",1244.0,-42.0,0,0.2931,true,""],["fauna.gaviota.vuelo",2976.0,-32.0,0,0.6583,true,""],["fauna.iguana.roca",1042.0,54.0,0,0.0,false,""],["fauna.iguana.roca",3436.0,32.0,0,0.0,false,""],["fauna.iguana.roca",3496.0,30.0,0,0.0,false,""],["fauna.cangrejo",486.0,9.0,0,0.6071,true,""],["fauna.cangrejo",1348.0,7.0,0,0.3137,true,""],["fauna.cangrejo",2094.0,11.0,0,0.2455,true,""],["fauna.cangrejo",2926.0,8.0,0,0.8473,true,""],["fauna.cangrejo",3484.0,10.0,0,0.2869,true,""],["fauna.perro.pie",842.0,42.0,0,0.0,false,""],["fauna.perro.pie",1602.0,266.0,0,0.0,false,""],["fauna.perro.echado",1168.0,113.0,0,0.0,false,""],["fauna.perro.echado",2004.0,63.0,0,0.0,false,""],["fauna.tortuga",1396.0,68.0,0,0.0,false,""],["fauna.tortuga",2788.0,62.0,0,0.0,false,""]];
+/* ---- approved people kit, inlined by .build/build.py ----
+   art/out/people.png · 13 figures and objects on 146x114 px, base64 PNG
+   PEOPLE_INDEX: id -> [x, y, w, h, anchorX, anchorY, frames] (one frame;
+   frame i sits at x + i*w). PEOPLE_PLACEMENTS: [id, s, d, frame, phase,
+   animated, place] in the painter's metres; `place`, when set, names
+   a bay anchor (GEO.bay) and makes `s` an offset from it. ---- */
+var PEOPLE_URI="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJIAAAByCAYAAAC4P4gMAAAFDElEQVR42u2dvWoVQRSA8xCCpYWtnSB2go3gC4hW1inETgj4BJGIbUoLSWNtwMLGwmDhO1jYSJoUIjZrTsi5HIaZ/bszs2f2fh8ccu/dybJ35tvZ2b1ndvf2AAAAAAAAYIWcHj7vws/unX7sxgY1CBuRQpn+/b3ozj6/7+RvKuzyFnaUUP7YDgSZhUqJpGX6wrtES8j09eWDLrXThtx4st9JjC1v1z8Gu/6s/Pn2qtOQDZIQaWKvWxSp77Bcanu1LrTetO7CBg/rTRtZIrVttny4/lQb6Ofh+rO1mchz8eHZVYQypSJ2aPN4eOvrjWr1SmHd3bx9dxOx7bUN3VdWy09ZfyjqUNnRnJ0cdHNEaqVHstvSd5JQSyTbcLHGs40cNnSqsUuvf9ZhTULkWqNIscF2aZFq9Bgle7yt957UoavvrM3zoU1JVVxukVJjmHBHHGrooQFxTNTY+u1OPmX9WS4BrOH0fymRxp5VpXryOY1cev1ckBwhEsAsmagFAAAAAAAAAAAAgNbRnzq+nP+6itzlYUe4dXh8lUIyVoyp5WFHEBmmiDG1vAeK/eJdqX36ApEqS9SqTHIE6AsXGyk5RVYMeZ+zvDeJWpMp3FabzZoq406kMMtujEje0m3XJJLNr9cc+9WL5EWmWHppSxMj7fw27YnsRA39fqsSKVbeg0jhBAdtgFZE2tT9yUFnw066dC3SxZunncYYkWLlvUgUTrlqUaTYhEv3IlkpxoiUKr+kRH0ieeo1x46R7JAhnJ3rTiTdwLEiDZVf9LtdTwC14f5azMA4KRTJzYlDqoeJyTGnvBdkex8/vN+d//wRDVnmvXdK9UjuryPFpu9MLe8NFUe3U9/vQR6RNFJiqBxTy3v8vrHAhAykxgspKaaWhx0XKVd52BGkB9FDVonyAAAAAAAAAAAAAAAAABPouz2153ucgzMkV2popm3VfCqbURfLYNTlMnNz7CMhcq2nFi1mLIgkQ/c5XyQxz6bChrlDdhpw3/MswrTaOetZQiIrdSsySQrwkEiLpAmHCfo2wsbvEyDXepaQqCWZ6JGc9EgpiVqRyZ1IQ2MkLTPl7hZDYyRvh7MWZRJJYjum/YzJC5Uk0tf2UGs/9yxSarICkxcqX4PRs7RwhouEfM41GJjcQ4USUSuwlUxIBNkOd9QEAAAAAAAAAAAA7Axjc7G3DWp6pcgv9dLA9kaocvfd8H0sUjdS7YtFpBp6Cs9QSJIVqgyLJA2sj7OICZN6foqWn7J8I+e1wMW/oGbapTLy5Pepvgw9+3+tNKrkOtfOdw5Fij0n5Wj/UfblmrdUXKZdFMk+qqokknFw/PZ1p7dMXFKk4jKtVSTZrs2jqYK04CVEkr8aS4lUTKaUEHNF8iSTCCTbdvT4zkYme8P5WiJpaI8kh9TYOFNFSI1DpyzvE8kO+quKZAfUTYl0KY5IpNsor2tPlNSxmBUplvqrueQiQu7lsTO67LneY3uklkXSsFOgayXNexSp2Hdf82A7fNjOkrMuPIhU9Pvv4lmbB5HCSaalRSq+EyGSD5FyR7WeiCvb9UVSmWoEkyh3RKjSQU0DAAAAAADASOxFSWoDZiMXG3kYMmyNzd9BJEAkWA59LLuKxGV3QCRAJEAkAEQCRAJEAkQCQCRAJPAvkkxrQSTYWiRmJsD2IsldxKxIl++pFZgu0XV8On5xFfqe2oFJIv3+/m4jj31N7cBkRKDYawCAJP8BBIkalyViPBwAAAAASUVORK5CYII=";
+var PEOPLE_INDEX={"object.cubo":[68,76,10,8,4,4,1],"object.lancha":[102,71,40,18,20,9,1],"object.nevera":[116,52,12,10,6,5,1],"object.tabla":[20,92,8,22,3,18,1],"object.toalla":[13,73,22,14,11,7,1],"people.banista":[67,49,12,16,6,9,1],"people.ninos":[6,51,18,12,9,6,2],"people.orilla":[67,4,12,14,6,6,1],"people.pareja":[98,5,24,12,11,6,2],"people.sentado":[116,28,12,12,6,6,1],"people.tablista":[12,24,12,20,6,12,2],"people.tumbado":[11,5,26,12,12,6,1],"people.vendedor":[66,26,14,16,6,10,1]};
+var PEOPLE_PLACEMENTS=[["people.orilla",580.0,7.0,0,0.0,false,""],["people.banista",622.0,-15.0,0,0.0,false,""],["people.vendedor",986.0,30.0,0,0.0,false,""],["object.nevera",1014.0,44.0,0,0.0,false,""],["people.pareja",880.0,14.0,0,0.4765,true,""],["people.orilla",1180.0,7.0,0,0.0,false,""],["people.tumbado",1172.0,36.0,0,0.0,false,""],["object.toalla",1206.0,54.0,0,0.0,false,""],["people.ninos",1216.0,33.0,0,0.6351,true,""],["object.cubo",1250.0,44.0,0,0.0,false,""],["people.sentado",1172.0,124.0,0,0.0,false,""],["people.sentado",1194.0,127.0,0,0.0,false,""],["people.tablista",1476.0,21.0,0,0.4259,true,""],["people.orilla",1560.0,6.0,0,0.0,false,""],["people.banista",1512.0,-15.0,0,0.0,false,""],["object.tabla",1440.0,30.0,0,0.0,false,""],["object.nevera",1462.0,34.0,0,0.0,false,""],["people.tumbado",1706.0,40.0,0,0.0,false,""],["object.toalla",1740.0,54.0,0,0.0,false,""],["people.orilla",2280.0,6.0,0,0.0,false,""],["people.banista",2252.0,-16.0,0,0.0,false,""],["people.pareja",2420.0,13.0,0,0.8497,true,""],["object.lancha",2360.0,27.0,0,0.0,false,""],["people.orilla",3100.0,7.0,0,0.0,false,""],["people.tablista",3308.0,18.0,0,0.1935,true,""],["object.tabla",3330.0,26.0,0,0.0,false,""],["people.orilla",18.0,7.0,0,0.0,false,"marinero"],["people.orilla",-16.0,7.0,0,0.0,false,"marinero"],["people.orilla",50.0,6.0,0,0.0,false,"marinero"],["people.banista",20.0,-16.0,0,0.0,false,"marinero"],["people.banista",-40.0,-15.0,0,0.0,false,"marinero"],["people.pareja",-64.0,14.0,0,0.9047,true,"marinero"],["people.tumbado",-20.0,32.0,0,0.0,false,"marinero"],["object.toalla",8.0,50.0,0,0.0,false,"marinero"],["people.ninos",-58.0,33.0,0,0.7867,true,"marinero"],["object.cubo",-96.0,46.0,0,0.0,false,"marinero"],["people.vendedor",34.0,29.0,0,0.0,false,"marinero"],["object.nevera",62.0,42.0,0,0.0,false,"marinero"],["people.sentado",34.0,90.0,0,0.0,false,"marinero"],["people.sentado",18.0,92.0,0,0.0,false,"marinero"],["people.tablista",-96.0,20.0,0,0.3732,true,"marinero"],["object.tabla",-78.0,32.0,0,0.0,false,"marinero"],["people.orilla",20.0,7.0,0,0.0,false,"principal"],["people.orilla",-14.0,7.0,0,0.0,false,"principal"],["people.orilla",52.0,6.0,0,0.0,false,"principal"],["people.banista",24.0,-16.0,0,0.0,false,"principal"],["people.pareja",82.0,14.0,0,0.9825,true,"principal"],["people.tumbado",72.0,36.0,0,0.0,false,"principal"],["object.toalla",104.0,50.0,0,0.0,false,"principal"],["people.ninos",-20.0,33.0,0,0.8041,true,"principal"],["people.vendedor",-50.0,29.0,0,0.0,false,"principal"],["object.nevera",-78.0,42.0,0,0.0,false,"principal"],["people.sentado",-28.0,92.0,0,0.0,false,"principal"],["people.sentado",-44.0,94.0,0,0.0,false,"principal"],["people.tumbado",2.0,26.0,0,0.0,false,"angelito"],["object.cubo",-26.0,42.0,0,0.0,false,"angelito"],["object.tabla",4.0,28.0,0,0.0,false,"carrizalillo"]];
 /* ============================================================
    PXM — Zicatela world painter (shared by the three artboards).
    All art is procedural and self-contained: no remote assets.
@@ -330,7 +340,9 @@ var FAUNA_PLACEMENTS=[["fauna.pelicano.posado",3496.0,9.0,1,0.0,false],["fauna.p
    anchorX, anchorY, frames], one frame; frame i sits at x + i*w) and
    FAUNA_PLACEMENTS ([id, s, d, frame, phase, animated] in the painter's
    metres), so the animals are placed from one generated table instead of
-   coordinates copied into this file.
+   coordinates copied into this file. The people kit travels the same way:
+   PEOPLE_URI, PEOPLE_INDEX and PEOPLE_PLACEMENTS, so the bathers, the towels
+   and the beached panga land on the same metres on every board.
 
    The five board colours the terrain never spends (#C4703F, #8E4A2C,
    #F28C59, #F2A65A, #F6C877) are reserved as the accent language: they
@@ -565,14 +577,14 @@ var TILE=32;              /* the atlas tile is 32×32 art px */
    data URIs decode: until all three are ready the canvas keeps its palette
    background. */
 function paintWorld(ctx,GEO,seed){
-  var tiles=new Image(), props=new Image(), fauna=new Image();
-  var got={tiles:false,props:false,fauna:false}, done=false;
+  var tiles=new Image(), props=new Image(), fauna=new Image(), people=new Image();
+  var got={tiles:false,props:false,fauna:false,people:false}, done=false;
   function ready(which){
     if(done||got[which]) return;
     got[which]=true;
-    if(!got.tiles||!got.props||!got.fauna) return;
+    if(!got.tiles||!got.props||!got.fauna||!got.people) return;
     done=true;
-    paintTerrain(ctx,GEO,seed,tiles,props,fauna);
+    paintTerrain(ctx,GEO,seed,tiles,props,fauna,people);
   }
   function failed(){
     if(done) return;
@@ -583,18 +595,22 @@ function paintWorld(ctx,GEO,seed){
   tiles.onload=function(){ ready("tiles"); };
   props.onload=function(){ ready("props"); };
   fauna.onload=function(){ ready("fauna"); };
+  people.onload=function(){ ready("people"); };
   tiles.onerror=failed;
   props.onerror=failed;
   fauna.onerror=failed;
+  people.onerror=failed;
   tiles.src=ATLAS_URI;
   props.src=PROPS_URI;
   fauna.src=FAUNA_URI;
+  people.src=PEOPLE_URI;
   if(tiles.complete&&tiles.naturalWidth) ready("tiles");
   if(props.complete&&props.naturalWidth) ready("props");
   if(fauna.complete&&fauna.naturalWidth) ready("fauna");
+  if(people.complete&&people.naturalWidth) ready("people");
 }
 
-function paintTerrain(ctx,GEO,seed,img,propsImg,faunaImg){
+function paintTerrain(ctx,GEO,seed,img,propsImg,faunaImg,peopleImg){
   var P=PAL;
   var W=GEO.W,H=GEO.H,at=GEO.at,inv=GEO.inv,PM=GEO.pm;
   var S0=GEO.sMin,S1=GEO.sMax,B0=GEO.beach0,B1=GEO.beach1,SPAN=S1-S0;
@@ -766,6 +782,16 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,faunaImg){
     if(!c) throw new Error("paintWorld: unknown fauna '"+id+"'");
     if(frame<0||frame>=c[6])
       throw new Error("paintWorld: fauna '"+id+"' has no frame "+frame);
+    return [c[0]+frame*c[2],c[1],c[2],c[3],c[4],c[5]];
+  }
+  /* People cell: same contract, its own index. A figure is indexed on the
+     ground point under its body, so a standing person sorts where they stand
+     and a lying one where the towel lies. */
+  function peopleCell(id,frame){
+    var c=PEOPLE_INDEX[id];
+    if(!c) throw new Error("paintWorld: unknown figure '"+id+"'");
+    if(frame<0||frame>=c[6])
+      throw new Error("paintWorld: figure '"+id+"' has no frame "+frame);
     return [c[0]+frame*c[2],c[1],c[2],c[3],c[4],c[5]];
   }
   function inPoly(poly,x,y){
@@ -3185,6 +3211,20 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,faunaImg){
     return sceneItem({px:Math.round(p[0]),py:Math.round(p[1]),cell:c,
                       w:c[2],h:c[3],tall:false,fauna:true});
   }
+  /* A placement's along-shore metre. The bay is laid out in each board's own
+     frame (the north-up boards use the chain's arc length), so a bay row
+     hangs off a named anchor: `place` names it and `s` is then the offset. */
+  function placeS(Q){
+    return Q[6]?(GEO.bay[Q[6]]+Q[1]):Q[1];
+  }
+  /* People and their beach kit: the same (s, d) table, the same ground anchor
+     and the same y-sort as the props and the animals. Anyone standing in the
+     water (d < 0) casts no shadow: there is no sand under them to catch it. */
+  function addPeople(id,s,d,frame){
+    var p=at(s,d), c=peopleCell(id,frame);
+    return sceneItem({px:Math.round(p[0]),py:Math.round(p[1]),cell:c,
+                      w:c[2],h:c[3],tall:false,people:true,shadow:d>=0});
+  }
   function addLandmark(s,d,fn){
     var p=at(s,d);
     return sceneItem({px:Math.round(p[0]),py:Math.round(p[1]),draw:fn});
@@ -3194,8 +3234,9 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,faunaImg){
     for(var i=0;i<SCENE.length;i++){
       var it=SCENE[i];
       if(it.draw){ it.draw(it); continue; }
-      castShadow(it.px,it.py,it.w,it.h,it.tall);
-      ctx.drawImage(it.fauna?faunaImg:propsImg,it.cell[0],it.cell[1],it.w,it.h,
+      if(it.shadow!==false) castShadow(it.px,it.py,it.w,it.h,it.tall);
+      ctx.drawImage(it.people?peopleImg:(it.fauna?faunaImg:propsImg),
+                    it.cell[0],it.cell[1],it.w,it.h,
                     it.px-it.cell[4]+FX,it.py-it.cell[5],it.w,it.h);
     }
   }
@@ -3686,11 +3727,39 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,faunaImg){
     }
   }
 
+  /* ---- the people: the same generated table, dressed after the props ----
+     Authored in .build/art/people.py as (s, d) metres, so a sunbather lands on
+     the same metre on every board. The three animated families (the couple,
+     the surfer and the children) are skipped on purpose: the app cycles those
+     over the baked world, exactly like the flying birds. */
+  /* The people stand where the table says, so their ground is claimed before
+     the generated passes pick their props: a bather is never buried under a
+     driftwood log and a sunbather never under a rock. The panga gets a wider
+     ring because it is 40 px long. */
+  function reservePeople(){
+    var i,Q;
+    for(i=0;i<PEOPLE_PLACEMENTS.length;i++){
+      Q=PEOPLE_PLACEMENTS[i];
+      RESERVED.push({s:placeS(Q),d:Q[2],r:(Q[0]==="object.lancha")?34:20});
+    }
+  }
+
+  function dressPeople(){
+    var i,Q;
+    for(i=0;i<PEOPLE_PLACEMENTS.length;i++){
+      Q=PEOPLE_PLACEMENTS[i];
+      if(Q[5]) continue;                 /* animated: the app draws these */
+      addPeople(Q[0],placeS(Q),Q[2],Q[3]);
+    }
+  }
+
   paintWear();
+  reservePeople();
   dressCoast();
   dressBayCoast();
   dressInland();
   dressFauna();
+  dressPeople();
   drawScene();
 }
 
