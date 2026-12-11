@@ -485,3 +485,41 @@ test('people step on their own 900 ms clock and hold a pose with reduced motion'
   assert.equal(faunaFrameAt(0, 2, PEOPLE_FRAME_MS * 2, false, PEOPLE_FRAME_MS), 0);
   assert.equal(faunaFrameAt(0.42, 2, PEOPLE_FRAME_MS * 7, true, PEOPLE_FRAME_MS), 0, 'sin movimiento');
 });
+
+test('a people sprite paints from the people atlas and repaints only on a frame change', () => {
+  const first = PEOPLE_ANIMATED[0];
+  assert.ok(first, 'hay al menos una figura animada');
+  // Phase 0 keeps the frame boundary exactly on the period, so the test states
+  // the rule instead of accidentally straddling a half-phase boundary.
+  const placement = { ...first, phase: 0 };
+  const kind = PEOPLE_KINDS[placement.kind];
+  assert.ok(kind, 'clase conocida');
+
+  const placed = faunaWorldRect(kind, placement);
+  const view = { x: placed.x, y: placed.y, width: 400, height: 300 };
+  const near: Camera = { x: placed.x - 100, y: placed.y - 100, zoom: 1 };
+  const sprite: FaunaSprite = {
+    index: 0,
+    kind,
+    placement,
+    atlas: 'people',
+    frameMs: PEOPLE_FRAME_MS,
+  };
+
+  assert.equal(faunaPoseAt(sprite, near, view, 0, false).atlas, 'people', 'atlas de personas');
+
+  const painted: number[] = [];
+  const animator = createFaunaAnimator((pose) => painted.push(pose.frame));
+  assert.equal(animator.tick([sprite], near, view, PEOPLE_FRAME_MS, false).painted, 1, 'primer frame');
+  assert.equal(
+    animator.tick([sprite], near, view, PEOPLE_FRAME_MS + 50, false).painted,
+    0,
+    'mismo frame: no repinta',
+  );
+  assert.equal(
+    animator.tick([sprite], near, view, PEOPLE_FRAME_MS * 2, false).painted,
+    1,
+    'frame nuevo: repinta',
+  );
+  assert.deepEqual(painted, [1, 0], 'pintó el frame 1 y luego el 0');
+});
