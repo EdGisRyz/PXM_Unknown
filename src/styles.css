@@ -1,0 +1,396 @@
+/* PXM Explorer — base shell and illustrated-map styles.
+   Palette from the product specification: deep ocean, turquoise, sand,
+   sunset, night, warm white. No external fonts or stylesheets. */
+
+:root {
+  --pxm-ocean: #123b4a;
+  --pxm-ocean-deep: #0a2530;
+  --pxm-night: #172333;
+  --pxm-turquoise: #36b8ad;
+  --pxm-sand: #f1e4cb;
+  --pxm-sunset: #f28c59;
+  --pxm-white: #faf8f2;
+
+  --pxm-radius: 14px;
+  --pxm-shadow: 0 18px 40px rgb(3 12 18 / 45%);
+
+  color-scheme: dark;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    sans-serif;
+  line-height: 1.45;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--pxm-ocean-deep);
+  color: var(--pxm-white);
+  overscroll-behavior: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---------------------------------------------------------------- app shell */
+
+.app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 100%;
+  background:
+    radial-gradient(circle at 15% 0%, rgb(54 184 173 / 18%), transparent 55%),
+    radial-gradient(circle at 90% 10%, rgb(242 140 89 / 16%), transparent 45%),
+    var(--pxm-ocean-deep);
+}
+
+.app__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.15rem;
+  border-bottom: 1px solid rgb(241 228 203 / 12%);
+  background: rgb(10 37 48 / 82%);
+  backdrop-filter: blur(6px);
+}
+
+.app__brand {
+  min-width: 0;
+}
+
+.app__title {
+  margin: 0;
+  font-size: clamp(1.1rem, 2.4vw, 1.45rem);
+  letter-spacing: 0.02em;
+  color: var(--pxm-sand);
+}
+
+.app__tagline {
+  margin: 0.1rem 0 0;
+  font-size: 0.82rem;
+  color: rgb(241 228 203 / 72%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.2rem;
+  border: 1px solid rgb(241 228 203 / 22%);
+  border-radius: 999px;
+  background: rgb(23 35 51 / 55%);
+  flex: none;
+}
+
+.lang__option {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.25rem 0.6rem;
+  background: transparent;
+  color: rgb(241 228 203 / 62%);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.lang__option--active {
+  background: var(--pxm-turquoise);
+  color: var(--pxm-ocean-deep);
+}
+
+.lang__option:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.app__stage {
+  position: relative;
+  min-height: 0;
+  padding: 0.75rem;
+}
+
+.app__status {
+  position: absolute;
+  inset: 0.75rem;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  border: 1px dashed rgb(241 228 203 / 25%);
+  border-radius: var(--pxm-radius);
+  color: rgb(241 228 203 / 78%);
+  text-align: center;
+  padding: 2rem;
+}
+
+.app__status--error {
+  border-color: rgb(242 140 89 / 55%);
+  color: var(--pxm-sand);
+}
+
+.app__footer {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.55rem 1.15rem 0.7rem;
+  border-top: 1px solid rgb(241 228 203 / 10%);
+  font-size: 0.76rem;
+  color: rgb(241 228 203 / 62%);
+}
+
+.app__footer p {
+  margin: 0;
+}
+
+.app__hint {
+  color: rgb(241 228 203 / 82%);
+}
+
+.app__footer kbd {
+  border: 1px solid rgb(241 228 203 / 35%);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 0.25rem;
+  font: inherit;
+  font-size: 0.72rem;
+}
+
+/* ---------------------------------------------------------------- world map */
+
+.world-map {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid rgb(241 228 203 / 16%);
+  border-radius: var(--pxm-radius);
+  background: var(--pxm-ocean-deep);
+  box-shadow: var(--pxm-shadow);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.world-map:active {
+  cursor: grabbing;
+}
+
+.world-map:focus-visible {
+  outline: 3px solid var(--pxm-turquoise);
+  outline-offset: 2px;
+}
+
+.world-chunks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The art is an integer pixel grid: nearest-neighbour or nothing. */
+.world-chunk {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  max-width: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* -------------------------------------------------------------------- POIs */
+
+.poi {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.6rem 0.3rem 0.35rem;
+  border: 1px solid rgb(10 37 48 / 55%);
+  border-radius: 999px;
+  background: rgb(250 248 242 / 92%);
+  color: var(--pxm-ocean-deep);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgb(3 12 18 / 35%);
+  cursor: pointer;
+  will-change: transform;
+  /* Hidden until the first camera draw places it; avoids a flash at (0, 0). */
+  visibility: hidden;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.poi:hover {
+  background: var(--pxm-sand);
+}
+
+.poi[aria-pressed='true'] {
+  background: var(--pxm-sunset);
+  border-color: rgb(23 35 51 / 55%);
+  box-shadow: 0 0 0 3px rgb(242 140 89 / 35%), 0 6px 16px rgb(3 12 18 / 35%);
+}
+
+.poi:focus-visible {
+  outline: 3px solid var(--pxm-turquoise);
+  outline-offset: 2px;
+}
+
+.poi__dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--pxm-turquoise);
+  box-shadow: 0 0 0 2px rgb(10 37 48 / 25%);
+  flex: none;
+}
+
+.poi[aria-pressed='true'] .poi__dot {
+  background: var(--pxm-ocean-deep);
+}
+
+/* -------------------------------------------------------------- POI card */
+
+.poi-card {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 2;
+  width: min(21rem, calc(100% - 1.5rem));
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.85rem 0.95rem 0.95rem;
+  border: 1px solid rgb(241 228 203 / 25%);
+  border-radius: var(--pxm-radius);
+  background: rgb(23 35 51 / 95%);
+  box-shadow: var(--pxm-shadow);
+  cursor: auto;
+}
+
+.poi-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.poi-card__category {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pxm-turquoise);
+}
+
+.poi-card__close {
+  border: 0;
+  border-radius: 6px;
+  width: 1.6rem;
+  height: 1.6rem;
+  background: rgb(241 228 203 / 12%);
+  color: var(--pxm-sand);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.poi-card__close:hover {
+  background: rgb(241 228 203 / 22%);
+}
+
+.poi-card__title {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--pxm-sand);
+}
+
+.poi-card__note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: rgb(241 228 203 / 78%);
+}
+
+.poi-card__badge {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  background: rgb(242 140 89 / 18%);
+  color: var(--pxm-sunset);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.poi-card__coords {
+  margin: 0;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  color: rgb(241 228 203 / 62%);
+}
+
+.poi-card__link {
+  justify-self: start;
+  margin-top: 0.2rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  background: var(--pxm-turquoise);
+  color: var(--pxm-ocean-deep);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.poi-card__link:hover {
+  background: var(--pxm-sand);
+}
+
+.poi-card__link:focus-visible {
+  outline: 3px solid var(--pxm-sand);
+  outline-offset: 2px;
+}
+
+@media (max-width: 620px) {
+  .app__tagline {
+    white-space: normal;
+  }
+
+  .app__stage {
+    padding: 0.5rem;
+  }
+
+  .poi__label {
+    max-width: 7rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poi {
+    transition: none;
+  }
+}
