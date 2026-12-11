@@ -1,5 +1,8 @@
 {
  "frameMs": 280,
+ "kindFrameMs": {
+  "inland.gallina": 600
+ },
  "placements": [
   {
    "id": "fauna.pelicano.posado",
@@ -252,6 +255,258 @@
    "frame": 0,
    "phase": 0.0,
    "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 392,
+   "d": 734,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 466,
+   "d": 776,
+   "frame": 1,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 420,
+   "d": 806,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.caballo",
+   "place": "",
+   "s": 1076,
+   "d": 970,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.caballo",
+   "place": "",
+   "s": 1164,
+   "d": 1030,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 1104,
+   "d": 1066,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.perro",
+   "place": "",
+   "s": 1146,
+   "d": 1000,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 1152,
+   "d": 978,
+   "frame": 0,
+   "phase": 0.7569,
+   "animated": true
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 1166,
+   "d": 990,
+   "frame": 0,
+   "phase": 0.0924,
+   "animated": true
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 1668,
+   "d": 842,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 1752,
+   "d": 916,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.caballo",
+   "place": "",
+   "s": 1690,
+   "d": 934,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 2342,
+   "d": 686,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 2420,
+   "d": 752,
+   "frame": 1,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 2396,
+   "d": 700,
+   "frame": 0,
+   "phase": 0.7794,
+   "animated": true
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 2408,
+   "d": 712,
+   "frame": 0,
+   "phase": 0.8816,
+   "animated": true
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 2386,
+   "d": 714,
+   "frame": 0,
+   "phase": 0.7703,
+   "animated": true
+  },
+  {
+   "id": "inland.caballo",
+   "place": "",
+   "s": 2960,
+   "d": 1060,
+   "frame": 1,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.caballo",
+   "place": "",
+   "s": 2850,
+   "d": 1050,
+   "frame": 1,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 2905,
+   "d": 1122,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 3352,
+   "d": 826,
+   "frame": 1,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.caballo",
+   "place": "",
+   "s": 3426,
+   "d": 892,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.chivo",
+   "place": "",
+   "s": 860,
+   "d": 1152,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.chivo",
+   "place": "",
+   "s": 1276,
+   "d": 1188,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.burro",
+   "place": "",
+   "s": 1356,
+   "d": 880,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 1180,
+   "d": 456,
+   "frame": 0,
+   "phase": 0.6284,
+   "animated": true
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 1204,
+   "d": 466,
+   "frame": 0,
+   "phase": 0.2848,
+   "animated": true
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 1162,
+   "d": 474,
+   "frame": 0,
+   "phase": 0.7529,
+   "animated": true
   }
  ]
 }

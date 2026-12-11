@@ -5,7 +5,7 @@
     "path": "art/out/world-01.png",
     "width": 4608,
     "height": 2048,
-    "sha256": "0c933e704ecadb6c8b3d44e282c0760ceb3d1f4b8904717dd8abad77488d1916",
+    "sha256": "ff7091c1400369b4d0098dc3afb44905ac0b6294983053af93ef6030817020af",
     "provenance": "board 01 (01-corredor-costero.html) rendered at native resolution by verify/dump2.js + verify/raster2.py"
   },
   "world": {
@@ -62,10 +62,10 @@
         "#f1e4cb"
       ],
       "quantisation": {
-        "source_colours": 40179,
+        "source_colours": 40171,
         "palette_size": 32,
         "max_distance": 74.653,
-        "mean_distance": 4.309,
+        "mean_distance": 4.312,
         "units": "RGB units (0-255); per-pixel Euclidean distance to its palette entry"
       },
       "chunks": [
@@ -141,12 +141,12 @@
           "w": 512,
           "h": 512,
           "path": "lod0/4_0.png",
-          "bytes": 267910,
-          "sha256": "bb9aa7a7ab3af76c7ec36a9e5443ab2ea33a1096c058492367ad78785094afe7",
+          "bytes": 268592,
+          "sha256": "ff3c3efa2d6bac5d378abec3eaec0656fced7c24be896c0b0ee670df258cb70f",
           "p8": {
             "path": "lod0/4_0-p8.png",
-            "bytes": 83119,
-            "sha256": "63603cac1601889da4623be3e379c7e982e430c648463fad3d7cfb4817b0ce44"
+            "bytes": 83394,
+            "sha256": "15d3b3d457d270ec3c6ec16a2dac05265e3a9ad282f150004113eb4141af102b"
           }
         },
         {
@@ -157,12 +157,12 @@
           "w": 512,
           "h": 512,
           "path": "lod0/5_0.png",
-          "bytes": 265100,
-          "sha256": "6c437900aea28c1923c76692d724c9365a81423c62901c60e724c5896643e3b7",
+          "bytes": 265376,
+          "sha256": "7149f98929e270f350302d9d60aaa6aec4f161f7a5cddbe4fa1688995efbdafd",
           "p8": {
             "path": "lod0/5_0-p8.png",
-            "bytes": 82455,
-            "sha256": "47ecef9cead5ede6bd63d2ed3879082689feb086630f9e877858216dd9c177ae"
+            "bytes": 82609,
+            "sha256": "c89a2c61199d7bcba47f8e38bb9d783f83c7df0353a60d19ab50fb003eabb9ed"
           }
         },
         {
@@ -189,12 +189,12 @@
           "w": 512,
           "h": 512,
           "path": "lod0/7_0.png",
-          "bytes": 264526,
-          "sha256": "1ea51c1b90a99a14e14eeac1ae3591fa0fb3ee356fd6e34db4691501dc3e5955",
+          "bytes": 264838,
+          "sha256": "d4a5832c84df216dbc89c7919e5e92712c852e7779bd2db2650e033e72c23359",
           "p8": {
             "path": "lod0/7_0-p8.png",
-            "bytes": 82890,
-            "sha256": "87b4870f842c812030acda696acedd10fee7e4741328753ea588baf7f549cb6a"
+            "bytes": 82987,
+            "sha256": "83345584cb7d48abb5eb1081e794d7f1d072e3a0f5e4a0951dfbea34903f3422"
           }
         },
         {
@@ -205,12 +205,12 @@
           "w": 512,
           "h": 512,
           "path": "lod0/8_0.png",
-          "bytes": 269503,
-          "sha256": "d21c1acf52ec11e99ae07e701f3044bb1a11934dadbbe696a723b704bb2c0ac1",
+          "bytes": 269708,
+          "sha256": "9f36b5134a8df146505587ee85d528fc7e4c7e87113e961b26a3e0a33b37a5b5",
           "p8": {
             "path": "lod0/8_0-p8.png",
-            "bytes": 82620,
-            "sha256": "59b4aa448a863e15c74a64b17ad2756c1d9d9d931b881b5694f0899ac1094d78"
+            "bytes": 82722,
+            "sha256": "ba84be5de1c679333db53c6694e4f171d992d7d6689bcffd96793564e93da45e"
           }
         },
         {
@@ -269,12 +269,12 @@
           "w": 512,
           "h": 512,
           "path": "lod0/3_1.png",
-          "bytes": 212085,
-          "sha256": "7665807988fce33bffd022f316de7414dcfe54ceaf0b7e14af14877a798499ca",
+          "bytes": 212482,
+          "sha256": "9d7935a3b0f4eecbd6525d03b60749a93037e7c744c738db76f39d1d03542b75",
           "p8": {
             "path": "lod0/3_1-p8.png",
-            "bytes": 74563,
-            "sha256": "562ba39b393fb2ed5109f539a3b0ee725a6a89890f4fe257022637e9afac4a36"
+            "bytes": 74667,
+            "sha256": "a4f80c4132d745a667bb8c65f429efed7eb2a4eb9ee6cee1cc73ed7226339fa9"
           }
         },
         {
@@ -317,12 +317,12 @@
           "w": 512,
           "h": 512,
           "path": "lod0/6_1.png",
-          "bytes": 198279,
-          "sha256": "39091736db25be58947741633fa41fcdd3f963c7590d33b15ffe8dd7113b30df",
+          "bytes": 198493,
+          "sha256": "4cf07677488dc338d10a86e71b08f939e5beb906b12b187bae482bea4a4272fe",
           "p8": {
             "path": "lod0/6_1-p8.png",
-            "bytes": 69985,
-            "sha256": "f10b20373734a2abab8d9b210e311adb36958d59aac732903b0704be663735cc"
+            "bytes": 70074,
+            "sha256": "c172d7ebcf382f93f176e9a61aa3ee0bc512c807a91fa945f808d53b566961b0"
           }
         },
         {
@@ -677,7 +677,7 @@
         "#5b8454",
         "#5b8c8b",
         "#63624c",
-        "#6c925a",
+        "#6d925a",
         "#8c8255",
         "#8d6a48",
         "#96714c",
@@ -693,10 +693,10 @@
         "#f1e4cb"
       ],
       "quantisation": {
-        "source_colours": 80433,
+        "source_colours": 80589,
         "palette_size": 32,
         "max_distance": 99.469,
-        "mean_distance": 6.553,
+        "mean_distance": 6.556,
         "units": "RGB units (0-255); per-pixel Euclidean distance to its palette entry"
       },
       "chunks": [
@@ -712,8 +712,8 @@
           "sha256": "8a8640af604bb96975e0c5e9cfe3034358aacfe5fd41fb8dfd72f3a227fa2ef9",
           "p8": {
             "path": "lod1/0_0-p8.png",
-            "bytes": 109728,
-            "sha256": "641eb4878874d4a625154ffc9448e38cfe515590d21b56f400fd0b3db2f28bd7"
+            "bytes": 109682,
+            "sha256": "f2a7d5c50d486501ade6abfcfaff88b39cf108717209736490788b7a41fbaf99"
           }
         },
         {
@@ -724,12 +724,12 @@
           "w": 512,
           "h": 512,
           "path": "lod1/1_0.png",
-          "bytes": 454561,
-          "sha256": "412d7f43827e20f3cae97c94f3040fde10b4ded246c292bcc7ff2e4d3ceae8f4",
+          "bytes": 454724,
+          "sha256": "609dd024179cb315a1accb9b381902a9c7db2121ad75519010c7c5ff40f796d2",
           "p8": {
             "path": "lod1/1_0-p8.png",
-            "bytes": 107946,
-            "sha256": "2d52e7f0ddf55e6d06a66747aca8b91fff31e1e55a4938057f231e128c73c882"
+            "bytes": 107908,
+            "sha256": "588ce40c2bbcab273b10af08079247a6df0d3232f846ab591a0fb69372715a14"
           }
         },
         {
@@ -740,12 +740,12 @@
           "w": 512,
           "h": 512,
           "path": "lod1/2_0.png",
-          "bytes": 456471,
-          "sha256": "e4f49c687712b8a2a969d7b5df09dab2c8cbd8c30073bc5174a128dc6b2e4349",
+          "bytes": 456839,
+          "sha256": "dc99359896b29889074ad7b7b8f3dc5468a1af7d3fc4255f724abbefb91c85b7",
           "p8": {
             "path": "lod1/2_0-p8.png",
-            "bytes": 108547,
-            "sha256": "9a3c01224f1ea486f6a6cece489316b3308b5654657c74b06822f9d9054bc437"
+            "bytes": 108596,
+            "sha256": "5326280f505d6de7491112d5eb7dea771593d5cfb9fb64748607b36fc29bd7a2"
           }
         },
         {
@@ -756,12 +756,12 @@
           "w": 512,
           "h": 512,
           "path": "lod1/3_0.png",
-          "bytes": 444502,
-          "sha256": "1e754684071e44a3dfd754fec3ec9e6c711a1f8a1cec2c1d41ee4e16be166ae4",
+          "bytes": 444739,
+          "sha256": "a26f5986832fe7e8eb5577de6a0c11c88fd1834861b51796dcf55ce4dfb5022a",
           "p8": {
             "path": "lod1/3_0-p8.png",
-            "bytes": 106431,
-            "sha256": "ce5efc02f16ff943b9fcd06b84cad3d4f85e9a294f49c5719f3d2e7c6a309ac0"
+            "bytes": 106445,
+            "sha256": "0b0ca95e61aa70bfaa08d44ec7de9e46fddeacd3bd2730f2439f42cee67e8a40"
           }
         },
         {
@@ -772,12 +772,12 @@
           "w": 256,
           "h": 512,
           "path": "lod1/4_0.png",
-          "bytes": 222988,
-          "sha256": "9819d285a2beec8372b8a6ff224e56337c097ad38f93d0d35ec067c95c6f6046",
+          "bytes": 223077,
+          "sha256": "b627c15b4b4fb4843594c17b14612c85f2b0fd8c55ecf0de34c43cf01026b760",
           "p8": {
             "path": "lod1/4_0-p8.png",
-            "bytes": 54203,
-            "sha256": "252eb0ba7634cd9d5be069199d2420ea7d6c4af3e02ab9fba9e921f04c2afb0f"
+            "bytes": 54182,
+            "sha256": "a03194a75e8b2441d208f2c8e90e25d68b5084246201231155a1f3a535d61665"
           }
         },
         {
@@ -792,8 +792,8 @@
           "sha256": "d00665f14fd7a7e250e402daa2f46721638fe22b66b268d3812900767bfcd4f7",
           "p8": {
             "path": "lod1/0_1-p8.png",
-            "bytes": 78857,
-            "sha256": "2d067c02443b6c576afee22d6ac62a9d5a01d698ce1231b6edbf771d60d00702"
+            "bytes": 78846,
+            "sha256": "19cf7e6ca4c93f0bc0cb3e16cdf19ab27656300a35f27fe38a08c8bbb8318a5d"
           }
         },
         {
@@ -808,8 +808,8 @@
           "sha256": "59373122a03fe762a6cc86ac141adb5b929d587952d60d31e15673c6a2960ab8",
           "p8": {
             "path": "lod1/1_1-p8.png",
-            "bytes": 57801,
-            "sha256": "2733cbb9690c88e19af53e1fd9462a13e11947e4813b1b6b4c60f2b3996ed95c"
+            "bytes": 57798,
+            "sha256": "26fc187a24c0956abf26ac0475ee0be92aca45dfe944508a61736cee4739afd4"
           }
         },
         {
@@ -824,8 +824,8 @@
           "sha256": "70152431b173a395ca1ce0d78e9633040d0e604232f9f19168b641a3b4d536e8",
           "p8": {
             "path": "lod1/2_1-p8.png",
-            "bytes": 53203,
-            "sha256": "8b0b156675cd67dea686acdc85ba6aed1c2aac756352672726a5c4bd40ac716f"
+            "bytes": 53202,
+            "sha256": "1fcbfa93ff97efe1e1140c016f1139620dfef87c21c873c1f70d9ee1e74ed887"
           }
         },
         {
@@ -840,8 +840,8 @@
           "sha256": "80802158b3189fc195fc3eee7502b05a62aadf22a607a52c3a11bab58aa4cd23",
           "p8": {
             "path": "lod1/3_1-p8.png",
-            "bytes": 53620,
-            "sha256": "b1a99a484b8862fad36f918420e34db78e738e651368252b93a3dd4c9ccd75c9"
+            "bytes": 53655,
+            "sha256": "98afef2d455cfbcb3e196e185fb46387de3ed1ac3fca4a5d8f5ad5bbfac57e2f"
           }
         },
         {
@@ -856,8 +856,8 @@
           "sha256": "df08ae4e3aac995b4b43df39bd5d52daf627fb89943825434819f0fde28b817a",
           "p8": {
             "path": "lod1/4_1-p8.png",
-            "bytes": 28785,
-            "sha256": "0a46b14a366226b220690ebe203d191c52c5dc6504bfcfb6425643a41cf243f1"
+            "bytes": 28788,
+            "sha256": "2c56bb225705e3d6272d5f8e9812c4623390998ea093097944e8d62466ff418b"
           }
         }
       ]
@@ -908,10 +908,10 @@
         "#efe1c6"
       ],
       "quantisation": {
-        "source_colours": 65548,
+        "source_colours": 65693,
         "palette_size": 32,
         "max_distance": 99.529,
-        "mean_distance": 6.594,
+        "mean_distance": 6.598,
         "units": "RGB units (0-255); per-pixel Euclidean distance to its palette entry"
       },
       "chunks": [
@@ -923,12 +923,12 @@
           "w": 512,
           "h": 512,
           "path": "lod2/0_0.png",
-          "bytes": 474742,
-          "sha256": "431f069d52b89ff62dc8619f7fe9774739fba96c7686ec2e40df58c4fd86d0b8",
+          "bytes": 474786,
+          "sha256": "02b3b5eda76695d5028327a6451e14525e25693859e42395f180cb1023c7950c",
           "p8": {
             "path": "lod2/0_0-p8.png",
-            "bytes": 102046,
-            "sha256": "e1497df7a113ace4ecf3972bdc24a8611f23d6864b46f6bac75ba5dd5cb8327f"
+            "bytes": 102058,
+            "sha256": "836939648b30c423070c025148e3ab4c33bb5dd6f099142863b805a17ec7dd79"
           }
         },
         {
@@ -939,12 +939,12 @@
           "w": 512,
           "h": 512,
           "path": "lod2/1_0.png",
-          "bytes": 424647,
-          "sha256": "cf8d6bcd3a31881d4b369674792bbbd1a6b63983db0fe8e360724c959f2e9dc1",
+          "bytes": 424797,
+          "sha256": "fe07734dff202ff1a63e1b7f467932bd100ceb6b4564e1fb2473a4b60f1a48ce",
           "p8": {
             "path": "lod2/1_0-p8.png",
-            "bytes": 93519,
-            "sha256": "d92cae7a4d69b3cd2e1b8a2b7e79ace56781103a944766a67f59efa212594b26"
+            "bytes": 93566,
+            "sha256": "51d567a4c0838708af9d8c11e4b113712ac153222d22fde334be9c3e896df17d"
           }
         },
         {
@@ -955,12 +955,12 @@
           "w": 128,
           "h": 512,
           "path": "lod2/2_0.png",
-          "bytes": 110690,
-          "sha256": "897bd7f8d066887d3e01a0f6698a0a0daaf4dc0d51c8ca5994d4592ae60ac81c",
+          "bytes": 110708,
+          "sha256": "04c450529b5e3c5e8cc8a569630c6b25379896a6f756d2d42afa21d2818b2c46",
           "p8": {
             "path": "lod2/2_0-p8.png",
-            "bytes": 25528,
-            "sha256": "229e8efca87fa99cd6dc5118d04b14268f3c43f7c80de88198ad6063267dec05"
+            "bytes": 25531,
+            "sha256": "855c07a9089a9bb28c2aa3275a458889290807f749042438e4f207e76723bb89"
           }
         }
       ]
@@ -1506,26 +1506,26 @@
   "budget": {
     "per_lod": {
       "lod0": {
-        "png_bytes": 5620977,
-        "png8_bytes": 2070315,
+        "png_bytes": 5623063,
+        "png8_bytes": 2071136,
         "chunks": 36
       },
       "lod1": {
-        "png_bytes": 2884069,
-        "png8_bytes": 759121,
+        "png_bytes": 2884926,
+        "png8_bytes": 759102,
         "chunks": 10
       },
       "lod2": {
-        "png_bytes": 1010079,
-        "png8_bytes": 221093,
+        "png_bytes": 1010291,
+        "png8_bytes": 221155,
         "chunks": 3
       }
     },
     "total": {
-      "png_bytes": 9515125,
-      "png8_bytes": 3050529,
+      "png_bytes": 9518280,
+      "png8_bytes": 3051393,
       "chunks": 49,
-      "all_bytes": 12565654
+      "all_bytes": 12569673
     }
   },
   "notes": [

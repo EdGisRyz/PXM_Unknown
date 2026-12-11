@@ -406,9 +406,14 @@ test('fauna repaints only when the frame changes; reduced motion paints once', (
 });
 
 test('the generated fauna table stays inside the world and is animated', () => {
-  assert.equal(FAUNA_ANIMATED.length, 10, 'diez animales animados en el mundo');
+  assert.equal(FAUNA_ANIMATED.length, 18, 'diez animales de playa y ocho gallinas');
   const kinds = [...new Set(FAUNA_ANIMATED.map((placement) => placement.kind))].sort();
-  assert.deepEqual(kinds, ['fauna.cangrejo', 'fauna.gaviota.vuelo', 'fauna.pelicano.vuelo']);
+  assert.deepEqual(kinds, [
+    'fauna.cangrejo',
+    'fauna.gaviota.vuelo',
+    'fauna.pelicano.vuelo',
+    'inland.gallina',
+  ]);
 
   for (const placement of FAUNA_ANIMATED) {
     const kind = FAUNA_KINDS[placement.kind];
@@ -437,6 +442,52 @@ test('the generated fauna table stays inside the world and is animated', () => {
       (placement) => placement.phase,
     );
     assert.ok(new Set(phases).size > 1, `${kind}: fases idénticas`);
+  }
+});
+
+// ------------------------------------------------------------------ inland --
+// The inland kit's only animation is the hen pecking in the farmyards. It rides
+// the same scheduler as the coast, but on its own slower clock: a hen feeding
+// should not flicker like a crab.
+test('the inland hens are animated and peck on their own 600 ms clock', () => {
+  const hens = FAUNA_ANIMATED.filter((placement) => placement.kind === 'inland.gallina');
+  assert.equal(hens.length, 8, 'ocho gallinas en los corrales y los patios');
+
+  const kind = FAUNA_KINDS['inland.gallina'];
+  assert.ok(kind, 'falta la gallina');
+  assert.equal(kind.animated, true, 'la gallina es el único animal interior animado');
+  assert.equal(kind.frames, 3, 'tres picotazos');
+  assert.equal(kind.frameMs, 600, 'su propio periodo, escrito por el kit');
+  assert.ok((kind.frameMs ?? 0) > FAUNA_FRAME_MS, 'picotea más despacio que el cangrejo');
+
+  // The scheduler reads the kind's period, not the atlas one: frame 0 lasts
+  // until 600 ms, and the cycle is frames * period long.
+  const first = hens[0];
+  assert.ok(first, 'hay al menos una gallina');
+  const placement = { ...first, phase: 0 };
+  const placed = faunaWorldRect(kind, placement);
+  const view = { x: placed.x - 50, y: placed.y - 50, width: 400, height: 300 };
+  const near: Camera = { x: placed.x - 100, y: placed.y - 100, zoom: 1 };
+  const sprite: FaunaSprite = { index: 0, kind, placement, frameMs: kind.frameMs };
+  assert.equal(faunaPoseAt(sprite, near, view, 0, false).frame, 0);
+  assert.equal(faunaPoseAt(sprite, near, view, 599, false).frame, 0, 'todavía en el primero');
+  assert.equal(faunaPoseAt(sprite, near, view, 600, false).frame, 1);
+  assert.equal(faunaPoseAt(sprite, near, view, 1200, false).frame, 2);
+  assert.equal(faunaPoseAt(sprite, near, view, 1800, false).frame, 0, 'vuelve al principio');
+  // ... while the atlas period would already be on its second frame.
+  assert.equal(faunaFrameAt(0, 3, FAUNA_FRAME_MS, false), 1);
+
+  // Reduced motion holds the hen still like everything else.
+  assert.equal(faunaPoseAt(sprite, near, view, 600 * 7, true).frame, 0);
+
+  // Per-sprite phases: the flock does not peck in lockstep.
+  assert.ok(new Set(hens.map((hen) => hen.phase)).size > 1, 'fases idénticas');
+
+  // Every hen lands in the inland belt: the drawn waterline is at y ~ 1192
+  // and the farmland only starts at d ~ 410 m, which is y < 860.
+  for (const hen of hens) {
+    assert.ok(hen.y < 900, `gallina en ${hen.x},${hen.y}: se fue a la playa`);
+    assert.ok(hen.x > 0 && hen.x < world.width, 'gallina fuera del mundo');
   }
 });
 

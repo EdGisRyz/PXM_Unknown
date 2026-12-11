@@ -9,6 +9,13 @@ checkerboard with a legend, each animation's frames side by side, and the same
 frames again as flat black silhouettes) and out/fauna-placements.json (where
 the animals stand in along-shore metres, shared by the painter and the bake).
 
+The kit carries two halves on that one pipeline: the nine beach animals the
+coast is punctuated with, and the six farm and village animals of the inland
+belt behind the town. The inland rows are absolute (s, d) — no bay anchor — and
+the only inland kind that moves is the hen, which writes its own frame period
+into the placement table (`kindFrameMs`) so the app paces it at 600 ms while the
+beach families keep 280 ms.
+
 Standard library only and seeded, so two runs are byte-identical. The palette,
 the PRNG, the dither and the PNG writer come from the terrain kit (tiles.py)
 and the cut-out/atlas/preview machinery from the coastal prop kit (props.py),
@@ -442,6 +449,281 @@ def turtle(frame):
     return p
 
 
+# ------------------------------------------------------------- inland fauna --
+# Six farm and village animals for the farmland behind the town, drawn on the
+# same plan-view rules as the coast: the back of the animal and nothing else.
+# From directly overhead a cow is a long barrel back with a hip and a shoulder
+# line and a pair of horns at the far end; a horse is longer and narrower with
+# a mane along the neck and a long tail; a goat is compact with a stubby tail
+# and swept horns; a donkey carries the dark shoulder cross of its kind and a
+# pair of long ears; a hen is a small round body with a fan of tail feathers
+# and a beak; and the ranch dog lies flat by a wall with its head on its paws.
+# There are no eyes and no faces, ever: at these sizes a pair of dots turns an
+# animal into a toy. Every animal faces the seaward end (+y is inland), so its
+# head is at the larger x of its cell.
+#
+# Each one is drawn silhouette first, in ONE flat coat colour, and only then
+# lit: every column takes its lit pixels under its north edge and its dark
+# pixel under its south flank, so the light comes from the north exactly as it
+# does on the roofs and the ground, and the shape is closed by a seam of its
+# own colour instead of an outline stroke. Limbs and horns are thinner than
+# four pixels, so the pass leaves their own colour alone.
+COW_COAT = "wallS"         # grey straw: a cow in the sun, not a white shape
+COW_LIT = "wall"
+COW_HEAD = "dirtD"         # the dark front a lot of cattle carry
+HORSE_COAT = "roofS"       # chestnut
+HORSE_LIT = "roof"
+GOAT_COAT = "dirtD"        # warm grey-brown
+GOAT_LIT = "dirt"
+DONKEY_COAT = "rockL"      # the grey of a burro
+DONKEY_LIT = "wallS"
+HEN_COAT = "roof"          # terracotta hen
+HEN_LIT = "sun"
+DOG_COAT = "dirtD"         # a brown dog reads on a trodden yard
+DOG_LIT = "dirt"
+SEAM = "dirtD"             # the dark underside seam
+DARK = "rockD"             # horns, hooves, ears, the donkey's cross
+
+
+def light_from_north(p, lit, seam, lit_px=2, seam_px=1):
+    """Shade a finished silhouette from the north, column by column.
+
+    Every column keeps its own top and bottom edge, so a lit back and a dark
+    seam follow a body that curves, instead of stopping at the edge of an
+    ellipse. Columns thinner than four pixels are limbs, horns, ears or a tail
+    and are left in their own colour: they were drawn dark or pale on purpose.
+    """
+    for x in range(p.w):
+        rows = [y for y in range(p.h) if p.px[y][x] is not None]
+        if not rows:
+            continue
+        top, bottom = rows[0], rows[-1]
+        span = bottom - top + 1
+        if span < 4:
+            continue
+        for i in range(min(lit_px, span - 2)):
+            p.px[top + i][x] = lit
+        for i in range(min(seam_px, span - 2)):
+            p.px[bottom - i][x] = seam
+
+
+def vaca(frame):
+    """26x16: a cow from above, grazing (frame 0) or with its head up.
+
+    The barrel back gets the room, because the barrel back is the animal: a
+    haunch wider than the chest, a flank, and two seams that make it a back.
+    In front of it the neck is deliberately THREE pixels across, so the head
+    that follows reads as a head and not as the end of a loaf; the head is the
+    dark front a lot of cattle carry, and the pair of horns leaves the body
+    silhouette entirely. Grazing, the neck reaches down and forward and the
+    horns droop to the grass; head up, the neck folds back and the horns lift
+    clear of the shoulders. Two dark fetlocks a side show under the flank, so
+    the animal reads as standing and not as lying.
+    """
+    p = Prop(26, 16)
+
+    # the barrel: one silhouette, one flat coat
+    ell(p, 9.6, 7.4, 7.0, 3.8, COW_COAT)
+    ell(p, 4.2, 7.4, 2.4, 3.9, COW_COAT)
+    ell(p, 14.6, 7.4, 2.0, 3.2, COW_COAT)
+
+    # the fetlocks, under the south flank, and the tail at the inland end
+    for x in (4, 7, 12, 15):
+        p.rect(x, 11, 2, 1, SEAM)
+    p.line(2.6, 5.2, 1.0, 3.6, SEAM)
+    p.rect(0, 1, 2, 2, SEAM)
+    # the barrel is lit first: the dark front then keeps its own colour instead
+    # of taking the pale north edge the coat wants
+    light_from_north(p, COW_LIT, SEAM, lit_px=1)
+
+    if frame == 0:
+        # grazing: the neck reaches down and the head drops past the chest
+        p.rect(16, 7, 3, 3, COW_HEAD)
+        ell(p, 20.8, 10.2, 2.3, 2.2, COW_HEAD)
+        ell(p, 20.8, 9.4, 1.5, 1.2, "dirt")        # the lit crown of the head
+        p.set(19, 8, "sandDk")                     # the ears, either side
+        p.set(19, 12, "sandDk")
+        p.rect(22, 11, 2, 1, "sandDk")             # the muzzle, at the grass
+        p.line(19.8, 8.6, 21.6, 6.6, "gold")       # the horns, drooping
+        p.line(19.8, 11.8, 21.6, 13.8, "gold")
+    else:
+        # head up: the neck folds and the head comes back over the shoulders
+        p.rect(16, 5, 3, 3, COW_HEAD)
+        ell(p, 20.8, 5.4, 2.4, 2.3, COW_HEAD)
+        ell(p, 20.8, 4.6, 1.5, 1.2, "dirt")        # the lit crown of the head
+        p.set(19, 3, "sandDk")                     # the ears, either side
+        p.set(19, 7, "sandDk")
+        p.rect(22, 5, 2, 2, "sandDk")              # the muzzle, pointing out
+        p.line(19.8, 3.6, 21.8, 1.6, "gold")       # the horns, lifted
+        p.line(19.8, 7.2, 21.8, 9.2, "gold")
+
+    # the hip and the shoulder, one seam each: what reads as a back
+    p.line(7, 4, 6, 7, "sandDk")
+    p.line(6, 7, 7, 10, "sandDk")
+    p.line(13, 4, 12, 7, "sandDk")
+    p.line(12, 7, 13, 10, "sandDk")
+    p.anchor = (11, 7)
+    return p
+
+
+def caballo(frame):
+    """24x14: a horse from above, standing (frame 0) or with its head down.
+
+    Longer and much narrower than the cow, which is the whole read: a deep
+    chest, a neck thin enough to see the mane lying along it, a small head
+    carried clear of the chest with the ears up, and a long dark switch of a
+    tail. The four legs are the thinnest dark pixels on the frame, so the
+    silhouette is a standing horse and never a lying one. Head down, the whole
+    front drops, the muzzle reaches past the chest and the mane hangs slack.
+    """
+    p = Prop(24, 14)
+
+    ell(p, 8.4, 6.6, 5.2, 2.7, HORSE_COAT)
+    ell(p, 4.0, 6.6, 2.2, 2.8, HORSE_COAT)
+    ell(p, 12.8, 6.6, 2.0, 2.3, HORSE_COAT)
+
+    # four legs and the tail: a thin dock and a dark switch, inland
+    for x in (5, 7, 11, 13):
+        p.rect(x, 9, 1, 2, "night")
+    p.line(2.2, 5.6, 0.8, 4.0, "night")
+    p.rect(0, 1, 2, 3, "night")
+
+    if frame == 0:
+        # standing: the neck rises and the head is carried up and clear
+        p.rect(14, 3, 4, 3, HORSE_COAT)
+        ell(p, 19.8, 3.4, 2.2, 2.0, HORSE_COAT)
+        light_from_north(p, HORSE_LIT, SEAM, lit_px=1)
+        p.hline(14, 3, 6, "night")                 # the mane, along the crest
+        p.rect(21, 3, 2, 2, "sandDk")              # the muzzle
+        p.line(18.8, 1.4, 18.4, 0, "night")        # the ears
+        p.line(20.4, 1.2, 20.6, 0, "night")
+    else:
+        # head down: the front of the horse drops to graze
+        p.rect(14, 6, 4, 3, HORSE_COAT)
+        ell(p, 19.6, 9.6, 2.2, 2.0, HORSE_COAT)
+        light_from_north(p, HORSE_LIT, SEAM, lit_px=1)
+        p.hline(14, 6, 6, "night")                 # the mane, slack
+        p.rect(21, 10, 2, 2, "sandDk")             # the muzzle, at the grass
+        p.line(18.4, 7.6, 18.2, 6.0, "night")      # the ears, back
+    p.anchor = (10, 7)
+    return p
+
+
+def chivo(frame):
+    """16x12: a goat from above: compact, a stubby tail, a pair of horns."""
+    p = Prop(16, 12)
+
+    ell(p, 5.8, 6.4, 3.2, 2.6, GOAT_COAT)
+    ell(p, 3.0, 6.4, 1.8, 2.6, GOAT_COAT)
+    ell(p, 8.8, 6.4, 1.7, 2.2, GOAT_COAT)
+    p.rect(1, 3, 2, 2, GOAT_COAT)                  # the stubby tail, up
+
+    # the neck and the head, forward and low over the scrub, and four hooves
+    p.rect(9, 6, 2, 2, GOAT_COAT)
+    ell(p, 11.8, 7.0, 1.7, 1.6, GOAT_COAT)
+    for x in (4, 6, 9):
+        p.set(x, 9, DARK)
+    light_from_north(p, GOAT_LIT, SEAM, lit_px=1)
+    p.rect(13, 7, 2, 2, "sandDk")                  # the muzzle
+    p.line(11.6, 5.4, 10.8, 3.4, "gold")           # the horns, swept back
+    p.line(10.8, 3.4, 10.4, 1.6, "gold")
+    p.line(12.8, 5.6, 12.4, 3.6, "gold")
+    p.line(12.4, 3.6, 12.6, 1.8, "gold")
+    p.anchor = (6, 6)
+    return p
+
+
+def burro(frame):
+    """18x12: a donkey from above: the long ears and the shoulder cross."""
+    p = Prop(18, 12)
+
+    ell(p, 6.4, 6.4, 3.6, 2.5, DONKEY_COAT)
+    ell(p, 3.2, 6.4, 1.9, 2.6, DONKEY_COAT)
+    ell(p, 9.6, 6.4, 1.7, 2.2, DONKEY_COAT)
+
+    # the thin tail with its tuft, inland, and three small hooves
+    p.line(2.4, 7.4, 1.0, 8.6, DARK)
+    p.rect(0, 9, 2, 2, DARK)
+    for x in (4, 6, 10):
+        p.set(x, 9, DARK)
+
+    # the neck, the head and the ears that name the animal
+    p.rect(10, 5, 3, 3, DONKEY_COAT)
+    ell(p, 13.4, 6.0, 2.0, 2.0, DONKEY_COAT)
+    light_from_north(p, DONKEY_LIT, SEAM, lit_px=1)
+    p.rect(14, 7, 2, 1, "sandDk")                  # the muzzle
+    p.line(12.6, 4.4, 11.6, 0.8, DARK)             # the ears, long and upright
+    p.line(14.0, 4.4, 13.6, 1.0, DARK)
+
+    # the dark cross every burro carries: the dorsal stripe and the shoulder
+    p.hline(5, 6, 4, DARK)
+    p.vline(9, 5, 3, DARK)
+    p.anchor = (8, 6)
+    return p
+
+
+def gallina(frame):
+    """10x10: a hen from above, pecking. Three frames.
+
+    A hen is a small round body with a fan of tail feathers at one end and a
+    beak at the other, and that is all the room there is at 10 px. The body and
+    the fan hold their place while the head works: frame 0 carries it up and
+    out, frame 1 dips it and frame 2 has the beak in the dirt, so the three
+    frames are one bird at three moments of the same peck. The comb is a lit
+    ridge on the head itself, never a floating pixel above it.
+    """
+    p = Prop(10, 10)
+
+    # the tail fan, inland: a wedge that widens away from the body, serrated
+    for x, y0, n in ((3, 4, 4), (2, 3, 6), (1, 3, 6), (0, 3, 6)):
+        p.rect(x, y0, 1, n, "roofS")
+    p.set(0, 5, None)
+    p.set(0, 7, None)
+
+    # the body: a round back, one flat coat
+    ell(p, 4.6, 5.6, 2.7, 2.6, HEN_COAT)
+    light_from_north(p, HEN_LIT, "roofS", lit_px=1)
+
+    # the head and the beak, at its own height on each frame
+    head_y = (4.6, 6.4, 8.0)[frame]
+    ell(p, 7.4, head_y, 1.5, 1.4, "sun")
+    p.set(6, int(head_y) - 1, "warm")              # the comb
+    p.set(8, int(head_y), "gold")                  # the beak, clear of the body
+    p.set(9, int(head_y), "gold")
+    p.anchor = (5, 5)
+    return p
+
+
+def perro_rancho(frame):
+    """14x12: the ranch dog, flat by a wall with its head on its paws.
+
+    A dog at rest from above is one long flat shape: the haunch tucked, the
+    body low, the head forward and down on the front paws, and the tail lying
+    round the haunch. Three cues say dog rather than loaf: the folded ear, the
+    muzzle showing past the head over the paws, and the two warm pixels of a
+    collar at the neck, which is the one thing a loaf never has.
+    """
+    p = Prop(14, 12)
+
+    ell(p, 5.2, 8.0, 3.6, 2.2, DOG_COAT)
+    ell(p, 2.6, 8.0, 1.8, 2.2, DOG_COAT)
+
+    # the tail, lying round the haunch
+    for x, y in ((2, 5), (1, 6), (1, 7), (2, 10), (1, 10)):
+        p.set(x, y, SEAM)
+
+    # the head, resting forward on the front paws
+    p.rect(9, 8, 2, 2, DOG_COAT)
+    ell(p, 11.0, 8.4, 2.0, 1.8, DOG_COAT)
+    light_from_north(p, DOG_LIT, SEAM, lit_px=1)
+    p.rect(9, 6, 2, 1, DARK)                       # the folded ear
+    p.vline(10, 8, 2, "sun")                       # the collar: this is a dog
+    p.rect(12, 9, 2, 1, "sandDk")                  # the muzzle
+    p.rect(11, 10, 3, 1, SEAM)                     # the paws under the chin
+    p.anchor = (6, 8)
+    return p
+
+
 # ------------------------------------------------------------------ specs --
 SPECS = [
     ("fauna.pelicano.posado", ["fauna", "bird", "pelican", "perched"],
@@ -462,7 +744,26 @@ SPECS = [
      18, 10, 1, False, dog_lying),
     ("fauna.tortuga", ["fauna", "turtle", "upper-beach"],
      20, 16, 1, False, turtle),
+    ("inland.vaca", ["inland", "cattle", "cow", "pasture", "farm"],
+     26, 16, 2, False, vaca),
+    ("inland.caballo", ["inland", "horse", "pasture", "farm"],
+     24, 14, 2, False, caballo),
+    ("inland.chivo", ["inland", "goat", "scrub", "farm"],
+     16, 12, 1, False, chivo),
+    ("inland.burro", ["inland", "donkey", "track", "farm"],
+     18, 12, 1, False, burro),
+    ("inland.gallina", ["inland", "hen", "yard", "farm", "animated"],
+     10, 10, 3, True, gallina),
+    ("inland.perro", ["inland", "dog", "ranch", "wall", "shed"],
+     14, 12, 1, False, perro_rancho),
 ]
+
+# The hen is the only inland animal that moves, and a hen pecks about half as
+# often as a crab scuttles: its own frame period, keyed by id, travels with the
+# placement table so the app's scheduler paces it without a per-sprite special
+# case in the layer. Every other kind keeps FRAME_MS.
+HEN_FRAME_MS = 600
+KIND_FRAME_MS = {"inland.gallina": HEN_FRAME_MS}
 
 
 # ------------------------------------------------------------- placements --
@@ -511,6 +812,50 @@ PLACEMENTS = [
     # turtles: upper beach, rare on purpose
     ("fauna.tortuga", 1396, 68),
     ("fauna.tortuga", 2788, 62),
+
+    # ---- the inland belt: the farmland behind the town, absolute s ----
+    # The fields run from d ~ 410 m (the seaward edge of the mosaic, just
+    # behind the last row of houses) to the tree cover far up the slope, and
+    # the farmsteads sit at 720..1120 m: the animals below are hung off those
+    # six yards, never on the beach, the roads (d 150/262/340/412) or the water.
+    # cattle and horses around the well at (430, 760)
+    ("inland.vaca", 392, 734),
+    ("inland.vaca", 466, 776),
+    ("inland.vaca", 420, 806),
+    # ...the shed at (1120, 1010), with the ranch dog on its fence
+    ("inland.caballo", 1076, 970),
+    ("inland.caballo", 1164, 1030),
+    ("inland.vaca", 1104, 1066),
+    ("inland.perro", 1146, 1000),
+    ("inland.gallina", 1152, 978),
+    ("inland.gallina", 1166, 990),
+    # ...the corral at (1710, 880)
+    ("inland.vaca", 1668, 842),
+    ("inland.vaca", 1752, 916),
+    ("inland.caballo", 1690, 934),
+    # ...the shed at (2380, 720), with a small yard of hens
+    ("inland.vaca", 2342, 686),
+    ("inland.vaca", 2420, 752),
+    ("inland.gallina", 2396, 700),
+    ("inland.gallina", 2408, 712),
+    ("inland.gallina", 2386, 714),
+    # ...the well at (2940, 1120)
+    ("inland.caballo", 2960, 1060),
+    ("inland.caballo", 2850, 1050),
+    ("inland.vaca", 2905, 1122),
+    # ...and the corral at (3390, 860)
+    ("inland.vaca", 3352, 826),
+    ("inland.caballo", 3426, 892),
+    # goats: the dry scrub far up the slope, in ones and twos
+    ("inland.chivo", 860, 1152),
+    ("inland.chivo", 1276, 1188),
+    # the donkey, standing on the inland track that climbs past the second yard
+    ("inland.burro", 1356, 880),
+    # hens on the town's back patios, on the first worked strip past the last
+    # street: clear of the inland road at d ~ 412 by more than a sprite's height
+    ("inland.gallina", 1180, 456),
+    ("inland.gallina", 1204, 466),
+    ("inland.gallina", 1162, 474),
 ]
 
 
@@ -657,7 +1002,7 @@ def silhouette_components(p):
 
 # ------------------------------------------------------------------- main --
 def run_kit(prefix, title, built, placed, frame_ms=FRAME_MS, stats=False,
-            label_w=214):
+            label_w=214, kind_frame_ms=None):
     """Build one cut-out kit: atlas, index, preview, placement table, checks.
 
     Shared by the fauna kit and the people kit, so both are drawn, indexed,
@@ -673,7 +1018,10 @@ def run_kit(prefix, title, built, placed, frame_ms=FRAME_MS, stats=False,
     sh = build_preview(built, index, title, label_w)
     write_png_rgba(OUT / (prefix + "-preview.png"), sh.w, sh.h,
                    [[c + (255,) for c in row] for row in sh.rows])
-    table = {"frameMs": frame_ms, "placements": placed}
+    table = {"frameMs": frame_ms}
+    if kind_frame_ms:
+        table["kindFrameMs"] = dict(kind_frame_ms)
+    table["placements"] = placed
     (OUT / (prefix + "-placements.json")).write_text(
         json.dumps(table, indent=1) + "\n", encoding="utf-8")
 
@@ -746,7 +1094,7 @@ def main(argv):
     built = [(pid, tags, w, h, frames, animated, paint)
              for pid, tags, w, h, frames, animated, paint in SPECS]
     return run_kit("fauna", "FAUNA 4X  FRAMES + SILHOUETTES", built,
-                   placements(), stats=stats)
+                   placements(), stats=stats, kind_frame_ms=KIND_FRAME_MS)
 
 
 if __name__ == "__main__":

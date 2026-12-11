@@ -40,9 +40,9 @@ npm run sync:world   # explicit re-sync
 | `labels.ts` | Pure label layout: permanent destination names, screen-sized at every zoom, flipped and clamped at the viewport edges, stacked instead of overlapping, reduced to the nearest few on a narrow viewport. Also the chip hit test a tap uses. |
 | `BeachRail.tsx` | The along-shore rail: one tick per destino (hitos are not stops), the camera's position, the km from the north-west end, the two bay cross-zone links, and its pointer/keyboard behaviour. |
 | `hero.ts` | Pure explorer layer: the 32×48 canvas sprite (colour and pixel layout of the board-01 `paintHero`), its four poses (esperar, caminar, pensar, leer), the state machine that drives them and the travel curve. |
-| `fauna.ts` | **Generated, committed.** The animated sprites: for the beach fauna the inlined atlas data URI, one kind per animal (frame size, frames, frame-local anchor) and the ten world-anchored placements with their phase offsets; then the same block for the people kit (`PEOPLE_ATLAS`, `PEOPLE_KINDS`, `PEOPLE_ANIMATED`, `PEOPLE_FRAME_MS`), its own atlas and its own slower period. Written by `design/zicatela-world/.build/bake.py` from the two kits' `*.json` + `*-placements.json`, projected through the board-01 frame; never hand-edited. |
-| `faunaAnimation.ts` | Pure sprite scheduler shared by both kits: the frame at time `t` (one step per the sprite's frame period, shifted by the per-sprite phase), the world/screen pose under the camera, and an animator that paints a sprite only when its frame changed and it is on screen. Each sprite also carries which atlas it comes from. Reduced motion holds frame 0 and starts no timer. |
-| `FaunaLayer.tsx` | The world-anchored sprite canvases over the tiles (ten animals and ten people): positioned by the map's draw loop, repainted by one slow timer at native art size, `pointer-events: none`, `aria-hidden`. |
+| `fauna.ts` | **Generated, committed.** The animated sprites: for the fauna kit the inlined atlas data URI, one kind per animal (frame size, frames, frame-local anchor, and its own `frameMs` when the kit gives it one) and the eighteen world-anchored placements with their phase offsets — the ten coastal ones plus the eight inland hens; then the same block for the people kit (`PEOPLE_ATLAS`, `PEOPLE_KINDS`, `PEOPLE_ANIMATED`, `PEOPLE_FRAME_MS`), its own atlas and its own slower period. Written by `design/zicatela-world/.build/bake.py` from the two kits' `*.json` + `*-placements.json`, projected through the board-01 frame; never hand-edited. |
+| `faunaAnimation.ts` | Pure sprite scheduler shared by both kits: the frame at time `t` (one step per the sprite's frame period, shifted by the per-sprite phase), the world/screen pose under the camera, and an animator that paints a sprite only when its frame changed and it is on screen. Each sprite carries which atlas it comes from and its period, which the layer takes from `kind.frameMs` when the kind has one. Reduced motion holds frame 0 and starts no timer. |
+| `FaunaLayer.tsx` | The world-anchored sprite canvases over the tiles (eighteen animals and ten people): positioned by the map's draw loop, repainted by one slow timer at native art size, `pointer-events: none`, `aria-hidden`. |
 | `WorldMap.tsx` | Gestures (native pointer drag, two-pointer pinch, wheel, ctrl+wheel, keyboard), viewport measurement, the world-anchored explorer, destination markers and labels, selection state, the thinking/travel timers, the light-mode grade and the rail wiring. |
 | `panGesture.ts` | Pure pan/pinch reducer: per-pointer bookkeeping, the press/drag threshold, the origin rule, and a `pointerup`/`pointercancel` release that cannot leave a stale pointer. Drivable from a test without a DOM. |
 | `pointerListeners.ts` | The native, non-passive `pointerdown/move/up/cancel` attachment on the container, with pointer capture and a `window` fallback when capture is unavailable. |
@@ -53,9 +53,10 @@ npm run sync:world   # explicit re-sync
 | `DebugPanel.tsx` | The fixed, inert diagnostic panel. Renders nothing and starts no timer unless the URL carries `?depurar=1`. |
 | `PoiCard.tsx` | Destination card: small-caps type, name, prose description, its own caution block, an access line, the external link and the position note as the last, smallest element; hitos use a compact card with no rail stop. |
 
-## Beach fauna and people
+## Fauna and people
 
-The nine beach-animal sprites live in `design/zicatela-world/.build/art/fauna.py`
+The nine beach animals and the six inland farm animals live in
+`design/zicatela-world/.build/art/fauna.py`
 and the eight figures plus five beach objects live in
 `design/zicatela-world/.build/art/people.py` (one top-down atlas each,
 `.build/art/out/fauna.png` and `.build/art/out/people.png`, both built by the
@@ -65,14 +66,19 @@ need no runtime cost. Bay placements are pinned to a named bay anchor, because
 each board lays the bay out in its own along-shore frame; the painter resolves
 them through `GEO.bay` and `bake.py` through `BAY_S`.
 
-The animated families (pelican in flight, gull in flight, crab; the couple
-walking the shore, the surfer carrying a board, the children playing) are left
-out of the baked world on purpose and drawn by `FaunaLayer` over it:
+The animated families (pelican in flight, gull in flight, crab, the pecking
+hen; the couple walking the shore, the surfer carrying a board, the children
+playing) are left out of the baked world on purpose and drawn by `FaunaLayer`
+over it:
 
 - positions and phases come from `fauna.ts`, which `bake.py` emits from the same
   placement table the painter uses, so the two layers can never drift apart;
 - both kits run on one scheduler; a sprite only adds its atlas and its frame
-  period (animals 280 ms, people 900 ms), so the people loop slowly;
+  period (animals 280 ms, people 900 ms, the inland hen 600 ms), so the people
+  loop slowly and a feeding hen does not flicker;
+- a kind may override its atlas period: the hen carries `frameMs: 600` on its
+  own kind, which the layer passes to the scheduler, so no per-sprite special
+  case lives in a component;
 - the sprite is anchored on its own ground point and scaled with the camera
   (`image-rendering: pixelated`), exactly like the explorer;
 - one timer at a quarter of a frame checks for frame changes; a visible sprite
@@ -84,6 +90,12 @@ out of the baked world on purpose and drawn by `FaunaLayer` over it:
   canvases, ten more poses per 70 ms tick and — only while a figure is on screen
   — one repaint per 900 ms frame instead of one per 280 ms: about 1.1 extra
   repaints per second per visible person, no extra timer.
+- the eight inland hens cost neither a timer nor an atlas: they ride the fauna
+  atlas (+0.6 KB PNG: 1.5 → 2.0 KB), add 8 canvases of 10×10 and 8 poses per
+  70 ms tick (the plan goes from 20 to 28 sprites), and repaint only while a
+  hen is on screen — at most 3.3 per second at 600 ms each, and one or two hens
+  of the eight are in view at a time on the fields, at the zoom that shows the
+  farmland and the beach at once.
 
 Regenerating the kits is the design pipeline, not a hand edit:
 `python3 design/zicatela-world/.build/art/fauna.py` and

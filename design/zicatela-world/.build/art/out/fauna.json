@@ -152,6 +152,111 @@
    ],
    "frames": 1,
    "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "x": 22,
+   "y": 72,
+   "w": 26,
+   "h": 16,
+   "anchorX": 33,
+   "anchorY": 79,
+   "tags": [
+    "inland",
+    "cattle",
+    "cow",
+    "pasture",
+    "farm"
+   ],
+   "frames": 2,
+   "animated": false
+  },
+  {
+   "id": "inland.caballo",
+   "x": 121,
+   "y": 73,
+   "w": 24,
+   "h": 14,
+   "anchorX": 131,
+   "anchorY": 80,
+   "tags": [
+    "inland",
+    "horse",
+    "pasture",
+    "farm"
+   ],
+   "frames": 2,
+   "animated": false
+  },
+  {
+   "id": "inland.chivo",
+   "x": 234,
+   "y": 74,
+   "w": 16,
+   "h": 12,
+   "anchorX": 240,
+   "anchorY": 80,
+   "tags": [
+    "inland",
+    "goat",
+    "scrub",
+    "farm"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "inland.burro",
+   "x": 39,
+   "y": 97,
+   "w": 18,
+   "h": 12,
+   "anchorX": 47,
+   "anchorY": 103,
+   "tags": [
+    "inland",
+    "donkey",
+    "track",
+    "farm"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "inland.gallina",
+   "x": 130,
+   "y": 98,
+   "w": 10,
+   "h": 10,
+   "anchorX": 135,
+   "anchorY": 103,
+   "tags": [
+    "inland",
+    "hen",
+    "yard",
+    "farm",
+    "animated"
+   ],
+   "frames": 3,
+   "animated": true
+  },
+  {
+   "id": "inland.perro",
+   "x": 235,
+   "y": 97,
+   "w": 14,
+   "h": 12,
+   "anchorX": 241,
+   "anchorY": 105,
+   "tags": [
+    "inland",
+    "dog",
+    "ranch",
+    "wall",
+    "shed"
+   ],
+   "frames": 1,
+   "animated": false
   }
  ]
 }

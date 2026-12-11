@@ -1035,6 +1035,7 @@ def _sprite_kinds(index):
             "anchorX": int(entry["anchorX"]) - x,
             "anchorY": int(entry["anchorY"]) - y,
             "animated": bool(entry["animated"]),
+            "frameMs": None,
         }
     return kinds
 
@@ -1143,7 +1144,22 @@ def _app_fauna_lines():
             "anchorX": int(entry["anchorX"]) - x,
             "anchorY": int(entry["anchorY"]) - y,
             "animated": bool(entry["animated"]),
+            "frameMs": None,
         }
+
+    # A kind may keep its own frame period (the inland hen pecks about half as
+    # often as a crab scuttles). The kit writes them beside the placement
+    # table, so the app never hard-codes a sprite's clock.
+    for pid, ms in sorted(placed.get("kindFrameMs", {}).items()):
+        if pid not in kinds:
+            raise ValueError("art/out/fauna-placements.json: kindFrameMs names "
+                             "the unknown kind %s" % pid)
+        if not kinds[pid]["animated"]:
+            raise ValueError("%s: kindFrameMs on a static kind" % pid)
+        if not isinstance(ms, int) or ms <= 0:
+            raise ValueError("%s: kindFrameMs %r is not a positive integer"
+                             % (pid, ms))
+        kinds[pid]["frameMs"] = ms
 
     rows = []
     for entry in placed["placements"]:
@@ -1177,6 +1193,8 @@ def _app_fauna_lines():
         " * into the world chunks. `x`/`y` are the LOD-0 world pixel the camera",
         " * anchors the sprite on (the animal's own ground point), and `phase` is",
         " * a 0..1 offset into the frame cycle so they do not move in lockstep.",
+        " * A kind that carries `frameMs` keeps its own period; the rest use",
+        " * FAUNA_FRAME_MS.",
         " */",
         "",
         "export const FAUNA_FRAME_MS = %d;" % int(placed["frameMs"]),
@@ -1198,6 +1216,8 @@ def _app_fauna_lines():
         "  readonly anchorX: number;",
         "  readonly anchorY: number;",
         "  readonly animated: boolean;",
+        "  /** Own frame period in ms; the atlas period when it is absent. */",
+        "  readonly frameMs?: number;",
         "}",
         "",
         "export const FAUNA_KINDS: Readonly<Record<string, FaunaKind>> = {",
@@ -1205,17 +1225,20 @@ def _app_fauna_lines():
     for pid in sorted(kinds):
         kind = kinds[pid]
         quoted = "'" + pid + "'"
+        tail = ("    anchorX: %d, anchorY: %d, animated: %s,"
+                % (kind["anchorX"], kind["anchorY"],
+                   "true" if kind["animated"] else "false"))
         lines.extend([
             "  %s: {" % quoted,
             "    id: %s, atlasX: %d, atlasY: %d,"
             % (quoted, kind["atlasX"], kind["atlasY"]),
             "    frameWidth: %d, frameHeight: %d, frames: %d,"
             % (kind["frameWidth"], kind["frameHeight"], kind["frames"]),
-            "    anchorX: %d, anchorY: %d, animated: %s,"
-            % (kind["anchorX"], kind["anchorY"],
-               "true" if kind["animated"] else "false"),
-            "  },",
+            tail,
         ])
+        if kind["frameMs"] is not None:
+            lines.append("    frameMs: %d," % kind["frameMs"])
+        lines.append("  },")
     lines.extend([
         "};",
         "",
@@ -1285,17 +1308,20 @@ def _app_people_lines():
     for pid in sorted(kinds):
         kind = kinds[pid]
         quoted = "'" + pid + "'"
+        tail = ("    anchorX: %d, anchorY: %d, animated: %s,"
+                % (kind["anchorX"], kind["anchorY"],
+                   "true" if kind["animated"] else "false"))
         lines.extend([
             "  %s: {" % quoted,
             "    id: %s, atlasX: %d, atlasY: %d,"
             % (quoted, kind["atlasX"], kind["atlasY"]),
             "    frameWidth: %d, frameHeight: %d, frames: %d,"
             % (kind["frameWidth"], kind["frameHeight"], kind["frames"]),
-            "    anchorX: %d, anchorY: %d, animated: %s,"
-            % (kind["anchorX"], kind["anchorY"],
-               "true" if kind["animated"] else "false"),
-            "  },",
+            tail,
         ])
+        if kind["frameMs"] is not None:
+            lines.append("    frameMs: %d," % kind["frameMs"])
+        lines.append("  },")
     lines.extend([
         "};",
         "",

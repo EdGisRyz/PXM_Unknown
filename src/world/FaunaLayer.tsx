@@ -1,10 +1,11 @@
 /**
  * The sprite layer: the world-anchored runtime sprites drawn over the baked
- * world — the flying pelicans, the flying gulls and the crabs, plus the couple
- * walking the shore, the surfer carrying a board and the children playing.
- * Their static relatives, animal and human, are already in the chunks, so this
- * layer only adds the ones that move. Both kits run on one scheduler, each
- * with its own generated atlas and frame period.
+ * world — the flying pelicans, the flying gulls and the crabs, the inland hens
+ * pecking in the yards, plus the couple walking the shore, the surfer carrying
+ * a board and the children playing. Their static relatives, animal and human,
+ * are already in the chunks, so this layer only adds the ones that move. Both
+ * kits run on one scheduler, each with its own generated atlas and frame
+ * period; a kind may also bring its own period, which the scheduler honours.
  *
  * It follows the same contract as the explorer: the camera projection of the
  * animal's world point places a canvas, the canvas keeps its native art size
@@ -79,8 +80,10 @@ export const FaunaLayer = forwardRef<FaunaLayerHandle, FaunaLayerProps>(function
     ): FaunaSprite[] =>
       placements.flatMap((placement) => {
         const kind = kinds[placement.kind];
+        // A kind may carry its own period (the inland hen pecks slowly); the
+        // rest of its atlas keeps the atlas period.
         return kind && kind.animated
-          ? [{ index: 0, kind, placement, atlas, frameMs }]
+          ? [{ index: 0, kind, placement, atlas, frameMs: kind.frameMs ?? frameMs }]
           : [];
       });
     const merged = [

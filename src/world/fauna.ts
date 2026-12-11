@@ -9,13 +9,15 @@
  * into the world chunks. `x`/`y` are the LOD-0 world pixel the camera
  * anchors the sprite on (the animal's own ground point), and `phase` is
  * a 0..1 offset into the frame cycle so they do not move in lockstep.
+ * A kind that carries `frameMs` keeps its own period; the rest use
+ * FAUNA_FRAME_MS.
  */
 
 export const FAUNA_FRAME_MS = 280;
-export const FAUNA_ATLAS_SIZE = { width: 290, height: 68 } as const;
+export const FAUNA_ATLAS_SIZE = { width: 290, height: 114 } as const;
 
 export const FAUNA_ATLAS =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASIAAABECAYAAAAlZDhFAAAFjklEQVR42u2du4ocRxRA9y+UKXHiSIkcbGSMAgkUGpzIicGZMUqFDfoCgYTS/QBjf4GdObVx4H9w4MQoUWCEkhY14sLdS726Xv2oc+DSszP92K7tOn1vzU7N1RUAAPh5+u1Xy82r55dwj0dvDwBw5QTy+MH1RSR3Prm/jN4eAODKScRlMhJrZVK7/VHayAbHB2iYCenSSsoryXB6bn+0trLB8ecdxsAejS8sEYYN/XyP7RERxz/6NYBFENEmbSV3RPvc6Dvylp3PZr8zdUhE1LEs80nEyqTH9ntJsyVi56E7Yen6LTqA7/gjM6DU+Z+9z7x/93bRgUUQUTF2wDVXLr5xsFwJlQ7wrjl+TwGtPf8z9xl7vWCShiLSDasf54qoZPu9yEhfWKkIiSYVJSIqEUHPDCh1/mcVUupvTpnWQUS2gdeKaM32eyjLfG9Jx+SUI6LYPmtKsVwR1JSn9mZScv6+1xARZMko1KHWvH1fsv0eS7UeImp90ee8XpIVtjz/2rJ0TzcsNx4UGyfj0wSNOqI0toRcQCO23/u4Ua2ISjOTFqXhGvnmtEHq+Dn7PeogdWw8kIHrRvz+5t/qdwP09m5/R5ZyrQjWdjjd+WMyiB3fbpfq+FuI6Kj9w75b5gss0qGht9rHXlLx2qgtDUsG0msEUHvsFmXpkWWEQRrx/x/PmorI7e/obeLraLb8bDUomyuC1PFbiCAmmtTxzzA4Hbu+3WcodRvIzxikAW9/erIcab9bCcmVmzp0ZxxVPtvjj5Rx7PxnGawlG+qYCR1x36Oxd0J9R+T48/UZqSAwyEFEcSYZScmpy1iOD3AQQZxJRlvfDWc/PpyILcZuzjJe5M5jy3OZ/fgAAAAAAAAAAAAAAAAAAAAAAABwUGTSJpnY6Sz7OTu/3jxdXPRaHwARIaIs7n7x2dJjXajntxffLC+/e3SJ0Dryult36sbSn5LWAij5nFCLb2do+fvMJKOf//z+0j6pJbQXi84yfWJJrT9VI8oUnr75YkId364bk0utQHzTR9j9IKSP/PDLk+XzH7+8hH1OLz/9+uGtJSpphxPIf3+9vhU+qYiYQuunMqbTlmBWRrrT60m+rYhiWY6Vh91PSh4lv8+sHUAE5Ob4kccu20ktnYxkiUbqBLRGLPI4tL7LjqYTke30azp+qPPbfdn9xLaPZWmx/YgYZ/x6FpGPDleahZZOPHapQ2dVkJaQFZK8AWBLMl95Flt/2jEiW5aFSqFY9hHLrkJZVUpEuaUiIrodVjC+0ELSgWLyx4i0ZFxWKmJxj2UMyYolZ/2pqf36EztHsW97/XpMHKHt14hxBu5c31skdDYjUvHJR2SDeNoKyfezfvzmn78XF6n1ZT1kpL5pQM87XNRR1H728PvMQI5cEFA9ucJALJVCajG95972g4SQERyMVvNG720/Z4X/rAYAAAAAAAAAAAAAAAAAAAAAAAAAANgT009zCQD7gOkMYEYeP7heRm4HmTKacupLmBo3vU3u3Fhr1gVkBFAkJMl2bOjXYYCE3HiR+4Q3s8/BbMg8RE447ssKJPuRoBwblAWJhCSQ0bYZKW0/DicZkZBMgSyBjBDRqXHtmxu6RIA+ZZn9Xj9fUJ4N6hhWRLTKvkQkP9N6bbMhXxakl/p5bggD/iD6wueC34eErIjcsnROcQiLSEeoNENEA/4YUp7pi5+W2Y+MKNP6lGS5GZGbM1yvT+sNEJF7zMU+XkT2ZqAHrkPf3Q7lEgplQbExIh20YkP0xe3rBLTQ+L+FbvvQY2gnIVuexd41Q0adL37f3ZmLHmYQUWisyDc2hIg6I1+jK8GAKJxVQlo6vmEK339W+0TG8MWgMQtaBc4qo9gNWZdmsRsyGVEHUncBgBlw8pE+IDKiVQAAAAAAAKCAD+tgWySIk7NLAAAAAElFTkSuQmCC';
+  'data:image/png;base64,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';
 
 export interface FaunaKind {
   readonly id: string;
@@ -29,6 +31,8 @@ export interface FaunaKind {
   readonly anchorX: number;
   readonly anchorY: number;
   readonly animated: boolean;
+  /** Own frame period in ms; the atlas period when it is absent. */
+  readonly frameMs?: number;
 }
 
 export const FAUNA_KINDS: Readonly<Record<string, FaunaKind>> = {
@@ -77,6 +81,37 @@ export const FAUNA_KINDS: Readonly<Record<string, FaunaKind>> = {
     frameWidth: 20, frameHeight: 16, frames: 1,
     anchorX: 10, anchorY: 8, animated: false,
   },
+  'inland.burro': {
+    id: 'inland.burro', atlasX: 39, atlasY: 97,
+    frameWidth: 18, frameHeight: 12, frames: 1,
+    anchorX: 8, anchorY: 6, animated: false,
+  },
+  'inland.caballo': {
+    id: 'inland.caballo', atlasX: 121, atlasY: 73,
+    frameWidth: 24, frameHeight: 14, frames: 2,
+    anchorX: 10, anchorY: 7, animated: false,
+  },
+  'inland.chivo': {
+    id: 'inland.chivo', atlasX: 234, atlasY: 74,
+    frameWidth: 16, frameHeight: 12, frames: 1,
+    anchorX: 6, anchorY: 6, animated: false,
+  },
+  'inland.gallina': {
+    id: 'inland.gallina', atlasX: 130, atlasY: 98,
+    frameWidth: 10, frameHeight: 10, frames: 3,
+    anchorX: 5, anchorY: 5, animated: true,
+    frameMs: 600,
+  },
+  'inland.perro': {
+    id: 'inland.perro', atlasX: 235, atlasY: 97,
+    frameWidth: 14, frameHeight: 12, frames: 1,
+    anchorX: 6, anchorY: 8, animated: false,
+  },
+  'inland.vaca': {
+    id: 'inland.vaca', atlasX: 22, atlasY: 72,
+    frameWidth: 26, frameHeight: 16, frames: 2,
+    anchorX: 11, anchorY: 7, animated: false,
+  },
 };
 
 export interface FaunaPlacement {
@@ -100,6 +135,14 @@ export const FAUNA_ANIMATED: readonly FaunaPlacement[] = [
   { kind: 'fauna.cangrejo', x: 3143, y: 1187, phase: 0.2455 },
   { kind: 'fauna.cangrejo', x: 3857, y: 1183, phase: 0.8473 },
   { kind: 'fauna.cangrejo', x: 4337, y: 1188, phase: 0.2869 },
+  { kind: 'inland.gallina', x: 2334, y: 365, phase: 0.7569 },
+  { kind: 'inland.gallina', x: 2346, y: 355, phase: 0.0924 },
+  { kind: 'inland.gallina', x: 3402, y: 603, phase: 0.7794 },
+  { kind: 'inland.gallina', x: 3412, y: 592, phase: 0.8816 },
+  { kind: 'inland.gallina', x: 3394, y: 591, phase: 0.7703 },
+  { kind: 'inland.gallina', x: 2358, y: 804, phase: 0.6284 },
+  { kind: 'inland.gallina', x: 2378, y: 796, phase: 0.2848 },
+  { kind: 'inland.gallina', x: 2342, y: 789, phase: 0.7529 },
 ];
 
 /**
