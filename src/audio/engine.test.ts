@@ -18,6 +18,7 @@ import {
   FADE_OUT_SECONDS,
   MASTER_LEVEL,
   SCHEDULE_AHEAD_SECONDS,
+  SCHEDULER_TICK_MS,
   SPACE_DAMP_HZ,
   SPACE_FEEDBACK,
   SPACE_HIGHPASS_HZ,
@@ -26,8 +27,10 @@ import {
   TONE_LOWPASS_HZ,
   VINYL_LEVEL,
   VINYL_LOWPASS_HZ,
+  createAudioSingleton,
   createMusicEngine,
 } from './engine.ts';
+import type { MusicEngine } from './engine.ts';
 import type {
   AudioBufferLike,
   AudioBufferSourceNodeLike,
@@ -272,6 +275,7 @@ function mockContext() {
   let resumes = 0;
   let suspends = 0;
   let closes = 0;
+  const stateListeners = new Set<() => void>();
 
   const destination: AudioNodeLike = {
     connect() {
@@ -326,6 +330,12 @@ function mockContext() {
       bufferSources.push(entry);
       return entry.node;
     },
+    addEventListener(type: 'statechange', listener: () => void) {
+      if (type === 'statechange') stateListeners.add(listener);
+    },
+    removeEventListener(type: 'statechange', listener: () => void) {
+      if (type === 'statechange') stateListeners.delete(listener);
+    },
     resume() {
       state = 'running';
       resumes += 1;
@@ -347,6 +357,14 @@ function mockContext() {
     context,
     gains,
     oscillators,
+    /** Put the context in a state the page did not ask for (a locked screen). */
+    setState(next: string) {
+      state = next;
+    },
+    /** What the platform does when it changes the state on its own. */
+    fireStateChange() {
+      for (const listener of [...stateListeners]) listener();
+    },
     filters,
     delays,
     panners,
@@ -387,11 +405,22 @@ function fakeTimers() {
       const timer = [...timers].reverse().find((entry) => !entry.cleared && !entry.fired);
       assert.ok(timer, 'había un temporizador pendiente');
       timer.fired = true;
-      timer.cleared = true;
       timer.callback();
+    },
+    /** What a real `setInterval` does: every timer still armed fires again. */
+    fireRecurring(): void {
+      for (const timer of timers) {
+        if (timer.cleared) continue;
+        timer.fired = true;
+        timer.callback();
+      }
     },
     pending(): number {
       return timers.filter((entry) => !entry.cleared && !entry.fired).length;
+    },
+    /** Timers the engine never let go of, the way the browser counts them. */
+    uncleared(): number {
+      return timers.filter((entry) => !entry.cleared).length;
     },
   };
 }
@@ -410,6 +439,19 @@ function setup(song = composeSong()) {
 
 /** The fixed graph is built before any note: remember how many nodes it owns. */
 const FIXED_GAINS = 7;
+
+/**
+ * Drive the scheduler at its real cadence: the pump wakes every
+ * `SCHEDULER_TICK_MS` of context time. A test that jumps the clock in one go is
+ * simulating a throttled timer, not a running page.
+ */
+function walk(mock: ReturnType<typeof mockContext>, engine: MusicEngine, seconds: number): void {
+  const step = SCHEDULER_TICK_MS / 1000;
+  for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += step) {
+    mock.advance(step);
+    engine.pump();
+  }
+}
 
 test('the graph exists once: tone, space network and one vinyl bed', () => {
   const { mock, engine } = setup();
@@ -496,9 +538,9 @@ test('the scheduler emits the seeded events at their exact times', () => {
     new Array(12).fill(0),
   );
 
-  // A later wake-up only adds what the new horizon reaches.
-  mock.advance(1.8);
-  engine.pump();
+  // A later wake-up only adds what the new horizon reaches. The clock is walked
+  // at the scheduler's own cadence, so no event is ever behind it.
+  walk(mock, engine, 1.8);
   assert.deepEqual(
     engine.snapshot().scheduled.slice(4).map((event) => [event.voice, event.midi, Number(event.at.toFixed(6))]),
     [
@@ -513,6 +555,7 @@ test('the scheduler emits the seeded events at their exact times', () => {
       ['piano', 56, 1.933333], // ... and doubles it
     ],
   );
+  assert.equal(engine.snapshot().overdueSkipped, 0, 'un planificador sano nunca llega tarde');
   // Frequencies are equal-tempered MIDI, not guesses.
   const body = mock.oscillators[0];
   assert.ok((body?.frequency[0]?.value ?? 0) > 103 && (body?.frequency[0]?.value ?? 0) < 104);
@@ -579,9 +622,9 @@ test('the piano is modelled: a few ms of attack, an exponential decay, two parti
 test('the piano is the whole graph: no sawtooth, no pad and no drum voice', () => {
   const { mock, engine, song } = setup();
   engine.start();
-  // Walk a whole loop, so every voice the score can ever ask for is on record.
-  mock.advance(MUSIC_LOOP_SECONDS);
-  engine.pump();
+  // Walk a whole loop at the scheduler's cadence, so every voice the score can
+  // ever ask for is on record.
+  walk(mock, engine, MUSIC_LOOP_SECONDS);
 
   assert.ok(mock.oscillators.length > 0, 'el piano suena');
   // Two waveforms and only two: a triangle body and sine partials. There is no
@@ -679,10 +722,11 @@ test('the loop repeats at exactly loopSeconds, so the seam is inaudible', () => 
   const { mock, engine } = setup();
   engine.start();
 
-  // Walk to the end of the loop: the scheduler catches up with everything it
-  // missed, then the next wake-up reaches past the loop point and schedules the
-  // first events of the next cycle.
-  mock.advance(MUSIC_LOOP_SECONDS - SCHEDULE_AHEAD_SECONDS - 0.1);
+  // Walk to the end of the loop at the pump's real cadence, then step over the
+  // loop point: the next wake-up reaches past it and schedules the first events
+  // of the next cycle.
+  walk(mock, engine, MUSIC_LOOP_SECONDS - 0.5);
+  mock.advance(0.3);
   engine.pump();
   mock.advance(0.2);
   engine.pump();
@@ -759,11 +803,14 @@ test('start resumes inside the caller task and reports a refused context honestl
 
   // The next gesture retries on the same graph, and the promise tells the truth.
   const notesBefore = mock.oscillators.length;
+  assert.equal(notesBefore, 0, 'un contexto parado no se programa: nada se acumula dentro');
   refuse = false;
   const second = engine.start();
   assert.equal(calls, 2, 'el reintento vuelve a pedir resume');
   assert.equal(await second, true, 'esta vez el contexto corre');
-  assert.equal(mock.oscillators.length, notesBefore, 'no reprograma el mismo compas');
+  // The retry is the first start that can actually schedule, and it schedules
+  // the opening bar exactly once: 4 notes, three oscillators each.
+  assert.equal(mock.oscillators.length, 12, 'un compás, no dos');
   assert.equal(engine.snapshot().running, true);
 
   // A context that already runs needs no extra resume.
@@ -840,6 +887,8 @@ test('dispose closes the context and disconnects the bus', () => {
   engine.dispose();
   engine.start();
   engine.dispose();
+  assert.equal(engine.snapshot().schedulers, 0);
+  assert.equal(engine.snapshot().suspendTimers, 0);
 
   assert.equal(mock.stats().closes, 1, 'el contexto se cierra una vez');
   assert.equal(mock.gains[0]?.state.disconnects, 1, 'el master se suelta');
@@ -848,4 +897,233 @@ test('dispose closes the context and disconnects the bus', () => {
   assert.deepEqual(mock.bufferSources[0]?.stops, [0], 'y se detiene');
   assert.equal(engine.snapshot().running, false);
   assert.equal(mock.oscillators.length, 12, 'el acorde inicial de cuatro notas, y nada después de dispose');
+});
+
+// --- the parked context: the bug the owner heard ---------------------------------
+//
+// "si me cambio de pestaña y vuelvo, cada click o movimiento el audio se
+// entrecorta ... incluso si apago y enciendo, los entrecortes se siguen
+// manteniendo", and on the phone "suena menos de 1 segundo y se detiene".
+// The stopping was ours: the delayed suspension was armed with an interval and
+// never cleared, so from the first stop on, the context was parked again ~every
+// second for the rest of the page's life, and only a reload cleared it.
+
+test('a stop parks the context once: its delayed suspension cannot keep firing', () => {
+  const { mock, timers, engine } = setup();
+  engine.start();
+  mock.advance(2);
+  engine.stop();
+
+  assert.equal(engine.snapshot().schedulers, 0, 'parar apaga el planificador');
+  assert.equal(engine.snapshot().suspendTimers, 1, 'y deja una sola suspensión pendiente');
+
+  timers.runPending();
+  assert.equal(mock.stats().suspends, 1, 'el contexto se aparca una vez');
+  assert.equal(engine.snapshot().suspendTimers, 0, 'y la suspensión deja de existir');
+  assert.equal(timers.uncleared(), 0, 'no queda ningún temporizador nuestro encendido');
+
+  // A real setInterval fires whatever is still armed. Nothing may fire.
+  timers.fireRecurring();
+  assert.equal(mock.stats().suspends, 1, 'el contexto no se vuelve a aparcar solo');
+  assert.equal(engine.snapshot().schedulers, 0);
+});
+
+test('a restarted engine is not parked again by the stop that came before it', () => {
+  const { mock, timers, engine } = setup();
+  engine.start();
+  mock.advance(2);
+  engine.stop();
+  timers.runPending();
+  assert.equal(mock.stats().suspends, 1);
+
+  engine.start();
+  assert.equal(mock.context.state, 'running', 'volver a encender reanuda el mismo contexto');
+  assert.equal(engine.snapshot().schedulers, 1, 'un planificador, no dos');
+  assert.equal(engine.snapshot().suspendTimers, 0);
+
+  // Ten seconds of a page that is playing: nothing of ours may park it.
+  walk(mock, engine, 10);
+  assert.equal(mock.stats().suspends, 1, 'nadie lo volvió a parquear');
+  assert.equal(mock.context.state, 'running');
+  assert.equal(timers.uncleared(), 1, 'solo el planificador está encendido');
+  assert.equal(mock.stats().resumes, 2, 'un resume por arranque, ninguno más');
+});
+
+test('turning the music off and on three times leaves one scheduler and one graph', () => {
+  const { mock, timers, engine } = setup();
+  engine.start();
+
+  for (let round = 0; round < 3; round += 1) {
+    walk(mock, engine, 1);
+    engine.stop();
+    if (timers.pending() > 0) timers.runPending();
+    walk(mock, engine, 1);
+    engine.start();
+    assert.equal(engine.snapshot().schedulers, 1, `un planificador en la vuelta ${round + 1}`);
+    assert.equal(engine.snapshot().suspendTimers, 0, `sin suspensiones pendientes en la vuelta ${round + 1}`);
+    assert.equal(timers.uncleared(), 1, `un solo temporizador vivo en la vuelta ${round + 1}`);
+  }
+
+  assert.equal(mock.filters.length, 4, 'un grafo: ni un filtro más');
+  assert.equal(mock.delays.length, 3, 'ni un delay más');
+  assert.equal(mock.panners.length, 3);
+  assert.equal(mock.bufferSources.length, 1, 'un solo lecho de vinilo');
+  assert.equal(mock.stats().suspends, 3, 'una suspensión por cada parada, y ninguna más');
+});
+
+test('a delayed pump drops what it missed instead of replaying it late', () => {
+  const { mock, engine } = setup();
+  engine.start();
+  const before = engine.snapshot().scheduled.length;
+
+  // The timer was throttled (a background tab, a busy main thread): the clock
+  // ran 1,8 s while nothing pumped.
+  mock.advance(1.8);
+  engine.pump();
+
+  const fresh = engine.snapshot().scheduled.slice(before);
+  assert.ok(fresh.length > 0, 'sigue programando lo que viene');
+  for (const event of fresh) {
+    assert.ok(event.at >= 1.8, `nada se programa en el pasado (${event.at})`);
+    assert.ok(event.at <= 1.8 + SCHEDULE_AHEAD_SECONDS, 'y nada más allá de la ventana de anticipación');
+  }
+  assert.equal(engine.snapshot().overdueSkipped, 7, 'siete eventos del hueco se descartan, no se disparan tarde');
+});
+
+test('a resume after a long pause continues from now, in time, without a burst', () => {
+  const { mock, engine, song } = setup();
+  engine.start();
+  const before = engine.snapshot().scheduled.length;
+
+  // The screen locked for a minute: no pump at all, the clock ran on.
+  mock.advance(60);
+  engine.pump();
+
+  const now = mock.stats().currentTime;
+  const fresh = engine.snapshot().scheduled.slice(before);
+  assert.equal(engine.snapshot().rebased, 1, 'el reloj se rebasa al volver');
+  assert.ok(engine.snapshot().overdueSkipped > 0, 'el hueco se cuenta y se descarta');
+  assert.ok(fresh.length > 0, 'vuelve a sonar sin esperar al siguiente compás');
+  for (const event of fresh) {
+    assert.ok(event.at >= now, `nada se programa en el pasado (${event.at} < ${now})`);
+  }
+  const first = fresh[0];
+  assert.ok(first, 'la primera nota de la vuelta');
+  assert.ok(first.at - now <= song.beat, 'entra dentro de un pulso, no en una ráfaga');
+  // No instant carries the same note twice: a doubled graph would.
+  const doubled = fresh.filter(
+    (event, index) => fresh.findIndex((other) => other.at === event.at && other.midi === event.midi) !== index,
+  );
+  assert.deepEqual(
+    doubled.map((event) => [event.voice, event.midi, event.at]),
+    [],
+    'ninguna nota se programa dos veces en el mismo instante',
+  );
+});
+
+test('a context the platform suspended is waited for, never torn down', () => {
+  const { mock, engine } = setup();
+  engine.start();
+  const before = mock.oscillators.length;
+
+  // The OS interrupted the context (a locked screen, a phone call).
+  mock.setState('interrupted');
+  mock.fireStateChange();
+  mock.advance(1);
+  engine.pump();
+  assert.equal(mock.oscillators.length, before, 'en pausa no se programa nada');
+  assert.equal(engine.snapshot().running, true, 'la música sigue queriendo sonar');
+  assert.equal(engine.snapshot().schedulers, 1, 'el planificador sigue vivo, sin reiniciarse');
+
+  // Back to running: the clock is rebased and the loop continues.
+  mock.setState('running');
+  mock.fireStateChange();
+  assert.ok(engine.snapshot().scheduled.length > 4, 'sigue donde está el reloj');
+  assert.equal(engine.snapshot().schedulers, 1);
+  assert.equal(mock.filters.length, 4, 'un solo grafo');
+  assert.equal(mock.stats().suspends, 0, 'nada se parqueó desde un cambio de estado');
+});
+
+test('the engine reports the context state without ever stopping itself', () => {
+  const { mock, engine } = setup();
+  const states: string[] = [];
+  const unsubscribe = engine.subscribe((state) => states.push(state));
+
+  engine.start();
+  mock.setState('suspended');
+  mock.fireStateChange();
+  unsubscribe();
+  mock.setState('running');
+  mock.fireStateChange();
+
+  assert.deepEqual(states, ['suspended'], 'el motor avisa; el que decide es quien escucha');
+  assert.equal(engine.snapshot().running, true, 'un cambio de estado no apaga nada');
+});
+
+test('an exception inside the scheduler is caught, counted and survived', () => {
+  const { mock, engine } = setup();
+  engine.start();
+  const createOscillator = mock.context.createOscillator.bind(mock.context);
+  let thrown = 0;
+  mock.context.createOscillator = () => {
+    thrown += 1;
+    if (thrown === 1) throw new Error('sin recursos');
+    return createOscillator();
+  };
+
+  mock.advance(0.4);
+  engine.pump();
+  assert.equal(engine.snapshot().schedulerErrors, 1, 'la excepción se cuenta');
+  assert.equal(engine.snapshot().running, true, 'y no se lleva el motor por delante');
+
+  const before = mock.oscillators.length;
+  mock.advance(0.4);
+  engine.pump();
+  assert.ok(mock.oscillators.length > before, 'el planificador sigue programando después');
+  assert.equal(engine.snapshot().schedulers, 1);
+});
+
+test('the page singleton builds one context and one engine for every consumer', () => {
+  let contexts = 0;
+  const built: MusicEngine[] = [];
+  const singleton = createAudioSingleton({
+    createContext() {
+      contexts += 1;
+      return mockContext().context;
+    },
+    createEngine(context) {
+      const engine = createMusicEngine({ context });
+      built.push(engine);
+      return engine;
+    },
+  });
+
+  assert.equal(singleton.engine(), null, 'sin nadie que lo pida, no hay contexto');
+  singleton.retain();
+  singleton.retain();
+  const first = singleton.engine();
+  assert.ok(first);
+  assert.equal(singleton.engine(), first, 'el segundo consumidor reusa el mismo motor');
+  assert.equal(contexts, 1, 'un contexto');
+  assert.equal(built.length, 1, 'un grafo');
+  assert.equal(singleton.consumers(), 2);
+
+  singleton.release();
+  assert.equal(singleton.engine(), first, 'con un consumidor vivo, el motor se queda');
+  singleton.release();
+  assert.equal(singleton.engine(), null, 'sin consumidores, no queda motor');
+  assert.equal(first.snapshot().contextState, 'closed', 'y el contexto se cerró');
+
+  singleton.retain();
+  const second = singleton.engine();
+  assert.ok(second);
+  assert.notEqual(second, first, 'un montaje nuevo construye otro');
+  assert.equal(contexts, 2);
+
+  // A context the platform closed is replaced, never reused.
+  second.dispose();
+  const third = singleton.engine();
+  assert.ok(third);
+  assert.notEqual(third, second);
+  assert.equal(contexts, 3);
 });

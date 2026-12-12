@@ -16,11 +16,13 @@ import {
   MUSIC_RESUME_LABEL,
   MUSIC_STORAGE_KEY,
   browserMusicStore,
+  createGestureGate,
   initialMusicState,
   musicLabel,
   readMusicEnabled,
   reduceMusic,
   storeMusicEnabled,
+  type GestureHost,
   type MusicState,
 } from './state.ts';
 
@@ -196,6 +198,118 @@ test('a start the browser refused is honest, and the next gesture retries it', (
     hidden: false,
     blocked: false,
   });
+});
+
+test('a context the platform parked asks for a tap without turning the music off', () => {
+  const playing = reduceMusic(initialMusicState({ enabled: true }), { type: 'gesture' });
+
+  // The OS parked the AudioContext on its own (a locked screen, an interruption).
+  const parked = reduceMusic(playing, { type: 'suspended' });
+  assert.deepEqual(
+    parked,
+    { enabled: true, started: true, playing: true, hidden: false, blocked: true },
+    'sigue queriendo sonar, y el control no finge que suena',
+  );
+  assert.equal(musicLabel(parked), MUSIC_RESUME_LABEL, 'el control pide el toque que reanuda');
+
+  // Nothing here starts a game of on and off: the preference is untouched and
+  // the next gesture is read by the gate, not by the reducer.
+  assert.equal(reduceMusic(parked, { type: 'suspended' }), parked, 'dos avisos no cambian nada');
+  assert.equal(parked.enabled, true, 'la música no se apaga desde el sistema');
+  assert.equal(parked.playing, true, 'y no se para: solo espera');
+
+  const resumed = reduceMusic(parked, { type: 'resumed' });
+  assert.deepEqual(
+    resumed,
+    { enabled: true, started: true, playing: true, hidden: false, blocked: false },
+    'volver a correr limpia el aviso',
+  );
+  assert.equal(musicLabel(resumed), MUSIC_ON_LABEL);
+  assert.equal(reduceMusic(resumed, { type: 'resumed' }), resumed);
+
+  // A visitor who turned it off hears no notice about a context they are not using.
+  const off = reduceMusic(playing, { type: 'toggle' });
+  assert.equal(reduceMusic(off, { type: 'suspended' }), off);
+});
+
+function fakeHost() {
+  const listeners = new Map<string, Set<(event: Event) => void>>();
+  const add = (type: string, listener: (event: Event) => void) => {
+    const set = listeners.get(type) ?? new Set<(event: Event) => void>();
+    set.add(listener);
+    listeners.set(type, set);
+  };
+  const remove = (type: string, listener: (event: Event) => void) => {
+    listeners.get(type)?.delete(listener);
+  };
+  return {
+    host: { addEventListener: add, removeEventListener: remove } as unknown as GestureHost,
+    count(): number {
+      let total = 0;
+      for (const set of listeners.values()) total += set.size;
+      return total;
+    },
+    fire(type: string): void {
+      for (const listener of [...(listeners.get(type) ?? [])]) listener(new Event(type));
+    },
+  };
+}
+
+test('the gesture gate detaches itself as soon as the music is running', () => {
+  const page = fakeHost();
+  let gestures = 0;
+  const gate = createGestureGate({
+    host: page.host,
+    onGesture: () => {
+      gestures += 1;
+      // The start succeeded inside the gesture: there is nothing left to gate.
+      return true;
+    },
+  });
+
+  gate.arm();
+  gate.arm();
+  assert.equal(gate.armed(), true);
+  assert.equal(page.count(), MUSIC_GESTURE_EVENTS.length, 'los cinco gestos, una vez cada uno');
+
+  page.fire('pointerdown');
+  assert.equal(gestures, 1);
+  assert.equal(gate.armed(), false, 'el gate se quita solo');
+  assert.equal(page.count(), 0, 'y no queda ningún listener puesto');
+
+  page.fire('scroll');
+  page.fire('keydown');
+  assert.equal(gestures, 1, 'un gesto después del arranque no arranca nada más');
+
+  // It comes back only when whoever owns it decides the context is not running.
+  gate.arm();
+  assert.equal(page.count(), MUSIC_GESTURE_EVENTS.length);
+  page.fire('wheel');
+  assert.equal(gestures, 2);
+
+  gate.disarm();
+  gate.disarm();
+  assert.equal(page.count(), 0);
+  assert.equal(gate.armed(), false);
+});
+
+test('the gesture gate stays armed while a gesture has not started anything', () => {
+  const page = fakeHost();
+  let gestures = 0;
+  const gate = createGestureGate({
+    host: page.host,
+    // A press on the music control, or a refusal by the browser: keep listening.
+    onGesture: () => {
+      gestures += 1;
+      return false;
+    },
+  });
+  gate.arm();
+  page.fire('pointerdown');
+  page.fire('scroll');
+  assert.equal(gestures, 2);
+  assert.equal(gate.armed(), true, 'sin arranque, el gate sigue escuchando');
+  assert.equal(page.count(), MUSIC_GESTURE_EVENTS.length, 'y no se duplica al seguir armado');
 });
 
 test('the state machine never changes the preference behind the visitor', () => {

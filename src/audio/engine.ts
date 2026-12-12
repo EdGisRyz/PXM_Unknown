@@ -27,6 +27,16 @@
  * bus voices; there is never a second graph and no note node outlives its
  * sound. Nothing here starts on its own: `start()` is the only door, and the
  * caller (the React hook, after a real gesture) owns that decision.
+ *
+ * Three things this engine owns *exactly one of*, for the life of the page, and
+ * `snapshot()` proves it: the scheduler interval, the delayed parking that a
+ * `stop()` arms, and the graph itself. The parking used to be a repeating
+ * interval whose handle was dropped inside its own callback, so from the first
+ * stop on the context was suspended again about every second and only a page
+ * reload could clear it — the stutter the owner reported after leaving the tab.
+ * The scheduler also refuses to fire a note the clock has already passed, and
+ * rebases the loop onto the current instant after a silence longer than a bar:
+ * replaying what a pause swallowed is heard as a burst, not as music.
  */
 import {
   composeSong,
@@ -113,6 +123,12 @@ export interface AudioContextLike {
   createStereoPanner(): StereoPannerNodeLike;
   createBuffer(channels: number, length: number, sampleRate: number): AudioBufferLike;
   createBufferSource(): AudioBufferSourceNodeLike;
+  /**
+   * The context reports when the platform parks it (a locked screen, a phone
+   * call) and when it comes back. Optional because a mock need not have it.
+   */
+  addEventListener?(type: 'statechange', listener: () => void): void;
+  removeEventListener?(type: 'statechange', listener: () => void): void;
   resume(): Promise<void>;
   suspend(): Promise<void>;
   close(): Promise<void>;
@@ -134,6 +150,21 @@ export const SCHEDULE_AHEAD_SECONDS = 0.3;
 
 /** How often the scheduler wakes. */
 export const SCHEDULER_TICK_MS = 100;
+
+/**
+ * A note this far behind `currentTime` is dropped, never fired late. Web Audio
+ * plays a voice scheduled in the past immediately, so a handful of them is a
+ * burst — the stutter the owner heard after every pause.
+ */
+export const LATE_TOLERANCE_SECONDS = 0.02;
+
+/**
+ * More than this much silence on the scheduler means a pause, not a hiccup: the
+ * loop clock is rebased onto the current instant instead of replaying the bars
+ * nobody heard. One bar, because that is the shortest stretch whose absence is
+ * audible as a jump.
+ */
+export const PAUSE_REBASE_BARS = 1;
 
 /**
  * The brightness ceiling of the whole pitched mix. The reference recording's
@@ -231,6 +262,16 @@ export interface MusicEngineSnapshot {
   masterGain: number;
   /** The context state as the mock or the browser reports it. */
   contextState: string;
+  /** Scheduler intervals this engine owns: 0 or 1, never more. */
+  schedulers: number;
+  /** Delayed parkings it owns: 0 or 1, never more. */
+  suspendTimers: number;
+  /** Notes dropped because the clock had already passed them. */
+  overdueSkipped: number;
+  /** Times the loop clock was rebased onto `currentTime` after a pause. */
+  rebased: number;
+  /** Exceptions caught inside the scheduler. Never fatal, never silent. */
+  schedulerErrors: number;
 }
 
 export interface MusicEngine {
@@ -246,6 +287,12 @@ export interface MusicEngine {
   /** Schedule everything that falls inside the lookahead window. */
   pump(): void;
   snapshot(): MusicEngineSnapshot;
+  /**
+   * Observe the context's own state transitions (the platform parking it, and
+   * it coming back). Nothing is torn down from here: the listener decides what
+   * to show, the engine only reports. Returns the unsubscribe.
+   */
+  subscribe(listener: (state: string) => void): () => void;
 }
 
 export interface MusicEngineOptions {
@@ -256,6 +303,10 @@ export interface MusicEngineOptions {
   clearTick?: (handle: unknown) => void;
   /** Milliseconds to wait after the fade-out before suspending the context. */
   suspendAfterMs?: number;
+  /** How late a note may be before it is dropped instead of played. */
+  lateToleranceSeconds?: number;
+  /** Silence longer than this counts as a pause and rebases the loop clock. */
+  pauseRebaseSeconds?: number;
 }
 
 const defaultSetTick = (callback: () => void, milliseconds: number): unknown =>
@@ -311,6 +362,8 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
   const setTick = options.setTick ?? defaultSetTick;
   const clearTick = options.clearTick ?? defaultClearTick;
   const suspendAfterMs = options.suspendAfterMs ?? (FADE_OUT_SECONDS + 0.15) * 1000;
+  const lateTolerance = options.lateToleranceSeconds ?? LATE_TOLERANCE_SECONDS;
+  const pauseRebaseSeconds = options.pauseRebaseSeconds ?? song.bar * PAUSE_REBASE_BARS;
 
   // --- the one graph ---------------------------------------------------------
   // Everything pitched passes `tone`: the low brightness the recipe asks for.
@@ -424,21 +477,73 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
   let cycle = 0;
   let scheduled: ScheduledEvent[] = [];
   let liveVoices: LiveVoice[] = [];
-  let tickHandle: unknown = null;
-  let suspendHandle: unknown = null;
+  /** The one scheduler interval. Non-null means armed. */
+  let schedulerTimer: unknown = null;
+  /** The one delayed parking. Non-null means pending. */
+  let suspendTimer: unknown = null;
+  /**
+   * Bumped on every start, stop and dispose. A delayed parking remembers the
+   * generation it was armed for, so a stop that has already been undone cannot
+   * park the context a restarted engine is using.
+   */
+  let generation = 0;
+  /** When the scheduler last looked at the clock, to spot a pause. */
+  let lastPumpAt: number | null = null;
+  let overdueSkipped = 0;
+  let rebased = 0;
+  let schedulerErrors = 0;
+  let reportedSchedulerError = false;
+  const stateListeners = new Set<(state: string) => void>();
 
   const now = (): number => context.currentTime;
+
+  /** One scheduler, ever: arming it twice is a no-op, so no clock doubles. */
+  const armScheduler = (): void => {
+    if (schedulerTimer !== null || disposed || !running) return;
+    schedulerTimer = setTick(tick, SCHEDULER_TICK_MS);
+  };
+
+  const cancelScheduler = (): void => {
+    if (schedulerTimer === null) return;
+    clearTick(schedulerTimer);
+    schedulerTimer = null;
+  };
+
+  /** One delayed parking, ever, and it disarms itself before it runs. */
+  const cancelSuspend = (): void => {
+    if (suspendTimer === null) return;
+    clearTick(suspendTimer);
+    suspendTimer = null;
+  };
+
+  /** Report a scheduler failure once: a failing loop must not flood its own log. */
+  const reportSchedulerError = (error: unknown): void => {
+    schedulerErrors += 1;
+    if (reportedSchedulerError) return;
+    reportedSchedulerError = true;
+    if (typeof console !== 'undefined') {
+      console.warn('[música] el planificador falló y siguió:', error);
+    }
+  };
 
   /**
    * Resume the context and report the truth. The call itself is synchronous
    * (the gesture requirement); only the answer is asynchronous, and a browser
    * that stays `suspended` gets `false` instead of an optimistic `true`.
+   *
+   * A resume that wins schedules at once: the first `pump` of a start ran while
+   * the platform still reported `suspended`, so without this the first note
+   * would wait for the next tick.
    */
   const resumeContext = (): Promise<boolean> => {
     if (context.state === 'running') return Promise.resolve(true);
     try {
       return context.resume().then(
-        () => context.state === 'running',
+        () => {
+          const live = context.state === 'running';
+          if (live) pump();
+          return live;
+        },
         () => false,
       );
     } catch {
@@ -454,12 +559,6 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
     if (span <= 0) return target;
     const progress = Math.min(1, Math.max(0, (time - fadeStartedAt) / span));
     return from + (target - from) * progress;
-  };
-
-  const clearSuspend = (): void => {
-    if (suspendHandle === null) return;
-    clearTick(suspendHandle);
-    suspendHandle = null;
   };
 
   /**
@@ -567,10 +666,50 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
     });
   };
 
-  const pump = (): void => {
-    if (!running || disposed) return;
+  /**
+   * Drop every event the clock has already passed, counting them. A voice
+   * started in the past sounds immediately, so firing the ones a pause swallowed
+   * is exactly the burst that reads as a stutter; they are never played.
+   */
+  const dropPassedEvents = (time: number, maxWraps: number): void => {
+    let wraps = 0;
+    for (;;) {
+      const event = timeline[nextIndex];
+      if (!event) {
+        if (wraps >= maxWraps) return;
+        wraps += 1;
+        nextIndex = 0;
+        cycle += 1;
+        continue;
+      }
+      const at = loopStart + cycle * song.loopSeconds + event.at;
+      if (at >= time - lateTolerance) return;
+      nextIndex += 1;
+      overdueSkipped += 1;
+    }
+  };
+
+  const pumpOnce = (): void => {
     const time = now();
+    // A parked context has no clock to schedule against. Keep the score's place
+    // and wait: `statechange` is what brings it back, never a rebuild.
+    if (context.state !== 'running') {
+      pruneVoices(time);
+      return;
+    }
     const horizon = time + SCHEDULE_AHEAD_SECONDS;
+    const gap = lastPumpAt === null ? 0 : time - lastPumpAt;
+    const pause = gap > pauseRebaseSeconds;
+    // Two wraps are enough for a hiccup; a real pause is measured in loops.
+    dropPassedEvents(time, pause ? Math.ceil(gap / song.loopSeconds) + 2 : 2);
+    if (pause) {
+      // Continue from this instant, at the top of the loop, instead of replaying
+      // the bars that were never heard.
+      loopStart = time;
+      nextIndex = 0;
+      cycle = 0;
+      rebased += 1;
+    }
     // The horizon is much shorter than the loop, so one wrap per pump is the
     // norm; the guard only exists so a pathological song can never spin.
     let wraps = 0;
@@ -585,10 +724,31 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
       }
       const at = loopStart + cycle * song.loopSeconds + event.at;
       if (at >= horizon) break;
-      scheduleEvent(event, at);
       nextIndex += 1;
+      scheduleEvent(event, at);
     }
     pruneVoices(time);
+    lastPumpAt = time;
+  };
+
+  /**
+   * The scheduler body, guarded: one exception must never take the interval with
+   * it, and must never be silent either. It is caught, counted, and the next
+   * tick carries on.
+   */
+  const pump = (): void => {
+    if (!running || disposed) return;
+    try {
+      pumpOnce();
+    } catch (error) {
+      reportSchedulerError(error);
+    }
+  };
+
+  const tick = (): void => {
+    pump();
+    // Self-healing: a lost timer would otherwise mean a silent loop forever.
+    armScheduler();
   };
 
   const start = (): Promise<boolean> => {
@@ -597,8 +757,14 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
     // unlocks an AudioContext when this happens inside the gesture's own task.
     // The promise is returned, never assumed to have worked.
     const resumed = resumeContext();
+    // A second start while running is a resume and nothing else: no second
+    // graph, no second scheduler, no re-scheduled bar.
     if (running) return resumed;
-    clearSuspend();
+    // One of each, always: a start cancels whatever the last stop left pending,
+    // including a parking that has not fired yet.
+    cancelSuspend();
+    cancelScheduler();
+    generation += 1;
     running = true;
     const time = now();
     master.gain.cancelScheduledValues(time);
@@ -611,8 +777,9 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
     nextIndex = 0;
     cycle = 0;
     scheduled = [];
+    lastPumpAt = null;
     pump();
-    tickHandle = setTick(() => pump(), SCHEDULER_TICK_MS);
+    armScheduler();
     return resumed;
   };
 
@@ -623,6 +790,7 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
     // the fade-in span, and the fade-out starts from exactly where it was.
     const level = levelAt(time);
     running = false;
+    generation += 1;
     fadeFrom = level;
     fadeTo = 0;
     fadeStartedAt = time;
@@ -630,10 +798,8 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
     master.gain.setValueAtTime(level, time);
     master.gain.linearRampToValueAtTime(0, time + FADE_OUT_SECONDS);
 
-    if (tickHandle !== null) {
-      clearTick(tickHandle);
-      tickHandle = null;
-    }
+    // The clock stops here: exactly one scheduler, and it is gone.
+    cancelScheduler();
 
     // Release every voice at the end of the fade, not at the start: the tail
     // you hear is the envelope, and the nodes go away just after it.
@@ -650,28 +816,72 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
 
     // A suspended context stops consuming audio; the graph and the score stay
     // in memory, so turning the music back on is one resume and one fade-in.
-    clearSuspend();
-    suspendHandle = setTick(() => {
-      suspendHandle = null;
+    //
+    // This delay is armed exactly once and it disarms itself *before* it runs.
+    // It used to be re-armed as a repeating interval whose handle was dropped
+    // inside the callback: from the first stop on, the context was parked again
+    // about every second for the rest of the page's life. That is the cutting
+    // the owner heard after leaving the tab, and the reason only a reload
+    // repaired it.
+    cancelSuspend();
+    const armedFor = generation;
+    suspendTimer = setTick(() => {
+      cancelSuspend();
+      if (disposed || running || armedFor !== generation) return;
       for (const voice of liveVoices) {
         for (const gain of voice.gains) gain.disconnect();
         for (const source of voice.sources) source.disconnect();
       }
       liveVoices = [];
+      // Never suspend a context the platform already parked: there is nothing
+      // to gain, and a repeated suspend is one more thing to fight on resume.
+      if (context.state !== 'running') return;
       void context.suspend().catch(() => undefined);
     }, suspendAfterMs);
   };
+
+  /**
+   * The context changed state on its own. Nothing is torn down from here: a
+   * parked context (a locked screen, an OS interruption) is a pause, not a
+   * failure. Listeners are told so the control can ask for a tap; when the
+   * context comes back, the clock is picked up where it is, not where it was.
+   */
+  const onStateChange = (): void => {
+    if (disposed) return;
+    const state = context.state;
+    for (const listener of [...stateListeners]) {
+      try {
+        listener(state);
+      } catch {
+        // A listener must never be able to break the audio.
+      }
+    }
+    if (state === 'running' && running) pump();
+  };
+
+  const subscribe = (listener: (state: string) => void): (() => void) => {
+    stateListeners.add(listener);
+    return () => {
+      stateListeners.delete(listener);
+    };
+  };
+
+  if (typeof context.addEventListener === 'function') {
+    context.addEventListener('statechange', onStateChange);
+  }
 
   const dispose = (): void => {
     if (disposed) return;
     if (running) stop();
     disposed = true;
     running = false;
-    clearSuspend();
-    if (tickHandle !== null) {
-      clearTick(tickHandle);
-      tickHandle = null;
+    generation += 1;
+    cancelSuspend();
+    cancelScheduler();
+    if (typeof context.removeEventListener === 'function') {
+      context.removeEventListener('statechange', onStateChange);
     }
+    stateListeners.clear();
     for (const voice of liveVoices) {
       for (const source of voice.sources) {
         try {
@@ -707,6 +917,7 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
     stop,
     dispose,
     pump,
+    subscribe,
     snapshot: () => ({
       running,
       graphBuilt: true,
@@ -714,6 +925,73 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
       live: liveVoices.length,
       masterGain: master.gain.value,
       contextState: context.state,
+      schedulers: schedulerTimer === null ? 0 : 1,
+      suspendTimers: suspendTimer === null ? 0 : 1,
+      overdueSkipped,
+      rebased,
+      schedulerErrors,
     }),
+  };
+}
+
+/**
+ * One page, one audio: the guard that makes "one context, one graph, one
+ * scheduler" true across React mounts, hot reloads and the StrictMode double
+ * mount, instead of true per component instance.
+ *
+ * Consumers `retain()` while they are mounted and `release()` when they go. The
+ * engine is built lazily — the first `engine()` call is the one that makes an
+ * `AudioContext`, inside the gesture that asked for sound — and it is disposed
+ * only when the last consumer lets go, so a remount reuses the context that is
+ * already running instead of stacking a second one.
+ */
+export interface AudioSingletonOptions {
+  createContext(): AudioContextLike | null;
+  createEngine(context: AudioContextLike): MusicEngine;
+}
+
+export interface AudioSingleton {
+  /** A component wants audio for as long as it stays mounted. */
+  retain(): void;
+  /** It is going away. The last one out disposes the graph. */
+  release(): void;
+  /** The page's engine, built on first use. Null with no consumers or no context. */
+  engine(): MusicEngine | null;
+  /** The engine, only if one already exists (never constructs). */
+  existing(): MusicEngine | null;
+  consumers(): number;
+}
+
+export function createAudioSingleton(options: AudioSingletonOptions): AudioSingleton {
+  let consumers = 0;
+  let current: MusicEngine | null = null;
+
+  const drop = (): void => {
+    if (!current) return;
+    current.dispose();
+    current = null;
+  };
+
+  return {
+    retain: () => {
+      consumers += 1;
+    },
+    release: () => {
+      consumers = Math.max(0, consumers - 1);
+      if (consumers > 0) return;
+      drop();
+    },
+    engine: () => {
+      if (consumers < 1) return null;
+      // A context the platform closed is replaced; anything else is reused.
+      if (current && current.snapshot().contextState === 'closed') drop();
+      if (current) return current;
+      const context = options.createContext();
+      if (!context) return null;
+      current = options.createEngine(context);
+      return current;
+    },
+    existing: () => current,
+    consumers: () => consumers,
   };
 }

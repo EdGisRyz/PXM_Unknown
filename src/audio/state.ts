@@ -111,7 +111,15 @@ export type MusicEvent =
   /** The tab came back. */
   | { type: 'show' }
   /** A start attempt finished and the context is still suspended. */
-  | { type: 'interrupted' };
+  | { type: 'interrupted' }
+  /**
+   * The `AudioContext` parked itself (a locked screen, an OS interruption). The
+   * music is not turned off: it still wants to play, and the control asks for
+   * the tap that can resume it.
+   */
+  | { type: 'suspended' }
+  /** The context is running again: whatever was parked is playing again. */
+  | { type: 'resumed' };
 
 /**
  * A page load: the stored preference, silent until the first gesture — unless
@@ -157,6 +165,16 @@ export function reduceMusic(state: MusicState, event: MusicEvent): MusicState {
       // A stale failure after the visitor turned the music off changes nothing.
       if (!state.playing) return state;
       return { ...state, playing: false, blocked: true };
+    case 'suspended':
+      // The platform parked the context behind our back. Nothing is switched
+      // off — no fade, no teardown, no preference written — the control just
+      // stops claiming the music is audible and asks for the tap that resumes
+      // it. This is what a locked phone screen looks like from here.
+      if (!state.playing || state.blocked) return state;
+      return { ...state, blocked: true };
+    case 'resumed':
+      if (!state.blocked) return state;
+      return { ...state, blocked: false };
     case 'toggle':
       if (!state.enabled) {
         // Turning it on: the click is the gesture, so it starts at once.
@@ -186,4 +204,92 @@ export function reduceMusic(state: MusicState, event: MusicEvent): MusicState {
 export function musicLabel(state: Pick<MusicState, 'enabled' | 'blocked'>): string {
   if (state.blocked) return MUSIC_RESUME_LABEL;
   return state.enabled ? MUSIC_ON_LABEL : MUSIC_OFF_LABEL;
+}
+
+/**
+ * The slice of a DOM event the gate reads. Kept structural so the gate can be
+ * tested without a browser and listened to on `window` in one.
+ */
+export interface GestureEventLike {
+  target: EventTarget | null;
+}
+
+/** The `addEventListener`/`removeEventListener` pair the gate needs. */
+export interface GestureHost {
+  addEventListener(
+    type: string,
+    listener: (event: Event) => void,
+    options?: AddEventListenerOptions,
+  ): void;
+  removeEventListener(
+    type: string,
+    listener: (event: Event) => void,
+    options?: AddEventListenerOptions,
+  ): void;
+}
+
+export interface GestureGateOptions {
+  host: GestureHost;
+  /**
+   * Called for every gesture while the gate is armed. Returning `true` means
+   * "there is nothing left to start", and the gate removes its own listeners:
+   * after the music is running, no click or drag has any audio work to do.
+   */
+  onGesture(event: Event): boolean;
+  events?: readonly string[];
+  options?: AddEventListenerOptions;
+}
+
+export interface GestureGate {
+  /** Start listening. Idempotent: arming twice does not double the listeners. */
+  arm(): void;
+  /** Stop listening. Idempotent. */
+  disarm(): void;
+  armed(): boolean;
+}
+
+/**
+ * The autoplay gate.
+ *
+ * Its whole job is to be *gone* once the audio is running. It is armed at mount
+ * (and again only when the context is genuinely not running, which is what the
+ * platform parking it looks like), it detaches itself the first time a gesture
+ * reports that there is nothing left to do, and it never listens twice: the
+ * accumulation of listeners per gesture was one of the ways this page used to
+ * degrade without ever recovering.
+ */
+export function createGestureGate(options: GestureGateOptions): GestureGate {
+  const events = options.events ?? MUSIC_GESTURE_EVENTS;
+  const listenerOptions = options.options ?? { capture: true, passive: true };
+  let attached = false;
+
+  const onEvent = (event: Event): void => {
+    if (!attached) return;
+    let done = false;
+    try {
+      done = options.onGesture(event);
+    } catch {
+      // A gesture handler that throws must not leave the page without sound and
+      // without a listener: stay armed, and let the next gesture try.
+      done = false;
+    }
+    if (done) gate.disarm();
+  };
+
+  const gate: GestureGate = {
+    arm(): void {
+      if (attached) return;
+      attached = true;
+      for (const type of events) options.host.addEventListener(type, onEvent, listenerOptions);
+    },
+    disarm(): void {
+      if (!attached) return;
+      attached = false;
+      for (const type of events)
+        options.host.removeEventListener(type, onEvent, listenerOptions);
+    },
+    armed: () => attached,
+  };
+
+  return gate;
 }

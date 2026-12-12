@@ -63,10 +63,11 @@ those tags changed.
 | `pointerListeners.ts` | The native, non-passive `pointerdown/move/up/cancel` attachment on the container, with pointer capture and a `window` fallback when capture is unavailable. |
 | `cameraStore.ts` | The camera in one cell that records *why* every write happened; only `init` and `resize` are render-triggered. |
 | `../buildStamp.ts` | The build stamp printed in the footer: `vite.config.ts` injects the build timestamp through `define` (`__PXM_BUILD_STAMP__`), so a screenshot always says which bundle produced it. |
-| `../music.ts` | The app's music glue: the autoplay gate (`AudioContext` construction and `resume()` happen synchronously inside the gesture handler, which is what a phone requires), the visibility pause/resume, the localStorage preference, one engine for the page's lifetime and its disposal on unmount. `resume()`'s promise is checked: a context that stays `suspended` becomes `blocked` and asks for a tap instead of claiming to play. Exports `audioSupported()`, which hides the header control when the browser has no `AudioContext`, and `MUSIC_CONTROL_SELECTOR`, which keeps a press on the toggle from counting as the enabling gesture. |
+| `../music.ts` | The app's music glue: the autoplay gate (`AudioContext` construction and `resume()` happen synchronously inside the gesture handler, which is what a phone requires), the module-scope `createAudioSingleton` that owns the page's one context and engine, the visibility pause/resume, the `statechange` subscription that reports a platform-parked context without stopping anything, the localStorage preference, and the release on unmount. `resume()`'s promise is checked: a context that stays `suspended` becomes `blocked` and asks for a tap instead of claiming to play. Exports `audioSupported()`, which hides the header control when the browser has no `AudioContext`, and `MUSIC_CONTROL_SELECTOR`, which keeps a press on the toggle from counting as the enabling gesture. |
+| `../audio/engine.ts` | The Web Audio graph (one graph, built once) and its scheduler: one `setInterval` and one delayed parking at a time, the one-shot parking that used to be a repeating interval, the `statechange` listener, the guarded pump, the 20 ms late-note tolerance and the one-bar rebase, `snapshot()` with the timer counters, and `createAudioSingleton`. |
 | `../audio/song.ts` | The score, pure and deterministic: **solo piano**. 90 BPM in G# dorian, eight bars (one loop is 64/3 s), a I–ii–IV–I progression (G#m – A#m – C# – G#m) played as a *flowing broken chord*: a 400 ms pulse with eighth-note lifts and two sixteenth-note turns, 55 attacks per loop = 2,58/s and no gap above 400 ms. Four-note voicings (the octave on I and ii, the ninth on IV); a sparse melody an octave above it, doubled an octave below, speaking in six of the eight bars and never on a downbeat. No pad, no pulse. 4,5 % swing on the off-beat eighths and seeded vinyl crackles. Notes carry voice, role, offset, duration, MIDI and gain; `midiToFrequency` is equal temperament. |
 | `../audio/engine.ts` | The Web Audio graph and scheduler, typed against a narrow `AudioContextLike` and therefore testable in Node: one master gain at 0,20, one 4 kHz tone lowpass (Q 0,7, no resonant peak), a three-tap stereo space network with damped feedback, one seeded noise buffer for the vinyl hiss and its crackles, and one modelled voice — piano: a triangle fundamental plus sine second and third partials (trimmed to 0,22 and 0,075 when the tone opened), 6 ms attack, exponential decay, per-pitch detune that drifts over the decay. The comping and the melody are both that voice; the graph creates no pad, no sawtooth and no drum node. `start()` issues `resume()` synchronously and returns a promise resolving to whether the context actually runs. 0,8 s fade-in, 1 s fade-out, suspend on stop, `close()` on dispose. |
-| `../audio/state.ts` | The toggle's rules and its preference: enabled/started/playing/hidden/blocked, the gesture gate, the hide/show pause, the retry-on-next-gesture rule for a suspended context, the localStorage key `pxm:musica` and the Spanish `aria-label` per state (`Silenciar música`, `Música`, `Reanudar música`). Pure; the store is injected. |
+| `../audio/state.ts` | The toggle's rules and its preference: enabled/started/playing/hidden/blocked, the gesture gate (`createGestureGate`, which detaches itself once the music runs), the hide/show pause, the retry-on-next-gesture rule for a suspended context, the `suspended`/`resumed` notices for a context the platform parked, the localStorage key `pxm:musica` and the Spanish `aria-label` per state (`Silenciar música`, `Música`, `Reanudar música`). Pure; the store and the event host are injected. |
 | `railSync.ts` | The along-shore readout publisher: at most one React update per animation frame, and it can never write the camera. |
 | `diagnostics.ts` | The `?depurar=1` probe: rolling pointer counts, target CSS selectors, the target's `touch-action` and the last camera write; plus the panel's text. |
 | `DebugPanel.tsx` | The fixed, inert diagnostic panel. Renders nothing and starts no timer unless the URL carries `?depurar=1`. |
@@ -448,6 +449,65 @@ is the fixed bus — build once — plus short-lived voices; the vinyl bed is a
 single looped source that never restarts, so stopping and starting cannot make
 it click.
 
+**One page, one audio.** Three invariants hold for the life of the page, not per
+component instance, and `engine.test.ts` pins each of them:
+
+1. **One context, one graph, one scheduler, one set of voices.**
+   `createAudioSingleton` (module scope in `music.ts`, `retain()`/`release()`
+   around each mount) owns the context and the engine; the last consumer out
+   disposes it. `start()` while running is a resume and nothing else, `armScheduler`
+   cannot arm twice, and `snapshot()` reports `schedulers` 0 or 1 — never 2.
+2. **The delayed parking is one shot.** `stop()` fades out, clears the scheduler
+   and arms *one* delayed `suspend()`; that callback clears its own handle
+   before it runs, is generation-guarded (a stop already undone cannot park a
+   restarted engine) and never suspends a context the platform already parked.
+3. **The gestures are not re-armed by themselves.** `createGestureGate` listens
+   for the five `MUSIC_GESTURE_EVENTS` in the capture phase, passively, and
+   removes its own listeners the first time a gesture reports that the music is
+   already running. It comes back only when a start is refused or the platform
+   parks the context. After the music is playing, a click or a drag does no audio
+   work at all.
+
+The scheduler is also written to survive the platform: `statechange` only
+reports (the control shows `Reanudar música` while the context is parked, and the
+music is never turned off from there); a parked context schedules nothing;
+a note whose time is already behind `currentTime` is dropped, never fired late
+(`LATE_TOLERANCE_SECONDS`, 20 ms); a silence longer than a bar rebases the loop
+onto the current instant (`PAUSE_REBASE_BARS`) instead of replaying what nobody
+heard; and the pump body is wrapped so one exception is counted, logged once and
+survived rather than killing the interval.
+
+**The stutter bug** (the owner: “si me cambio de pestaña o salgo con la música
+activada y vuelvo a entrar, cada click o movimiento el audio se entrecorta …
+e incluso si apago y enciendo, los entrecortes se siguen manteniendo”; on the
+phone “se suspendió el audio al suspenderse la pantalla … suena menos de 1
+segundo y se detiene”; and “para corregir ese fallo lo único que veo posible es
+recargar la página”). The delayed parking above used to be armed with
+`setInterval` and its handle was dropped *inside* the callback, so from the first
+`stop()` on the same context was suspended again about every 1,15 s for the rest
+of the page's life. It was the page that killed its own audio, with no gesture
+involved: unlock the phone, hear one second, and the stale timer parks it again;
+touch the map, it resumes, and the timer parks it again — while every failed
+resume also added another stale timer. Nothing removed them, so only a reload
+repaired it. Measured with instrumentation wrapped around `AudioContext`,
+`setInterval` and the master output (same sequence, phone-sized touch context):
+
+| step | before: schedulers / suspend() calls / context | after: same |
+| --- | --- | --- |
+| playing | 1 / 0 / running | 1 / 0 / running |
+| hidden → visible | **2 / 3 / suspended** | 1 / 1 / running |
+| five gestures | **2 / 8 / suspended** | 1 / 1 / running |
+| toggle off → on | **3 / 23 / suspended** | 1 / 2 / running |
+| 10 s after a tap | **3 / 46 / suspended**, 0 notes/s | 1 / 3 / running, 4–8 notes/s, 600/600 audible samples |
+
+Before, the engine timers alive grew 1 → 2 → 3 and the `suspend()` count climbed
+about one per second until the page was reloaded; after, the scheduler count is
+1 whenever the music plays, exactly one parking per explicit stop, no note started
+behind the clock and never more than one graph (12 oscillators — the score's
+four-note voicing — at any instant). What remains a matter of ear is only how the
+rebase sounds: the loop restarts at the top after a pause longer than a bar,
+which is a musical choice the tests can measure but not judge.
+
 Autoplay is handled honestly: "on" is a preference, not sound. The preference
 is `pxm:musica` in `localStorage` (on unless it is exactly `0`) and the
 `AudioContext` is not even created until a real gesture on the page — any of
@@ -461,8 +521,9 @@ mounts (a tap during the first paint, `navigator.userActivation.hasBeenActive`),
 the music starts at mount instead of waiting for a second gesture. Turning it off
 writes `0` and no later gesture
 starts it, on this visit or the next. A hidden tab suspends the context and a
-visible one resumes it only if the visitor had it on. Unmounting disposes the
-engine and closes the context, so a hot reload can never stack two graphs.
+visible one resumes it only if the visitor had it on. Unmounting releases the
+page singleton, so the last one out disposes the engine and closes the context,
+and a hot reload can never stack two graphs.
 
 **The phone bug** (the owner: “en celulares aún después de moverme en el mapa la
 música … no suena, tengo que apagarla y volverla a activar”): the old path set
@@ -478,9 +539,13 @@ not, the state becomes `blocked`: the control reads **`Reanudar música`**
 instead of claiming it plays, and the next gesture retries (the reducer's
 gesture rule re-arms a blocked start). A stale failure after the visitor turned
 the music off is ignored. On `visibilitychange` the hide parks the engine and the
-show *attempts* the resume, but a phone may refuse it outside a gesture; the
-promise marks the state blocked again and the next tap is the one that restarts
-it. The platform is not fought.
+show *attempts* the resume of the context that already exists — it never builds
+anything — but a phone may refuse it outside a gesture; the promise marks the
+state blocked again and the next tap is the one that restarts it. The platform is
+not fought: when the OS parks the context while the visitor is still there (a
+locked screen), `statechange` reports it, the control switches to `Reanudar
+música`, the gesture gate comes back for exactly that one tap, and the music is
+left on. Nothing in that path calls `stop()`.
 
 Accessibility: the control is a plain button in the tab order with
 `aria-pressed` and an `aria-label` that describes the action (`Silenciar
