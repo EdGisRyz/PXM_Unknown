@@ -52,11 +52,11 @@ those tags changed.
 | `lightMode.ts` | Día · Atardecer · Noche selection: Spanish labels, session-storage read/write with a safe fallback, and the arrow/Home/End keys of the segmented control. |
 | `labels.ts` | Pure label layout: permanent destination names, screen-sized at every zoom, flipped and clamped at the viewport edges, stacked instead of overlapping, reduced to the nearest few on a narrow viewport. Also the chip hit test a tap uses. |
 | `BeachRail.tsx` | The along-shore rail: one tick per destino (hitos are not stops), the camera's position, the km from the north-west end, the two bay cross-zone links, and its pointer/keyboard behaviour. |
-| `hero.ts` | Pure explorer layer: the 32×48 canvas sprite (colour and pixel layout of the board-01 `paintHero`), its four poses (esperar, caminar, pensar, leer), the state machine that drives them, the travel curve, and the speech bubble: the copy per state and the placement ladder that keeps it on screen and clear of the destination chip. |
+| `hero.ts` | Pure explorer layer: the 32×48 canvas sprite (colour and pixel layout of the board-01 `paintHero`), its four poses (esperar, caminar, pensar, leer), the state machine that drives them, the travel curve, and the speech bubble: the copy per state and the placement ladder that keeps it on screen and clear of the destination chip. It also carries the app's other DOM-free screen-space rules for a phone: the destination card as a bottom sheet (`sheetMaxHeight`, `sheetDismissDistance`, `dismissesSheet`, `sheetDragOffset`, `markerClearShift`) and the 44 px touch target (`TOUCH_TARGET`, `touchBandPadding`). |
 | `fauna.ts` | **Generated, committed.** Every animal of the world: for the fauna kit the inlined atlas data URI, one kind per animal (frame size, frames, frame-local anchor, and its own `frameMs` when the kit gives it one) and all 56 world-anchored placements — 28 coastal and 28 inland — each with its home point, its authored pose, its frame period and a slow wander plan (`radius`, `orbitMs`, `driftMs`, `swayMs` and two phases). Then the same block for the people kit (`PEOPLE_ATLAS`, `PEOPLE_KINDS`, `PEOPLE_ANIMATED`, `PEOPLE_FRAME_MS`), its own atlas and its own slower period; people carry no wander. Written by `design/zicatela-world/.build/bake.py` from the two kits' `*.json` + `*-placements.json`, projected through the board-01 frame; never hand-edited. |
 | `faunaAnimation.ts` | Pure sprite scheduler shared by both kits: the wander point at time `t` (a bounded, stateless function of the placement — see below), the frame at `t` (still animals hold their authored pose, animated ones step once per their frame period), the world/screen pose under the camera, and an animator that paints a sprite only when its frame changed and it is on screen. A sprite that only moved costs no repaint: the layer moves its canvas with a transform. Reduced motion pins every animal to its home point, holds one frame and starts no timer. |
 | `FaunaLayer.tsx` | The world-anchored sprite canvases over the tiles (56 animals and 10 people): positioned by the map's draw loop and re-placed by one slow timer as the animals wander, repainted only on a frame change, `pointer-events: none`, `aria-hidden`. |
-| `WorldMap.tsx` | Gestures (native pointer drag, two-pointer pinch, wheel, ctrl+wheel, keyboard), viewport measurement, the world-anchored explorer, destination markers and labels, selection state, the thinking/travel timers, the light-mode grade and the rail wiring. |
+| `WorldMap.tsx` | Gestures (native pointer drag, two-pointer pinch, wheel, ctrl+wheel, keyboard), viewport measurement, the world-anchored explorer, destination markers and labels, selection state, the thinking/travel timers, the light-mode grade and the rail wiring. On a phone it also owns the sheet layout: the card is rendered beside the map (not inside it), the rail parks while the sheet is open, a name chip gets its 44 px tap band, and opening a card pans the map by the smallest distance that keeps the selected marker above the sheet. |
 | `panGesture.ts` | Pure pan/pinch reducer: per-pointer bookkeeping, the press/drag threshold, the origin rule, and a `pointerup`/`pointercancel` release that cannot leave a stale pointer. Drivable from a test without a DOM. |
 | `pointerListeners.ts` | The native, non-passive `pointerdown/move/up/cancel` attachment on the container, with pointer capture and a `window` fallback when capture is unavailable. |
 | `cameraStore.ts` | The camera in one cell that records *why* every write happened; only `init` and `resize` are render-triggered. |
@@ -64,7 +64,7 @@ those tags changed.
 | `railSync.ts` | The along-shore readout publisher: at most one React update per animation frame, and it can never write the camera. |
 | `diagnostics.ts` | The `?depurar=1` probe: rolling pointer counts, target CSS selectors, the target's `touch-action` and the last camera write; plus the panel's text. |
 | `DebugPanel.tsx` | The fixed, inert diagnostic panel. Renders nothing and starts no timer unless the URL carries `?depurar=1`. |
-| `PoiCard.tsx` | Destination card: small-caps type, name, prose description, its own caution block, an access line, the external link and the position note as the last, smallest element; hitos use a compact card with no rail stop. |
+| `PoiCard.tsx` | Destination card: small-caps type, name, prose description, its own caution block, an access line, the external link and the position note as the last, smallest element; hitos use a compact card with no rail stop. On a phone the same card is a bottom sheet: a drag handle on top, a capped height with the map still visible above it, a scrolling body, and the type plus a 44×44 close button in a head that never scrolls. |
 
 ## Fauna and people
 
@@ -149,6 +149,76 @@ Regenerating the kits is the design pipeline, not a hand edit:
 render and `python3 design/zicatela-world/.build/bake.py` (which rewrites
 `fauna.ts`; `bake.py --verify` fails if the committed table is stale, and the
 bake refuses a people set whose sprite rects overlap on the beach).
+
+## Phone layout (≤720 px)
+
+A phone is ~360–430 px wide and its height is the scarce thing. The owner's four
+412×915 screenshots showed a header, rail and footer that left the map a small
+window, and a card that covered most of what was left. The phone rules are one
+media query at the end of `styles.css`; every rule above it still applies
+unchanged on a wide viewport, which is why the desktop screenshots of the card
+are pixel-identical before and after.
+
+Measured on 412×915 with Playwright (`deviceScaleFactor: 2`, `isMobile`,
+`hasTouch`), no card open:
+
+| | before | after |
+| --- | --- | --- |
+| header | 140 px | 102 px |
+| footer | 183 px | 52 px |
+| map height | 577 px | 745 px |
+| **map share of the viewport** | **63.0%** | **81.4%** |
+
+- **Header**: two rows — title and tagline (one line each, smaller), then the
+  Día · Atardecer · Noche control and ES | EN on the same row. The 44 px control
+  height is the floor: the smallest interactive target on a phone is
+  `TOUCH_TARGET` (44 px), so the header cannot be smaller than the title block
+  plus one 44 px row. Below 400 px the tagline swaps to a shorter copy instead
+  of ending in an ellipsis.
+- **Footer**: one line, `Arrastra para explorar · toca un lugar para verlo`,
+  plus the `i` control. The instruction paragraph, the disclaimer and the build
+  stamp moved behind the `i` sheet: the stamp stays reachable, which matters
+  because it is our version tell. Nothing on a phone mentions wheel, pinch or
+  the `+/−` keys, and no zoom button is rendered anywhere (the app never had
+  one): pinch and the rail remain.
+- **Targets**: markers, the rail track, the card's close button, the `i`
+  control and the light-mode/language segments are all at least 44×44 CSS px.
+  A name chip stays a 22 px pill — it is `pointer-events: none` and its hit test
+  lives in `labels.ts` — so on a phone the *tap band* is completed to 44 px
+  (`touchBandPadding`): the exact chip wins, then the nearest chip within half
+  the difference. The rail's ticks are never smaller than on desktop (12/16 px
+  instead of 8/12) and the track itself is 44 px tall, so a thumb can drag it.
+- **The card is a bottom sheet**: full width, flush with the footer, a visible
+  drag handle, `max-height: 56vh` (56% — the owner's 55–60% band, from
+  `SHEET_MAX_SHARE`), rounded top corners, and the rail parked
+  (`[data-sheet='true']`) because the sheet covers it. The body scrolls inside;
+  the type row and the 44×44 close button sit in a non-scrolling head, which is
+  the fix for the owner's "Las Manos" bug (a tall, narrow card left the × small
+  and easy to miss). Dragging the handle far enough down
+  (`sheetDismissDistance`: a quarter of the sheet, never less than 88 px) closes
+  it; a shorter drag springs back, and an upward drag never stretches the sheet
+  away from the edge.
+- **Why the sheet is a sibling of the map.** `.world-map` is
+  `touch-action: none` (the pan owns the gesture), and an ancestor with that
+  value stops a nested scroll box from scrolling with a finger — verified with
+  a real CDP touch swipe: a scroller inside such a container stays at
+  `scrollTop: 0`, while the same scroller outside it scrolls. The phone card is
+  therefore rendered in the stage, beside `.world-map`, and only the desktop
+  card lives inside it. `PoiCard` is unchanged as a component; the DOM position
+  is the only difference.
+- **Opening a card does not move the map** unless the marker it talks about
+  would be hidden: `markerClearShift` gives the smallest pan that puts the
+  marker `SHEET_MARKER_MARGIN` (28 px) above the sheet's top edge, and zero when
+  it is already visible. It runs once per opened card, only on a phone, and its
+  camera write carries the `rail` reason — the same kind of navigation write as
+  selecting a stop on the rail. It is a vertical pan only: a destination that
+  the visitor tapped or centred on the rail is already in the map frame
+  horizontally, and centring it would be the "unexpected" move the owner asked
+  us to avoid.
+- The `i` sheet is `position: fixed` (so it is neither inside the map nor a
+  child of its `touch-action`) with its own scrolling panel, a 44×44 close
+  button, Escape to close and focus returned to the `i` control.
+- `prefers-reduced-motion` removes the sheet's slide-in and its spring-back.
 
 ## Rendering rules
 
@@ -314,7 +384,11 @@ destination and with the chip belonging to a destination it just clicked, and
 asserts for every position that the bubble keeps its Spanish copy, stays fully
 inside the viewport, never covers the sprite and never touches the chip —
 including the positions where the plain slot would have hit the chip and the
-bubble has to be pushed past it.
+bubble has to be pushed past it. The phone sheet's rules are pinned there too:
+which viewports get the sheet, that it never takes more than 60% (and at least
+55%) of the viewport, when a downward drag dismisses it, that an upward drag
+never moves it, the smallest pan that keeps the selected marker visible above
+it, and that a 22 px chip plus its band reaches the 44 px touch target.
 `lightMode.test.ts` covers the session persistence and the keyboard keys with an
 injected store, so it needs no browser storage either. `catalog.test.ts` proves
 the eleven-entry owner list, the eleven georef projections, that no entry is

@@ -504,3 +504,97 @@ export function placeHeroBubble(input: HeroBubbleInput): HeroBubble {
 
   return { text, side: chosen.side, rect, tailX, visible: true };
 }
+
+/* ------------------------------------------------------------------------- */
+/* Screen-space layout on a phone                                             */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The destination card becomes a bottom sheet on a phone, and on a phone every
+ * target has to be reachable with a thumb. Both are screen-space rules, so they
+ * live here beside the bubble's placement ladder: pure, DOM-free and testable
+ * outside the browser. The components only apply them — `PoiCard` drags the
+ * sheet with them, `WorldMap` uses `markerClearShift` to keep the selected
+ * marker visible and `touchBandPadding` to widen the tap band of a name chip.
+ *
+ * The numbers that also appear in `styles.css` (`SHEET_MAX_SHARE` → `56vh`,
+ * `SHEET_BREAKPOINT` → `max-width: 720px`, `TOUCH_TARGET` → `2.75rem`) are
+ * repeated there because CSS cannot read a TypeScript constant; the specimen in
+ * the stylesheet names this file so the pair stays discoverable.
+ */
+
+/** The last viewport width treated as a phone: the breakpoint in `styles.css`. */
+export const SHEET_BREAKPOINT = 720;
+/**
+ * Tallest the sheet may be, as a share of the viewport height. 0.56 keeps the
+ * sheet inside the owner's 55-60% band and leaves 44% of the screen as map, so
+ * the visitor can still see where the place is while reading.
+ */
+export const SHEET_MAX_SHARE = 0.56;
+/** Share of the sheet's own height a downward drag must cover to dismiss it. */
+export const SHEET_DISMISS_SHARE = 0.25;
+/** Smallest downward drag, in CSS pixels, that dismisses a short sheet. */
+export const SHEET_DISMISS_MIN = 88;
+/** Gap kept between the selected marker and the sheet's top edge, in CSS pixels. */
+export const SHEET_MARKER_MARGIN = 28;
+/** Smallest comfortable touch target on a phone, in CSS pixels. */
+export const TOUCH_TARGET = 44;
+
+/** Whether the viewport is a phone, and therefore gets the bottom sheet. */
+export function isSheetViewport(viewportWidth: number): boolean {
+  if (!Number.isFinite(viewportWidth)) return false;
+  return viewportWidth <= SHEET_BREAKPOINT;
+}
+
+/** The sheet's height ceiling for a viewport, in whole CSS pixels. */
+export function sheetMaxHeight(viewportHeight: number): number {
+  if (!Number.isFinite(viewportHeight) || viewportHeight <= 0) return 0;
+  return Math.round(viewportHeight * SHEET_MAX_SHARE);
+}
+
+/**
+ * How far the handle has to be dragged down to dismiss the sheet: a quarter of
+ * its own height, but never less than `SHEET_DISMISS_MIN`, so a short hito card
+ * is not closed by a thumb's tremor.
+ */
+export function sheetDismissDistance(sheetHeight: number): number {
+  const height = Number.isFinite(sheetHeight) && sheetHeight > 0 ? sheetHeight : 0;
+  return Math.max(SHEET_DISMISS_MIN, Math.round(height * SHEET_DISMISS_SHARE));
+}
+
+/** The sheet's offset while dragging: it follows the finger down, never up. */
+export function sheetDragOffset(dragY: number): number {
+  if (!Number.isFinite(dragY) || dragY <= 0) return 0;
+  return dragY;
+}
+
+/** Whether releasing the handle at `dragY` closes the sheet. */
+export function dismissesSheet(dragY: number, sheetHeight: number): boolean {
+  return sheetDragOffset(dragY) >= sheetDismissDistance(sheetHeight);
+}
+
+/**
+ * The smallest upward pan, in CSS pixels, that brings a marker out from behind
+ * the sheet. Zero when it is already visible: opening a card must not move the
+ * map unless the place it talks about would be hidden — and then only by the
+ * distance that shows it again, with `margin` px to spare.
+ */
+export function markerClearShift(
+  markerY: number,
+  sheetTop: number,
+  margin: number = SHEET_MARKER_MARGIN,
+): number {
+  if (!Number.isFinite(markerY) || !Number.isFinite(sheetTop) || !Number.isFinite(margin)) return 0;
+  const clearY = sheetTop - Math.max(0, margin);
+  return Math.max(0, markerY - clearY);
+}
+
+/**
+ * The band a touch target needs above and below a box shorter than
+ * `TOUCH_TARGET`, so the whole target is reachable with a thumb. A box that is
+ * already tall enough gets no band, so nothing is ever made harder to hit.
+ */
+export function touchBandPadding(boxHeight: number): number {
+  if (!Number.isFinite(boxHeight)) return 0;
+  return Math.max(0, (TOUCH_TARGET - boxHeight) / 2);
+}

@@ -25,9 +25,20 @@ import {
   INITIAL_HERO,
   THINKING_MS,
   TRAVEL_MS,
+  SHEET_BREAKPOINT,
+  SHEET_DISMISS_MIN,
+  SHEET_MARKER_MARGIN,
+  TOUCH_TARGET,
   bubbleText,
   bubbleWidth,
+  dismissesSheet,
   heroDelayMs,
+  isSheetViewport,
+  markerClearShift,
+  sheetDismissDistance,
+  sheetDragOffset,
+  sheetMaxHeight,
+  touchBandPadding,
   heroPixels,
   heroWorldPoint,
   initialHero,
@@ -38,6 +49,7 @@ import {
   type HeroTimeline,
 } from './hero.ts';
 import {
+  LABEL_HEIGHT,
   estimateLabelWidth,
   labelRect,
   layoutLabels,
@@ -1122,4 +1134,104 @@ test('a people sprite paints from the people atlas and repaints only on a frame 
     'frame nuevo: repinta',
   );
   assert.deepEqual(painted, [1, 0], 'pintó el frame 1 y luego el 0');
+});
+
+// ------------------------------------------------- the phone card sheet --
+// The owner's report, from four 412x915 screenshots: "the card covers most of
+// the map" and "on Las Manos the close button nearly disappears". The card is a
+// bottom sheet on a phone, closed by its 44 px button or by dragging the handle
+// down, and it never takes more than ~56% of the viewport: the map above it
+// stays visible. These are the rules that make it behave the same way on every
+// phone, so they live here (pure, DOM-free) and the component only applies them.
+
+test('only a phone viewport gets the sheet', () => {
+  // A phone is ~360-430 px wide; 720 px is the breakpoint already in styles.css.
+  assert.equal(isSheetViewport(360), true, 'teléfono pequeño');
+  assert.equal(isSheetViewport(412), true, 'el teléfono de las capturas');
+  assert.equal(isSheetViewport(SHEET_BREAKPOINT), true, 'el último ancho de teléfono');
+  assert.equal(isSheetViewport(SHEET_BREAKPOINT + 1), false, 'tableta pequeña: ficha anclada');
+  assert.equal(isSheetViewport(1440), false, 'escritorio: ficha anclada');
+});
+
+test('the sheet takes between 55% and 60% of the viewport at most, never more', () => {
+  for (const height of [640, 780, 915, 1024]) {
+    const max = sheetMaxHeight(height);
+    assert.ok(
+      max <= Math.round(height * 0.6),
+      `a ${height} px la hoja mide ${max} px: más del 60% del alto`,
+    );
+    assert.ok(
+      max >= Math.round(height * 0.55),
+      `a ${height} px la hoja mide ${max} px: menos del 55%`,
+    );
+    assert.equal(Number.isInteger(max), true, `${height} px: la altura debe ser entera`);
+  }
+  // The map above the sheet keeps the rest of the screen: at 915 the sheet is
+  // 512 px, so 403 px of map stay visible, which is where the owner looks.
+  assert.equal(sheetMaxHeight(915), 512);
+  assert.equal(915 - sheetMaxHeight(915), 403);
+});
+
+test('the handle dismisses the sheet only past a real downward drag', () => {
+  const sheet = sheetMaxHeight(915);
+  const threshold = sheetDismissDistance(sheet);
+
+  assert.equal(dismissesSheet(0, sheet), false, 'sin arrastre no se cierra');
+  assert.equal(dismissesSheet(40, sheet), false, 'un temblor del pulgar no cierra la ficha');
+  assert.equal(dismissesSheet(threshold - 1, sheet), false, 'justo por debajo del umbral');
+  assert.equal(dismissesSheet(threshold, sheet), true, 'el umbral cierra la ficha');
+  assert.equal(dismissesSheet(threshold + 120, sheet), true, 'más allá del umbral también');
+
+  // A short sheet (a hito card) must still need a real drag, not 25% of 90 px.
+  assert.ok(
+    sheetDismissDistance(200) >= SHEET_DISMISS_MIN,
+    'una ficha corta no se cierra con un roce',
+  );
+  assert.equal(dismissesSheet(SHEET_DISMISS_MIN - 1, 200), false);
+  assert.equal(dismissesSheet(SHEET_DISMISS_MIN, 200), true);
+  // And a tall one may ask for more than 25% of its own height but never 25%.
+  assert.ok(sheetDismissDistance(600) > 0.25 * 600 - 1, 'la hoja alta pide un arrastre proporcional');
+  assert.equal(Number.isInteger(sheetDismissDistance(600)), true);
+
+  // Dragging the other way is not a dismissal at all.
+  assert.equal(dismissesSheet(-500, sheet), false, 'hacia arriba no cierra');
+  assert.equal(dismissesSheet(Number.NaN, sheet), false, 'un valor imposible no cierra');
+});
+
+test('the sheet follows the finger down and never stretches up', () => {
+  assert.equal(sheetDragOffset(-30), 0, 'hacia arriba se queda pegada al borde');
+  assert.equal(sheetDragOffset(0), 0);
+  assert.equal(sheetDragOffset(37), 37, 'hacia abajo acompaña al dedo');
+  assert.equal(sheetDragOffset(Number.NaN), 0, 'un valor imposible no mueve nada');
+});
+
+test('opening the sheet moves the map only the smallest pan that keeps the marker visible', () => {
+  const sheetTop = 915 - sheetMaxHeight(915);
+  const margin = SHEET_MARKER_MARGIN;
+
+  assert.equal(markerClearShift(120, sheetTop, margin), 0, 'el marcador ya está arriba: el mapa no se mueve');
+  assert.equal(markerClearShift(sheetTop - margin, sheetTop, margin), 0, 'justo en el borde visible');
+
+  const hidden = sheetTop + 100;
+  const shift = markerClearShift(hidden, sheetTop, margin);
+  assert.equal(shift, 100 + margin, 'solo lo justo para quedar sobre la hoja');
+  assert.equal(hidden - shift, sheetTop - margin, 'el marcador acaba en el borde con su margen');
+
+  // The default margin is the one the sheet uses.
+  assert.equal(markerClearShift(sheetTop - SHEET_MARKER_MARGIN - 0.5, sheetTop), 0);
+  assert.equal(markerClearShift(sheetTop + 1, sheetTop), SHEET_MARKER_MARGIN + 1);
+  assert.equal(markerClearShift(Number.NaN, sheetTop, margin), 0, 'un valor imposible no mueve el mapa');
+});
+
+test('every phone target reaches 44 px, and a name chip gets the difference as a band', () => {
+  assert.ok(TOUCH_TARGET >= 44, 'el objetivo mínimo táctil es 44 px');
+
+  // A chip is 22 px tall: the band above and below completes 44.
+  const pad = touchBandPadding(LABEL_HEIGHT);
+  assert.equal(pad * 2 + LABEL_HEIGHT, TOUCH_TARGET, 'la banda táctil de la ficha mide 44 px');
+  assert.equal(pad, 11);
+
+  // The band never shrinks a target that is already big enough.
+  assert.equal(touchBandPadding(TOUCH_TARGET), 0);
+  assert.equal(touchBandPadding(TOUCH_TARGET + 20), 0);
 });

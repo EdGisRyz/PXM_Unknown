@@ -53,18 +53,23 @@ import {
   FRAME_MS,
   HERO_HEIGHT,
   HERO_WIDTH,
+  SHEET_BREAKPOINT,
   TRAVEL_MS,
   bubbleText,
   heroDelayMs,
   heroWorldPoint,
   initialHero,
+  isSheetViewport,
+  markerClearShift,
   paintHero,
   placeHeroBubble,
   reduceHero,
+  touchBandPadding,
   type HeroTimeline,
 } from './hero.ts';
 import { FaunaLayer, type FaunaLayerHandle } from './FaunaLayer.tsx';
 import {
+  LABEL_HEIGHT,
   labelAtPoint,
   labelRect,
   layoutLabels,
@@ -224,6 +229,16 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
 
   const [hero, dispatchHero] = useReducer(reduceHero, startId, initialHero);
   const [reducedMotion, setReducedMotion] = useState<boolean>(readReducedMotion);
+  /**
+   * A phone (the breakpoint in `hero.ts` and `styles.css`) turns the card into a
+   * bottom sheet *outside* this container: `.world-map` owns `touch-action:
+   * none`, and an ancestor with that value stops a nested scroll box from
+   * scrolling with a thumb. The sheet therefore lives beside the map, in the
+   * stage, and its body scrolls on its own. Desktop never leaves this branch.
+   */
+  const [sheetLayout, setSheetLayout] = useState<boolean>(() =>
+    typeof window === 'undefined' ? false : isSheetViewport(window.innerWidth),
+  );
   /** Where the camera sits on the rail, 0..1. Published once per frame. */
   const [railFraction, setRailFractionState] = useState<number>(() =>
     axis.fractionAt(initialCenter),
@@ -477,6 +492,75 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
   }, []);
 
   /**
+   * A name chip is 22 px tall. On a phone its vertical tap band is completed to
+   * 44 px (`touchBandPadding`), so a thumb does not have to land on the text:
+   * the exact chip still wins, and the nearest chip within half the difference
+   * is the fallback. On a wide viewport the hit test is the chip itself.
+   */
+  const chipTouchPad = touchBandPadding(LABEL_HEIGHT);
+  const chipAtPoint = useCallback(
+    (point: Point): string | null => {
+      const placements = placementsRef.current;
+      const exact = labelAtPoint(placements, point);
+      if (exact !== null || !sheetLayout) return exact;
+      let best: string | null = null;
+      let bestDistance = chipTouchPad;
+      for (const placement of placements) {
+        if (!placement.showLabel) continue;
+        const rect = labelRect(placement);
+        if (point.x < rect.x || point.x > rect.x + rect.width) continue;
+        const distance =
+          point.y < rect.y
+            ? rect.y - point.y
+            : Math.max(0, point.y - (rect.y + rect.height));
+        if (distance <= bestDistance) {
+          best = placement.id;
+          bestDistance = distance;
+        }
+      }
+      return best;
+    },
+    [chipTouchPad, sheetLayout],
+  );
+
+  /**
+   * On a phone the card is a bottom sheet over the map, so the destination it
+   * talks about must not end up hidden behind it. This is the one deliberate
+   * pan: it runs once per opened card, only on a phone, only when the marker is
+   * actually behind the sheet, and it moves the map by the smallest distance
+   * that brings the marker `SHEET_MARKER_MARGIN` px above the sheet's top edge.
+   * A visible marker leaves the map exactly where the visitor left it.
+   *
+   * The write carries the `rail` reason because selecting a destination from
+   * the rail is the same kind of navigation pan: the map is moved to show the
+   * place the visitor chose, never by a render.
+   */
+  const openCardId = card?.id ?? null;
+  useEffect(() => {
+    if (!sheetLayout || openCardId === null) return;
+    const container = containerRef.current;
+    const sheet = document.querySelector<HTMLElement>('.poi-card');
+    const viewport = viewportRef.current;
+    if (!container || !sheet || viewport.width <= 0 || viewport.height <= 0) return;
+    const destination = destinations.find((item) => item.id === openCardId);
+    if (!destination) return;
+    const sheetHeight = sheet.getBoundingClientRect().height;
+    const markerY = worldToScreen(camera.read(), destination.point).y;
+    const shift = markerClearShift(markerY, viewport.height - sheetHeight);
+    if (shift <= 0) return;
+    camera.write(
+      snapCamera(
+        panBy(camera.read(), { x: 0, y: -shift }, worldSize, viewport),
+        worldSize,
+        viewport,
+        readDevicePixelRatio(),
+      ),
+      'rail',
+    );
+    drawRef.current();
+  }, [camera, destinations, openCardId, sheetLayout, worldSize]);
+
+  /**
    * The pan itself: native, non-passive listeners on the container.
    *
    * React's synthetic pointer handlers are gone from this path on purpose. There
@@ -576,7 +660,7 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
             // A tap on a name selects it too, even if the browser swallowed the
             // compatibility click after the pointer stream.
             const point = localPoint(event.clientX, event.clientY);
-            const id = point ? labelAtPoint(placementsRef.current, point) : null;
+            const id = point ? chipAtPoint(point) : null;
             if (id) selectDestination(id);
           }
           if (press.remaining === 0) {
@@ -591,7 +675,17 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
     });
 
     return () => listeners.dispose();
-  }, [camera, coastBand, localPoint, probe, scheduleDraw, selectDestination, worldSize]);
+  }, [camera, chipAtPoint, coastBand, localPoint, probe, scheduleDraw, selectDestination, worldSize]);
+
+  // The layout follows the viewport: a rotated tablet gains the full desktop
+  // card again, and a resized window does not keep a phone sheet on desktop.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia(`(max-width: ${SHEET_BREAKPOINT}px)`);
+    const onChange = () => setSheetLayout(isSheetViewport(window.innerWidth));
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
 
   // Reduced motion: the poses stay, the bobbing and the walk do not.
   useEffect(() => {
@@ -727,7 +821,7 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
     if (target?.closest('button, a, .poi-card, .beach-rail')) return;
     const point = localPoint(event.clientX, event.clientY);
     if (!point) return;
-    const id = labelAtPoint(placementsRef.current, point);
+    const id = chipAtPoint(point);
     if (id) selectDestination(id);
   };
 
@@ -793,6 +887,7 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
         ref={containerRef}
         className="world-map"
         data-light={lightMode}
+        data-sheet={sheetLayout && card ? 'true' : undefined}
         role="region"
         aria-label="Mapa ilustrado de Zicatela con los destinos"
         tabIndex={0}
@@ -884,7 +979,13 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
           </div>
         ))}
 
-        {card ? <PoiCard destination={card} onClose={closeCard} /> : null}
+        {/* Desktop: the anchored card inside the map, exactly as before. On a
+            phone the card is rendered below as a bottom sheet, outside this
+            container: `.world-map` is `touch-action: none`, and that value on
+            an ancestor stops a nested scroll box from scrolling with a finger.
+            The rail is parked while the sheet is open (`data-sheet`), because
+            the sheet covers it. */}
+        {card && !sheetLayout ? <PoiCard destination={card} onClose={closeCard} /> : null}
 
         <BeachRail
           lengthM={axis.lengthM}
@@ -897,6 +998,8 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
           onSelectStop={selectRailStop}
         />
       </div>
+
+      {card && sheetLayout ? <PoiCard destination={card} onClose={closeCard} /> : null}
 
       <DebugPanel probe={probe} snapshot={readSnapshot} />
     </Fragment>

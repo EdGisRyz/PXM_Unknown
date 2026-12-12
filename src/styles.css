@@ -92,6 +92,12 @@ button {
   text-overflow: ellipsis;
 }
 
+/* The phone variant of the tagline is only used on the narrowest screens (see
+   the 400 px query at the end); everywhere else the full line is printed. */
+.app__tagline--short {
+  display: none;
+}
+
 .lang {
   display: inline-flex;
   align-items: center;
@@ -217,6 +223,13 @@ button {
   color: rgb(241 228 203 / 82%);
 }
 
+/* The phone footer is one line plus an `i` control: both are hidden on a wide
+   screen, which keeps the full instructions and the printed build stamp. */
+.app__hint--phone,
+.app__info {
+  display: none;
+}
+
 .app__footer kbd {
   border: 1px solid rgb(241 228 203 / 35%);
   border-bottom-width: 2px;
@@ -224,6 +237,83 @@ button {
   padding: 0 0.25rem;
   font: inherit;
   font-size: 0.72rem;
+}
+
+/* The `i` sheet on a phone: the disclaimer and the build stamp, one thumb tap
+   away instead of five lines above the footer. It is fixed, so it is neither in
+   the app's grid nor inside the map (whose `touch-action: none` would stop its
+   body from scrolling), and it paints above every other layer. */
+.info-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(3 12 18 / 55%);
+}
+
+.info-sheet__panel {
+  width: 100%;
+  max-height: 70vh;
+  max-height: 70dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem 0.9rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgb(241 228 203 / 25%);
+  border-radius: 16px 16px 0 0;
+  background: rgb(23 35 51 / 98%);
+  box-shadow: 0 -18px 40px rgb(3 12 18 / 55%);
+  color: rgb(241 228 203 / 84%);
+  font-size: 0.8rem;
+}
+
+.info-sheet__panel p {
+  margin: 0;
+}
+
+.info-sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.info-sheet__title {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--pxm-sand);
+}
+
+.info-sheet__close {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(241 228 203 / 12%);
+  color: var(--pxm-sand);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.info-sheet__close:hover {
+  background: rgb(241 228 203 / 22%);
+}
+
+.info-sheet__close:focus-visible {
+  outline: 2px solid var(--pxm-turquoise);
+  outline-offset: 2px;
+}
+
+.info-sheet__build {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: rgb(191 237 230 / 62%);
 }
 
 /* ---------------------------------------------------------------- world map */
@@ -706,6 +796,19 @@ button {
   gap: 0.5rem;
 }
 
+/* The drag handle only exists on a phone (see the media query at the end); the
+   anchored desktop card has no handle and needs none. */
+.poi-card__grip {
+  display: none;
+}
+
+/* On desktop the body is a pass-through: its children stay the card's own grid
+   items, so the anchored card is exactly the card it always was. On a phone it
+   becomes the scrolling part, beside the fixed handle and close button. */
+.poi-card__body {
+  display: contents;
+}
+
 /* The type reads at a glance: small caps above the name. */
 .poi-card__type {
   margin: 0;
@@ -1085,10 +1188,6 @@ button {
 }
 
 @media (max-width: 620px) {
-  .app__tagline {
-    white-space: normal;
-  }
-
   .app__stage {
     padding: 0.5rem;
   }
@@ -1108,5 +1207,252 @@ button {
   /* The explorer's bubble appears and disappears instantly. */
   .hero-bubble {
     transition: none;
+  }
+
+  /* The sheet neither slides in nor springs back: it is simply there. */
+  .poi-card {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------ phone (≤720) */
+
+/* The owner's four 412×915 screenshots: header, rail and footer left the map a
+   small window, and the destination card covered most of what was left. A phone
+   now gets a two-row header, a one-line footer with an `i` sheet, 44 px targets,
+   and the card as a bottom sheet that keeps the map visible above it. Every rule
+   above still applies unchanged on a wide viewport. The numbers mirror
+   `src/world/hero.ts` (`SHEET_BREAKPOINT`, `TOUCH_TARGET`, `SHEET_MAX_SHARE`). */
+@media (max-width: 720px) {
+  /* --- header: title and tagline, then both controls on one row --- */
+  .app__header {
+    display: grid;
+    grid-template-areas:
+      'brand brand'
+      'modes lang';
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    padding: 0.35rem 0.7rem 0.4rem;
+  }
+
+  .app__brand {
+    grid-area: brand;
+  }
+
+  .app__title {
+    font-size: 1rem;
+    line-height: 1.15;
+  }
+
+  .app__tagline {
+    margin-top: 0.05rem;
+    font-size: 0.68rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .light-modes {
+    grid-area: modes;
+  }
+
+  .lang {
+    grid-area: lang;
+  }
+
+  /* 44 px targets: three light modes plus ES|EN still fit a 360 px phone. */
+  .light-modes__option,
+  .lang__option {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
+    font-size: 0.72rem;
+  }
+
+  /* --- footer: one line and the `i` sheet --- */
+  .app__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.2rem 0.6rem 0.25rem;
+    font-size: 0.72rem;
+  }
+
+  .app__hint--full,
+  .app__disclaimer,
+  .app__build {
+    display: none;
+  }
+
+  .app__hint--phone {
+    display: block;
+    color: rgb(241 228 203 / 82%);
+  }
+
+  .app__info {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 1px solid rgb(241 228 203 / 28%);
+    border-radius: 50%;
+    background: rgb(23 35 51 / 60%);
+    color: var(--pxm-sand);
+    font-size: 0.95rem;
+    font-style: italic;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* --- thumb-sized targets --- */
+  .poi-marker {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .beach-rail__track {
+    height: 2.75rem;
+  }
+
+  /* The ticks are never smaller than on desktop, and the selected one is taller
+     than it was, so the rail reads with a thumb over it. */
+  .beach-rail__stop {
+    width: 3px;
+    height: 12px;
+  }
+
+  .beach-rail__stop[data-selected='true'] {
+    width: 4px;
+    height: 16px;
+  }
+
+  .beach-rail__cursor {
+    width: 10px;
+    height: 18px;
+  }
+
+  .beach-rail__foot {
+    font-size: 0.66rem;
+  }
+
+  /* The sheet covers the rail: park it rather than leave a hidden slider in the
+     tab order behind the sheet. */
+  .world-map[data-sheet='true'] .beach-rail {
+    visibility: hidden;
+  }
+
+  /* --- the card is a bottom sheet --- */
+  .poi-card {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    /* 56% of the viewport: the owner's 55-60% band, and 44% of the screen stays
+       map. `dvh` where it exists, because on a phone with a sliding URL bar
+       `vh` can be taller than what is actually on screen. */
+    max-height: 56vh;
+    max-height: 56dvh;
+    z-index: 6;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 0.3rem;
+    padding: 0 0.85rem calc(0.8rem + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-top: 1px solid rgb(241 228 203 / 25%);
+    border-radius: 16px 16px 0 0;
+    /* Opaque: the world must not ghost through the copy. */
+    background: var(--pxm-night);
+    box-shadow: 0 -16px 36px rgb(3 12 18 / 55%);
+    cursor: auto;
+    overscroll-behavior: contain;
+    transition: transform 180ms ease;
+    animation: poi-sheet-in 200ms ease-out;
+  }
+
+  .poi-card--compact {
+    width: auto;
+    gap: 0.3rem;
+  }
+
+  /* While the handle is being dragged the sheet follows the finger with no
+     transition and no entrance animation. */
+  .poi-card[data-dragging='true'] {
+    transition: none;
+    animation: none;
+  }
+
+  .poi-card__grip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 2.75rem;
+    margin: 0 -0.85rem;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .poi-card__grip-bar {
+    width: 2.5rem;
+    height: 4px;
+    border-radius: 999px;
+    background: rgb(241 228 203 / 40%);
+  }
+
+  .poi-card__head {
+    align-items: center;
+  }
+
+  /* The "Las Manos" bug: the close button stays put, 44×44, in the sheet's
+     non-scrolling head, however long the copy is. */
+  .poi-card__close {
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 10px;
+    font-size: 1.3rem;
+  }
+
+  .poi-card__body {
+    display: grid;
+    gap: 0.45rem;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .poi-card--compact .poi-card__body {
+    gap: 0.3rem;
+  }
+}
+
+/* The sheet slides in from the bottom edge; `prefers-reduced-motion` removes it
+   (see the block above). */
+@keyframes poi-sheet-in {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Narrowest phones (360-400 px): the tagline keeps its meaning instead of
+   ending in an ellipsis. Everything else of the compact header still applies. */
+@media (max-width: 400px) {
+  .app__tagline--full {
+    display: none;
+  }
+
+  .app__tagline--short {
+    display: inline;
   }
 }

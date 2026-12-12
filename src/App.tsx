@@ -15,6 +15,17 @@ import {
 import { loadWorldPackage } from './world/worldPackage.ts';
 import type { WorldPackage } from './world/types.ts';
 
+/**
+ * The owner's disclaimer, printed once in two places: the desktop footer and the
+ * phone's `i` sheet. It is the same sentence, so it is the same string.
+ */
+const DISCLAIMER =
+  'Mapa ilustrado del corredor de Zicatela. Las posiciones son la proyección de coordenadas ' +
+  'levantadas; el georreferenciado del corredor tiene un margen de decenas de metros.';
+
+/** The one instruction a thumb needs; the desktop keeps the long version. */
+const PHONE_HINT = 'Arrastra para explorar · toca un lugar para verlo';
+
 type LoadState =
   | { status: 'loading' }
   | { status: 'ready'; world: WorldPackage }
@@ -27,6 +38,15 @@ export default function App() {
     readLightMode(browserLightModeStore()),
   );
   const lightButtons = useRef<Map<LightMode, HTMLButtonElement>>(new Map());
+  /**
+   * The phone's info sheet: the disclaimer and the build stamp live behind a
+   * single `i` control on a phone, because five lines of desktop instructions
+   * plus the notice took a third of the screen. The stamp is still reachable
+   * (it is our version tell), one thumb tap away.
+   */
+  const [infoOpen, setInfoOpen] = useState(false);
+  const infoButton = useRef<HTMLButtonElement | null>(null);
+  const infoClose = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,6 +67,25 @@ export default function App() {
     storeLightMode(browserLightModeStore(), mode);
   };
 
+  // Escape closes the info sheet and focus goes back to the control that opened
+  // it, so the sheet is never a keyboard trap with no visible way out.
+  useEffect(() => {
+    if (!infoOpen) return;
+    infoClose.current?.focus();
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setInfoOpen(false);
+      infoButton.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [infoOpen]);
+
+  const closeInfo = () => {
+    setInfoOpen(false);
+    infoButton.current?.focus();
+  };
+
   // Arrows walk the segmented group, Home/End jump to its ends; every button
   // stays a plain button with aria-pressed, so Enter/Space keep working.
   const handleLightKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -62,7 +101,16 @@ export default function App() {
       <header className="app__header">
         <div className="app__brand">
           <h1 className="app__title">PXM Explorer</h1>
-          <p className="app__tagline">Mapa ilustrado de la costa de Zicatela · Puerto Escondido, Oaxaca</p>
+          {/* The full tagline on a wide screen; on the narrowest phones the
+              shorter variant replaces it rather than ending in an ellipsis. */}
+          <p className="app__tagline">
+            <span className="app__tagline--full">
+              Mapa ilustrado de la costa de Zicatela · Puerto Escondido, Oaxaca
+            </span>
+            <span className="app__tagline--short">
+              Mapa ilustrado de Zicatela · Puerto Escondido
+            </span>
+          </p>
         </div>
 
         <div
@@ -123,21 +171,73 @@ export default function App() {
         ) : null}
       </main>
 
+      {/* On a phone this footer is one line plus the `i` control (see
+          `styles.css`); on a wide screen it is the long, unstyled-by-media
+          version below, exactly as it was. */}
       <footer className="app__footer">
-        <p className="app__hint">
+        <p className="app__hint app__hint--full">
           Arrastra para mover el mapa · rueda o pellizco para acercar · riel inferior o <kbd>+</kbd> / <kbd>−</kbd> para recorrer la costa · toca un nombre para abrir su ficha · arriba a la derecha, Día · Atardecer · Noche
         </p>
-        <p className="app__disclaimer">
-          Mapa ilustrado del corredor de Zicatela. Las posiciones son la proyección de coordenadas
-          levantadas; el georreferenciado del corredor tiene un margen de decenas de metros.
-        </p>
+        <p className="app__hint app__hint--phone">{PHONE_HINT}</p>
+        <p className="app__disclaimer">{DISCLAIMER}</p>
         <p
           className="app__build"
           title="Identificador de la compilación en pantalla; cambia con cada compilación o reinicio del servidor de desarrollo"
         >
           {buildStampLabel()}
         </p>
+        <button
+          ref={infoButton}
+          type="button"
+          className="app__info"
+          aria-expanded={infoOpen}
+          aria-controls="info-sheet"
+          aria-label="Información del mapa: aviso y compilación"
+          title="Aviso y compilación"
+          onClick={() => setInfoOpen(true)}
+        >
+          i
+        </button>
       </footer>
+
+      {infoOpen ? (
+        <div
+          className="info-sheet"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeInfo();
+          }}
+        >
+          <div
+            className="info-sheet__panel"
+            id="info-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="info-sheet-title"
+          >
+            <div className="info-sheet__head">
+              <h2 className="info-sheet__title" id="info-sheet-title">
+                Acerca del mapa
+              </h2>
+              <button
+                ref={infoClose}
+                type="button"
+                className="info-sheet__close"
+                aria-label="Cerrar la información"
+                onClick={closeInfo}
+              >
+                ×
+              </button>
+            </div>
+            <p className="info-sheet__text">{DISCLAIMER}</p>
+            <p
+              className="info-sheet__build"
+              title="Identificador de la compilación en pantalla; cambia con cada compilación o reinicio del servidor de desarrollo"
+            >
+              {buildStampLabel()}
+            </p>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
