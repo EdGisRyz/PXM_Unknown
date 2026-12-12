@@ -3,17 +3,18 @@
  *
  * One graph per engine, built when the engine is created, and it is built
  * around the *character* the score asks for rather than around a single
- * oscillator per note:
+ * oscillator per note. The piece is solo piano ("Pixel Art Piano Cura
+ * ansiedad"), so there is exactly one pitched voice in this graph and no bed
+ * for it to hide behind:
  *
  *   - a tone lowpass at 1.6 kHz is the brightness ceiling of the whole mix, so
  *     nothing above roughly 2 kHz ever bites;
  *   - the piano is modelled, not sampled: a triangle fundamental plus a sine
- *     second partial per note, a 6 ms attack and an exponential decay, with a
- *     touch of per-pitch detune that drifts over the decay so a chord breathes;
- *   - the pad lead gets its own 1.2 kHz lowpass, two sawtooths seven cents apart
- *     and a half-second swell: wide and soft, never a bright saw pad;
- *   - the drums are a single low sine with a short downward glide — a pulse you
- *     feel, not a snare that snaps;
+ *     second and third partial per note, a 6 ms attack and an exponential decay,
+ *     with a touch of per-pitch detune that drifts over the decay so a chord
+ *     breathes. The comping and the melody are the same voice, so the low chords
+ *     and the high line share one timbre; no pad, no sawtooth, no string swell
+ *     is ever created here;
  *   - the space is a send into a three-tap, damped feedback network (high-passed
  *     so lows never smear, low-passed in the loop so the tail darkens as it
  *     decays) spread across three stereo positions;
@@ -132,14 +133,12 @@ export const SCHEDULE_AHEAD_SECONDS = 0.3;
 export const SCHEDULER_TICK_MS = 100;
 
 /**
- * The brightness ceiling of the whole pitched mix. The owner's reference
- * recipe asks for a low brightness; 1.6 kHz keeps everything above ~2 kHz out
- * of the way, which is where the old sawtooth pad's edge lived.
+ * The brightness ceiling of the whole pitched mix. The score asks for a low
+ * brightness; 1.6 kHz keeps everything above ~2 kHz out of the way, which is
+ * where a bright piano's edge would live. It is the only pitched filter in the
+ * graph: with a single piano voice there is nothing for a second one to tame.
  */
 export const TONE_LOWPASS_HZ = 1600;
-
-/** The pad lead's own ceiling, on top of the tone filter: soft, no sizzle. */
-export const LEAD_LOWPASS_HZ = 1200;
 
 /** The vinyl hiss is rolled off early; it is texture, not white noise. */
 export const VINYL_LOWPASS_HZ = 3800;
@@ -171,7 +170,7 @@ export const SPACE_FEEDBACK = 0.38;
 /** The feedback loop is damped: every repeat is darker, never harsher. */
 export const SPACE_DAMP_HZ = 1400;
 
-/** …and high-passed, so the kick and the chord roots never build into mud. */
+/** …and high-passed, so the chord roots never build into mud. */
 export const SPACE_HIGHPASS_HZ = 230;
 
 /** The noise buffer both the hiss bed and the crackles read from, in seconds. */
@@ -188,19 +187,6 @@ const PIANO_HARMONIC = 0.26;
 
 /** Level of the third partial: a hint of string, not a second voice. */
 const PIANO_THIRD_HARMONIC = 0.1;
-
-/** How far the pad's two sawtooths are detuned from each other, in cents. */
-const PAD_DETUNE = 7;
-
-/** Pad envelope: a half-second swell and a long release: it is a pad, not a pluck. */
-const PAD_ATTACK = 0.5;
-const PAD_RELEASE = 0.45;
-
-/** Drums: a soft thump, tuned down by a short glide instead of a click. */
-const DRUM_ATTACK = 0.008;
-const DRUM_TAIL = 0.001;
-const DRUM_GLIDE_RATIO = 1.35;
-const DRUM_GLIDE_SECONDS = 0.05;
 
 /** How far a vinyl crackle rises, in seconds: a click, not a hit. */
 const CRACKLE_ATTACK = 0.002;
@@ -264,9 +250,7 @@ const defaultClearTick = (handle: unknown): void => {
 /** The order voices share a start time in, for the merged timeline. */
 const VOICE_RANK: Readonly<Record<MusicVoice | 'vinyl', number>> = {
   piano: 0,
-  drums: 1,
-  pad: 2,
-  vinyl: 3,
+  vinyl: 1,
 };
 
 /** A timestamped event the scheduler walks: a note or a vinyl crackle. */
@@ -320,12 +304,6 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
   tone.frequency.setValueAtTime(TONE_LOWPASS_HZ, context.currentTime);
   tone.Q.setValueAtTime(0.7, context.currentTime);
   tone.connect(master);
-
-  const leadFilter = context.createBiquadFilter();
-  leadFilter.type = 'lowpass';
-  leadFilter.frequency.setValueAtTime(LEAD_LOWPASS_HZ, context.currentTime);
-  leadFilter.Q.setValueAtTime(0.5, context.currentTime);
-  leadFilter.connect(tone);
 
   // --- the space: three taps, damped feedback, spread in stereo ---------------
   const spaceSend = context.createGain();
@@ -504,65 +482,6 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
     scheduled.push({ voice: 'piano', midi: note.midi, at, duration: note.duration });
   };
 
-  /**
-   * The pad lead: two sawtooths seven cents apart under a half-second swell,
-   * through the lead lowpass. Long sustain, no percussive edge.
-   */
-  const schedulePad = (note: MusicNote, at: number): void => {
-    const end = at + note.duration;
-    const attack = Math.min(PAD_ATTACK, note.duration * 0.35);
-    const release = Math.min(PAD_RELEASE, note.duration * 0.3);
-    const sustainUntil = Math.max(at + attack, end - release);
-    const frequency = midiToFrequency(note.midi);
-
-    const envelope = context.createGain();
-    envelope.connect(leadFilter);
-    envelope.gain.setValueAtTime(0, at);
-    envelope.gain.linearRampToValueAtTime(note.gain, at + attack);
-    envelope.gain.setValueAtTime(note.gain, sustainUntil);
-    envelope.gain.exponentialRampToValueAtTime(note.gain * 0.002, end);
-    envelope.gain.setValueAtTime(0, end);
-
-    const sources: OscillatorNodeLike[] = [];
-    for (const cents of [-PAD_DETUNE, PAD_DETUNE]) {
-      const osc = context.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(frequency, at);
-      osc.detune.setValueAtTime(cents, at);
-      osc.connect(envelope);
-      osc.start(at);
-      osc.stop(end + 0.02);
-      sources.push(osc);
-    }
-
-    liveVoices.push({ sources, gains: [envelope], endsAt: end + 0.02 });
-    scheduled.push({ voice: 'pad', midi: note.midi, at, duration: note.duration });
-  };
-
-  /** The drums: one sine, glided down a little, under a short decay. */
-  const scheduleDrums = (note: MusicNote, at: number): void => {
-    const end = at + note.duration;
-    const frequency = midiToFrequency(note.midi);
-
-    const envelope = context.createGain();
-    envelope.connect(tone);
-    envelope.gain.setValueAtTime(0, at);
-    envelope.gain.linearRampToValueAtTime(note.gain, at + DRUM_ATTACK);
-    envelope.gain.exponentialRampToValueAtTime(note.gain * DRUM_TAIL, end);
-    envelope.gain.setValueAtTime(0, end);
-
-    const osc = context.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(frequency * DRUM_GLIDE_RATIO, at);
-    osc.frequency.linearRampToValueAtTime(frequency, at + DRUM_GLIDE_SECONDS);
-    osc.connect(envelope);
-    osc.start(at);
-    osc.stop(end + 0.02);
-
-    liveVoices.push({ sources: [osc], gains: [envelope], endsAt: end + 0.02 });
-    scheduled.push({ voice: 'drums', midi: note.midi, at, duration: note.duration });
-  };
-
   /** A vinyl crackle: a short burst read from the shared noise buffer. */
   const scheduleCrackle = (crackle: VinylCrackle, at: number): void => {
     const end = at + crackle.duration;
@@ -596,17 +515,7 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
       midi: event.midi,
       gain: event.gain,
     };
-    switch (note.voice) {
-      case 'piano':
-        schedulePiano(note, at);
-        return;
-      case 'pad':
-        schedulePad(note, at);
-        return;
-      case 'drums':
-        scheduleDrums(note, at);
-        return;
-    }
+    schedulePiano(note, at);
   };
 
   /** Drop voices whose stop time has passed, so the list cannot grow forever. */
@@ -748,7 +657,6 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
     spaceSend.disconnect();
     damp.disconnect();
     feedback.disconnect();
-    leadFilter.disconnect();
     tone.disconnect();
     master.disconnect();
     void context.close().catch(() => undefined);

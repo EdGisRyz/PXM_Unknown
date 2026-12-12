@@ -4,10 +4,11 @@
  *
  * There is no sound in Node, so what is pinned here is everything a browser
  * would otherwise be the only witness of: one graph and only one, the seeded
- * events scheduled at their exact times, the modelled voices (a percussive
- * piano, a filtered pad, a soft pulse), the space network's taps and pans, the
- * seeded vinyl bed and its crackles, the master fade envelope, suspend/resume
- * on the tab's lifecycle, and a full teardown when the engine is disposed.
+ * events scheduled at their exact times, the one modelled voice (a percussive
+ * piano carrying the comping and the melody alike), the absence of any pad,
+ * sawtooth or drum node, the space network's taps and pans, the seeded vinyl
+ * bed and its crackles, the master fade envelope, suspend/resume on the tab's
+ * lifecycle, and a full teardown when the engine is disposed.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -15,7 +16,6 @@ import test from 'node:test';
 import {
   FADE_IN_SECONDS,
   FADE_OUT_SECONDS,
-  LEAD_LOWPASS_HZ,
   MASTER_LEVEL,
   SCHEDULE_AHEAD_SECONDS,
   SPACE_DAMP_HZ,
@@ -411,7 +411,7 @@ function setup(song = composeSong()) {
 /** The fixed graph is built before any note: remember how many nodes it owns. */
 const FIXED_GAINS = 7;
 
-test('the graph exists once: tone, lead, space network and one vinyl bed', () => {
+test('the graph exists once: tone, space network and one vinyl bed', () => {
   const { mock, engine } = setup();
 
   assert.equal(mock.oscillators.length, 0, 'crear el motor no enciende ninguna nota');
@@ -419,17 +419,20 @@ test('the graph exists once: tone, lead, space network and one vinyl bed', () =>
   assert.equal(mock.bufferSources[0]?.node.loop, true, 'el lecho se repite');
   assert.equal(mock.gains.length, FIXED_GAINS, 'master, envío, tres taps, feedback y vinilo');
 
-  // Brightness: the tone filter is the ceiling of the whole pitched mix.
+  // Four filters and no more: with a single pitched voice there is nothing for
+  // a second, voice-specific lowpass to tame.
+  assert.equal(mock.filters.length, 4, 'tono, paso alto, cola y vinilo');
+
+  // Brightness: the tone filter is the ceiling of the whole piano.
   const lowpasses = mock.filters
     .filter((filter) => filter.node.type === 'lowpass')
     .map((filter) => filter.frequency[0]?.value);
   assert.deepEqual(
     lowpasses,
-    [TONE_LOWPASS_HZ, LEAD_LOWPASS_HZ, SPACE_DAMP_HZ, VINYL_LOWPASS_HZ],
-    'tono, lead, cola del espacio y vinilo',
+    [TONE_LOWPASS_HZ, SPACE_DAMP_HZ, VINYL_LOWPASS_HZ],
+    'tono, cola del espacio y vinilo',
   );
   assert.ok((TONE_LOWPASS_HZ as number) <= 1800, 'el brillo no sube: nada por encima de ~2 kHz');
-  assert.ok((LEAD_LOWPASS_HZ as number) < (TONE_LOWPASS_HZ as number), 'el pad es más oscuro que la mezcla');
 
   const highpass = mock.filters.find((filter) => filter.node.type === 'highpass');
   assert.equal(highpass?.frequency[0]?.value, SPACE_HIGHPASS_HZ, 'los graves no entran a la cola');
@@ -466,38 +469,37 @@ test('the scheduler emits the seeded events at their exact times', () => {
   const { mock, engine } = setup();
   engine.start();
 
-  // Horizon = now + 0.3 s: the opening chord (three piano notes) and the pulse
-  // on beat 1 land inside it; nothing else does.
+  // Horizon = now + 0.3 s: the opening chord (three piano notes) lands inside
+  // it, and nothing else does — the melody waits for beat 2, as it should.
   assert.deepEqual(
     engine.snapshot().scheduled.map((event) => [event.voice, event.midi, event.at]),
     [
       ['piano', 44, 0],
       ['piano', 47, 0],
       ['piano', 51, 0],
-      ['drums', 32, 0],
     ],
   );
-  // Three oscillators per piano note (body + two partials) and one per pulse.
-  assert.equal(mock.oscillators.length, 10);
+  // Three oscillators per piano note (body + two partials), one voice only.
+  assert.equal(mock.oscillators.length, 9);
   assert.deepEqual(
     mock.oscillators.map((oscillator) => oscillator.starts[0]),
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
   );
 
   // A later wake-up only adds what the new horizon reaches.
   mock.advance(1.8);
   engine.pump();
   assert.deepEqual(
-    engine.snapshot().scheduled.slice(4).map((event) => [event.voice, event.midi]),
+    engine.snapshot().scheduled.slice(3).map((event) => [event.voice, event.midi]),
     [
-      ['piano', 44],
+      ['piano', 70], // the first melody note, an octave above the chord
+      ['piano', 44], // the ghost chord on the "and" of 2
       ['piano', 47],
       ['piano', 51],
-      ['piano', 44],
+      ['piano', 44], // beat 3
       ['piano', 47],
       ['piano', 51],
-      ['drums', 32],
-      ['pad', 75], // the first lead note, above the chord
+      ['piano', 73], // and the melody answers it
       ['vinyl', 0], // the first crackle of the texture
     ],
   );
@@ -564,58 +566,50 @@ test('the piano is modelled: a few ms of attack, an exponential decay, two parti
   }
 });
 
-test('the pad lead is filtered, swelled and above the chords', () => {
-  const { mock, engine } = setup();
+test('the piano is the whole graph: no sawtooth, no pad and no drum voice', () => {
+  const { mock, engine, song } = setup();
   engine.start();
-  mock.advance(1.2);
+  // Walk a whole loop, so every voice the score can ever ask for is on record.
+  mock.advance(MUSIC_LOOP_SECONDS);
   engine.pump();
 
-  const saws = mock.oscillators.filter((oscillator) => oscillator.node.type === 'sawtooth');
-  assert.equal(saws.length, 2, 'dos sierras por nota de pad');
-  assert.ok(
-    Math.abs((saws[0]?.frequency[0]?.value ?? 0) - (saws[1]?.frequency[0]?.value ?? 0)) < 1e-9,
-    'misma nota',
-  );
+  assert.ok(mock.oscillators.length > 0, 'el piano suena');
+  // Two waveforms and only two: a triangle body and sine partials. There is no
+  // sawtooth anywhere, so nothing can read as a bowed string or a pad bed.
   assert.deepEqual(
-    saws.map((oscillator) => oscillator.detune[0]?.value),
-    [-7, 7],
-    'siete cents de separación: el pad se abre',
+    [...new Set(mock.oscillators.map((oscillator) => oscillator.node.type))].sort(),
+    ['sine', 'triangle'],
+    'dos formas de onda, ninguna sierra',
+  );
+  assert.equal(
+    mock.oscillators.filter((oscillator) => oscillator.node.type === 'sawtooth').length,
+    0,
+    'ninguna sierra en todo el bucle',
   );
 
-  // The pad's envelope is a swell, not a pluck, and it feeds the lead filter.
-  const leadFilter = mock.filters[1]?.node;
-  assert.ok(leadFilter);
-  const padEnvelope = mock.gains.find(
-    (gain) => gain.state.connections[0] === leadFilter,
+  // No oscillator is swept: a piano is struck. A pad swell or a drum glide
+  // would show up as a frequency ramp, and there is none.
+  const swept = mock.oscillators.filter((oscillator) =>
+    oscillator.frequency.some(
+      (call) =>
+        call.method === 'linearRampToValueAtTime' ||
+        call.method === 'exponentialRampToValueAtTime',
+    ),
   );
-  assert.ok(padEnvelope, 'el pad pasa por su propio filtro');
-  const attack = padEnvelope.calls.find(
-    (call) => call.method === 'linearRampToValueAtTime' && (call.value ?? 0) > 0,
+  assert.equal(swept.length, 0, 'sin glissandos: ni pad ni pulso');
+
+  // The melody is the same voice, in the high register: three oscillators per
+  // note, exactly like the comping, and nothing else was ever scheduled.
+  const pianoEvents = engine.snapshot().scheduled.filter((event) => event.voice === 'piano');
+  assert.ok(pianoEvents.length >= song.notes.length, 'todas las notas del score son piano');
+  assert.ok(
+    pianoEvents.filter((event) => event.midi >= 60).length >= 4,
+    'la melodía existe y también es piano',
   );
-  assert.ok(attack && attack.time >= 0.3, 'el pad tarda en aparecer');
-
-  // No pad note is scheduled below the piano: register, not volume, separates them.
-  const lead = engine.snapshot().scheduled.filter((event) => event.voice === 'pad');
-  assert.ok(lead.length >= 1);
-  for (const event of lead) assert.ok(event.midi >= 68);
-});
-
-test('the drums are one soft sine thump, never a snare', () => {
-  const { mock, engine } = setup();
-  engine.start();
-
-  const before = mock.bufferSources.length;
-  const drumOscillators = mock.oscillators.filter((oscillator) => oscillator.node.type === 'sine');
-  // The piano's second partial is a sine too; the drum is the one whose
-  // frequency glides down from 1,35× to its target.
-  const gliding = drumOscillators.filter((oscillator) =>
-    oscillator.frequency.some((call) => call.method === 'linearRampToValueAtTime'),
-  );
-  assert.equal(gliding.length, 1, 'un solo pulso por tiempo fuerte');
-  const targetHz = gliding[0]?.frequency[1]?.value ?? 0;
-  assert.ok((gliding[0]?.frequency[0]?.value ?? 0) > targetHz, 'cae de tono: un golpe sordo');
-  assert.ok(targetHz < 70, 'grave, no un tambor de banda');
-  assert.equal(mock.bufferSources.length, before, 'los tambores no usan ruido: nada de caja');
+  assert.equal(mock.oscillators.length, pianoEvents.length * 3, 'tres osciladores por nota');
+  for (const event of engine.snapshot().scheduled) {
+    assert.ok(event.voice === 'piano' || event.voice === 'vinyl', `${event.voice} no es del piano`);
+  }
 });
 
 test('the space decays long and dark without swallowing the lows', () => {
@@ -667,7 +661,7 @@ test('the vinyl bed and its crackles are seeded, quiet and sparse', () => {
   ]);
   assert.equal(crackleSource?.node.buffer, first.mock.buffers[0], 'lee el mismo buffer determinista');
   // It goes through the vinyl filter, so a crackle is a soft tick, not a click.
-  assert.equal(first.mock.filters[4]?.node.type, 'lowpass');
+  assert.equal(first.mock.filters[3]?.node.type, 'lowpass');
   assert.ok((VINYL_LEVEL as number) < 0.05, 'el vinilo apenas se oye');
 });
 
@@ -683,19 +677,18 @@ test('the loop repeats at exactly loopSeconds, so the seam is inaudible', () => 
   mock.advance(0.2);
   engine.pump();
 
-  const tail = engine.snapshot().scheduled.slice(-4);
+  const tail = engine.snapshot().scheduled.slice(-3);
   assert.deepEqual(
     tail.map((event) => [event.voice, event.at]),
     [
       ['piano', MUSIC_LOOP_SECONDS],
       ['piano', MUSIC_LOOP_SECONDS],
       ['piano', MUSIC_LOOP_SECONDS],
-      ['drums', MUSIC_LOOP_SECONDS],
     ],
     'el siguiente ciclo empieza justo en el punto de bucle',
   );
-  // Three oscillators per piano note plus the pulse: the same ten as bar 1.
-  const starts = mock.oscillators.slice(-10).map((oscillator) => oscillator.starts[0] ?? -1);
+  // Three oscillators per piano note: the same nine as bar 1.
+  const starts = mock.oscillators.slice(-9).map((oscillator) => oscillator.starts[0] ?? -1);
   assert.ok(starts.every((start) => start === MUSIC_LOOP_SECONDS));
 });
 
@@ -752,7 +745,7 @@ test('stopping releases every voice at the end of the fade and suspends the cont
   }
   // Note envelopes stay connected during the fade: that is the tail.
   const noteGains = mock.gains.slice(FIXED_GAINS);
-  assert.equal(noteGains.length, 10, 'tres acordes de tres notas y un pulso, antes de las 2 s');
+  assert.equal(noteGains.length, 9, 'un acorde de tres notas antes de las 2 s: no hay más voces');
   assert.ok(noteGains.every((gain) => gain.state.disconnects === 0));
   // The hiss bed is not a note: the master fade is what silences it.
   assert.deepEqual(mock.bufferSources[0]?.stops, []);
@@ -773,11 +766,11 @@ test('there is never a second graph: start → stop → start reuses the same bu
   const { mock, timers, engine } = setup();
   engine.start();
   engine.start();
-  assert.equal(mock.oscillators.length, 10, 'el segundo start no añade notas');
-  assert.equal(mock.filters.length, 5, 'tono, lead, paso alto, cola y vinilo');
+  assert.equal(mock.oscillators.length, 9, 'el segundo start no añade notas');
+  assert.equal(mock.filters.length, 4, 'tono, paso alto, cola y vinilo');
   assert.equal(mock.delays.length, 3);
   assert.equal(mock.panners.length, 3);
-  assert.equal(mock.gains.length, FIXED_GAINS + 10, 'master y bus sin notas extra');
+  assert.equal(mock.gains.length, FIXED_GAINS + 9, 'master y bus sin notas extra');
 
   mock.advance(0.2);
   engine.stop();
@@ -787,12 +780,12 @@ test('there is never a second graph: start → stop → start reuses the same bu
 
   engine.start();
   assert.equal(mock.context.state, 'running', 'volver a encender reanuda el mismo contexto');
-  assert.equal(mock.filters.length, 5, 'sin segundo filtro');
+  assert.equal(mock.filters.length, 4, 'sin segundo filtro');
   assert.equal(mock.delays.length, 3, 'sin segundo delay');
   assert.equal(mock.bufferSources.length, 1, 'el lecho de vinilo no se duplica');
   assert.ok(mock.stats().resumes >= 2);
   // The loop starts again from bar 1, and the scheduler's timer is one, not two.
-  assert.equal(engine.snapshot().scheduled.length, 4);
+  assert.equal(engine.snapshot().scheduled.length, 3);
   assert.equal(timers.pending(), 1);
 });
 
@@ -810,5 +803,5 @@ test('dispose closes the context and disconnects the bus', () => {
   assert.equal(mock.bufferSources[0]?.state.disconnects, 1, 'el lecho de vinilo se suelta');
   assert.deepEqual(mock.bufferSources[0]?.stops, [0], 'y se detiene');
   assert.equal(engine.snapshot().running, false);
-  assert.equal(mock.oscillators.length, 10, 'nada más suena después de dispose');
+  assert.equal(mock.oscillators.length, 9, 'nada más suena después de dispose');
 });

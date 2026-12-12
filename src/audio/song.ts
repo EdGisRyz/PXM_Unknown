@@ -1,19 +1,25 @@
 /**
  * The exploration loop, composed once and played forever.
  *
- * The score follows the character of the owner's reference recipe instead of
- * its audio: 90 BPM in G# dorian, a I–ii–IV–I progression voiced by a
- * percussive piano, a very sparse pad lead above it, a soft pulse on the strong
- * beats and a little vinyl texture. Nothing here touches Web Audio: this module
- * is the *score* (which note, when, how long, how loud), so the composition is
- * deterministic, testable in Node, and identical on every visit.
+ * The owner's reference prompt was **"Pixel Art Piano Cura ansiedad"**, and the
+ * mood wins over the tool's default instrumentation: the piece is *solo piano*.
+ * There is no pad or synth bed and no pulse — the tool's `lead: pad` and
+ * `drums: soft` fields described what that generator filled in, not what he
+ * asked for. One modelled piano voice carries everything:
  *
- * The lead is derived from a seeded generator, so the same visit, the same
- * reload and the same test all hear the same first bars.
+ *   - the comping, in the low/mid register, on a 90 BPM I–ii–IV–I in G#
+ *     dorian, with swung ghost chords between the accents;
+ *   - a sparse melody an octave above it, speaking in the I and IV bars and
+ *     resting completely in the other two, so half the loop is comping alone.
+ *
+ * The melody is derived from a seeded generator, so the same visit, the same
+ * reload and the same test all hear the same first bars. Nothing here touches
+ * Web Audio: this module is the *score* (which note, when, how long, how loud),
+ * so the composition is deterministic and testable in Node.
  */
 
-/** The three pitched voices. The vinyl crackle is texture, not a note. */
-export type MusicVoice = 'piano' | 'pad' | 'drums';
+/** The only pitched voice. The vinyl crackle is texture, not a note. */
+export type MusicVoice = 'piano';
 
 /** One scheduled note of the loop. Times are seconds from the loop start. */
 export interface MusicNote {
@@ -60,7 +66,7 @@ export interface Song {
   mode: string;
   /** Swing of the off-beat eighths: a fraction of the eighth-note pair. */
   swing: number;
-  /** MIDI notes of the scale the lead walks, ascending from the tonic. */
+  /** MIDI notes of the scale the melody walks, ascending from the tonic. */
   scale: readonly number[];
   /** The chord of each bar, as Roman numerals. */
   progression: readonly string[];
@@ -134,9 +140,6 @@ export function chordOfBar(bar: number): Chord {
   return CHORDS[degree] ?? (CHORDS.I as Chord);
 }
 
-/** Voice mixing order for notes that share a start time. */
-const VOICE_ORDER: Readonly<Record<MusicVoice, number>> = { piano: 0, drums: 1, pad: 2 };
-
 /** The piano comps the harmony: an accent on 1 and 3, ghosts between them. */
 interface CompingHit {
   /** Beat inside the bar, on the eighth-note grid. */
@@ -164,17 +167,31 @@ const FINAL_COMPING: readonly CompingHit[] = [
   { beat: 2, beats: 1.6, velocity: 0.7 },
 ];
 
-/** The piano carries the harmony, so it is the loudest pitched voice. */
+/** The comping carries the harmony, so it is the body of the mix. */
 const PIANO_GAIN = 0.24;
 
-/** The pad lead sits above the chords by register, not by force. */
-const LEAD_GAIN = 0.34;
+/**
+ * A melody note is alone where it sounds, so it can sit a little above the
+ * comping per note without ever becoming a second bed: the piano is still one
+ * voice, the top of it simply sings.
+ */
+const MELODY_GAIN = 0.3;
 
-/** The pulse is felt more than heard. */
-const DRUM_GAIN = 0.17;
+/**
+ * The melody speaks in the I and IV bars of each four-bar group (0 and 2) and
+ * rests completely in the other two. Half the loop is comping alone, which is
+ * what makes the piece breathe instead of narrate.
+ */
+export const MUSIC_MELODY_BARS: readonly number[] = [0, 2];
 
-/** One lead note per five eighth-note slots (the recipe's 0,20). */
-export const MUSIC_LEAD_DENSITY = 0.2;
+/** The beats a melody note may fall on: never the downbeat, which is the comping's. */
+const MELODY_BEATS: readonly number[] = [1, 2, 3];
+
+/**
+ * Chance that a later slot of a speaking bar also sings. The first slot of a
+ * speaking bar always does, so the phrase answers the chord instead of waiting.
+ */
+export const MUSIC_MELODY_CHANCE = 0.45;
 
 /**
  * Swing offset in seconds for a position given in beats. On-beat eighths (and
@@ -218,9 +235,9 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * The piano: one chord per bar, comped on the strong beats with ghost eighths.
- * Each hit is a triad; the engine gives it a percussive attack and a natural
- * decay, so the harmony is played, not held.
+ * The comping: one chord per bar, on the strong beats with ghost eighths. Each
+ * hit is a triad in the low/mid register; the engine gives it a percussive
+ * attack and a natural decay, so the harmony is played, not held.
  */
 function composePiano(random: () => number): MusicNote[] {
   const notes: MusicNote[] = [];
@@ -247,58 +264,31 @@ function composePiano(random: () => number): MusicNote[] {
 }
 
 /**
- * The drums: a muted pulse on beats 1 and 3, following the chord root an octave
- * down. No snare, no hats, no fills — the beat is a heartbeat under the piano.
+ * The melody: the piano's right hand. Same voice, same model, an octave above
+ * the chords; it walks the dorian scale by step and rests entire bars.
  */
-function composeDrums(): MusicNote[] {
-  const notes: MusicNote[] = [];
-  for (let bar = 0; bar < MUSIC_BARS; bar += 1) {
-    const chord = chordOfBar(bar);
-    for (const beat of [0, 2]) {
-      notes.push({
-        voice: 'drums',
-        at: bar * MUSIC_BAR_SECONDS + beat * MUSIC_BEAT_SECONDS,
-        // Short enough to read as a pulse, long enough not to click.
-        duration: 0.36 * MUSIC_BEAT_SECONDS,
-        midi: chord.root - 12,
-        gain: DRUM_GAIN * (beat === 0 ? 1 : 0.72),
-      });
-    }
-  }
-  return notes;
-}
-
-/**
- * The pad lead: a slow, sparse line above the chords. Each beat is a slot and
- * only one in five fires, so whole bars pass with nothing at all. The pitch
- * walks the dorian scale by step from the previous note, and the last bar holds
- * the tonic to the seam so the loop resolves instead of stopping.
- */
-function composeLead(random: () => number): MusicNote[] {
+function composeMelody(random: () => number): MusicNote[] {
   const notes: MusicNote[] = [];
   const lastDegree = MUSIC_SCALE.length - 1;
   let degree = 2;
 
   for (let bar = 0; bar < MUSIC_BARS; bar += 1) {
-    for (let beat = 0; beat < MUSIC_BAR_BEATS; beat += 1) {
-      const isClosingNote = bar === MUSIC_BARS - 1 && beat === 2;
-      if (!isClosingNote && random() >= MUSIC_LEAD_DENSITY) continue;
-
-      if (isClosingNote) {
-        degree = 0;
-      } else {
-        degree = clamp(degree + pick(random, [-2, -1, -1, 0, 1, 1, 2]), 0, lastDegree);
-      }
+    if (!MUSIC_MELODY_BARS.includes(bar % MUSIC_PROGRESSION.length)) continue;
+    for (const [slot, beat] of MELODY_BEATS.entries()) {
+      // The first note of a speaking bar always arrives; the rest are the
+      // seed's business, so the phrase has a shape but never a routine.
+      if (slot > 0 && random() >= MUSIC_MELODY_CHANCE) continue;
+      degree = clamp(degree + pick(random, [-2, -1, -1, 0, 1, 1, 2]), 0, lastDegree);
 
       const at = bar * MUSIC_BAR_SECONDS + beat * MUSIC_BEAT_SECONDS + swingOffset(beat);
-      // A pad sustains: two beats by default, clipped only by the loop seam.
       const duration = Math.min(2 * MUSIC_BEAT_SECONDS, MUSIC_LOOP_SECONDS - at);
       notes.push({
-        voice: 'pad',
+        voice: 'piano',
         at,
         duration,
         midi: (MUSIC_SCALE[degree] as number) + 12,
-        gain: LEAD_GAIN + random() * 0.04,
+        // A hand, not a sequencer: the same note is never the same level twice.
+        gain: MELODY_GAIN * (0.92 + random() * 0.16),
       });
     }
   }
@@ -329,15 +319,13 @@ export function composeCrackles(seed: number): VinylCrackle[] {
 
 /**
  * Compose the whole loop. Pure: same seed, same score, on every visit.
- * Notes are sorted by start time (piano first, then drums, then pad), because
- * the scheduler and the tests read them in that order.
+ * Notes are sorted by start time, then by pitch, because the scheduler and the
+ * tests read them in that order.
  */
 export function composeSong(seed: number = MUSIC_SEED): Song {
   const random = createRandom(seed);
-  const notes = [...composePiano(random), ...composeDrums(), ...composeLead(random)];
-  notes.sort(
-    (a, b) => a.at - b.at || (VOICE_ORDER[a.voice] - VOICE_ORDER[b.voice]) || a.midi - b.midi,
-  );
+  const notes = [...composePiano(random), ...composeMelody(random)];
+  notes.sort((a, b) => a.at - b.at || a.midi - b.midi);
   return {
     seed,
     bpm: MUSIC_BPM,
