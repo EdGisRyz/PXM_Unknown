@@ -562,8 +562,16 @@ export function WorldMap({ world, lightMode, onTourAction, onCardOpenChange }: W
     const destination = destinations.find((item) => item.id === openCardId);
     if (!destination) return;
     const sheetHeight = sheet.getBoundingClientRect().height;
+    // The sheet is pinned to the bottom of the *viewport* and runs over the
+    // footer band the open card hides, so its top edge in map coordinates is not
+    // `viewport.height - sheetHeight` any more: that was true while it stopped at
+    // the stage's own bottom. The height is measured, never the top, because the
+    // entrance animation translates the whole box during the first 200 ms while
+    // its height is already final.
+    const sheetTop =
+      window.innerHeight - sheetHeight - (container.getBoundingClientRect().top + container.clientTop);
     const markerY = worldToScreen(camera.read(), destination.point).y;
-    const shift = markerClearShift(markerY, viewport.height - sheetHeight);
+    const shift = markerClearShift(markerY, sheetTop);
     if (shift <= 0) return;
     camera.write(
       snapCamera(

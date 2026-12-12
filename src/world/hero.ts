@@ -517,7 +517,7 @@ export function placeHeroBubble(input: HeroBubbleInput): HeroBubble {
  * sheet with them, `WorldMap` uses `markerClearShift` to keep the selected
  * marker visible and `touchBandPadding` to widen the tap band of a name chip.
  *
- * The numbers that also appear in `styles.css` (`SHEET_MAX_SHARE` → `56vh`,
+ * The numbers that also appear in `styles.css` (`SHEET_MAX_SHARE` → `60vh`,
  * `SHEET_BREAKPOINT` → `max-width: 720px`, `TOUCH_TARGET` → `2.75rem`) are
  * repeated there because CSS cannot read a TypeScript constant; the specimen in
  * the stylesheet names this file so the pair stays discoverable.
@@ -526,11 +526,19 @@ export function placeHeroBubble(input: HeroBubbleInput): HeroBubble {
 /** The last viewport width treated as a phone: the breakpoint in `styles.css`. */
 export const SHEET_BREAKPOINT = 720;
 /**
- * Tallest the sheet may be, as a share of the viewport height. 0.56 keeps the
- * sheet inside the owner's 55-60% band and leaves 44% of the screen as map, so
- * the visitor can still see where the place is while reading.
+ * Tallest the sheet may be, as a share of the viewport height.
+ *
+ * The owner's report on a 412x915 phone: "cuando muestras la card informativa
+ * considero que puedes usar todo el espacio de abajo y ocultar la línea de
+ * 'Arrastra para explorar…' y el botón de información". So while a sheet is open
+ * the footer's line and the `i` control step aside and the sheet runs to the
+ * bottom of the screen, over the footer band it used to stop above. 0.60 is
+ * therefore the same band of visible map as the old 0.56 that ended at the
+ * stage's bottom: at 915 px the sheet is 549 px instead of 512 px and the map
+ * above it keeps 366 px instead of 403 px minus the 52 px footer it no longer
+ * has to share — the visible map band grows by ~14 px, not shrinks.
  */
-export const SHEET_MAX_SHARE = 0.56;
+export const SHEET_MAX_SHARE = 0.6;
 /** Share of the sheet's own height a downward drag must cover to dismiss it. */
 export const SHEET_DISMISS_SHARE = 0.25;
 /** Smallest downward drag, in CSS pixels, that dismisses a short sheet. */

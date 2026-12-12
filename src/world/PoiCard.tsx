@@ -4,6 +4,85 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 import { coordinatesLabel, type Destination } from './destinations.ts';
 import { dismissesSheet, sheetDragOffset } from './hero.ts';
 
+/** The pointer handlers a sheet's grab band needs, spread onto the handle. */
+export interface SheetGripHandlers {
+  onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => void;
+}
+
+export interface SheetDrag {
+  /** Ref for the element that follows the finger: the sheet itself. */
+  ref: (element: HTMLElement | null) => void;
+  /** Spread onto the grab band (`aria-hidden`, pointer-only). */
+  gripProps: SheetGripHandlers;
+}
+
+/**
+ * Drag-to-dismiss, shared by every bottom sheet of the app: the destination
+ * card on a phone and the `i` sheet. The rules are pure and live in `hero.ts`
+ * (`sheetDragOffset`, `dismissesSheet`, `sheetDismissDistance`); this hook is
+ * the only place that applies them, so both sheets follow the finger, spring
+ * back and dismiss identically and neither can drift from the threshold.
+ *
+ * The sheet is dragged by its handle, not by its own press: the handle is not a
+ * scroll surface, so a touch drag there belongs to the sheet and not to the
+ * body underneath. The map's own listeners already ignore anything inside the
+ * sheet (`gestures.ts`), so the two gestures cannot fight.
+ */
+export function useSheetDrag(onDismiss: () => void): SheetDrag {
+  const sheet = useRef<HTMLElement | null>(null);
+  const drag = useRef<{ pointerId: number; startY: number; offset: number } | null>(null);
+
+  const ref = (element: HTMLElement | null) => {
+    sheet.current = element;
+  };
+
+  /** Press on the handle: the sheet follows the finger from here. */
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const grip = event.currentTarget;
+    drag.current = { pointerId: event.pointerId, startY: event.clientY, offset: 0 };
+    sheet.current?.setAttribute('data-dragging', 'true');
+    grip.setPointerCapture(event.pointerId);
+    // The handle is not a scroll surface: the gesture belongs to the sheet, and
+    // the map's own listeners already ignore anything inside the sheet.
+    event.preventDefault();
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = drag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    current.offset = sheetDragOffset(event.clientY - current.startY);
+    if (sheet.current) sheet.current.style.transform = `translate3d(0, ${current.offset}px, 0)`;
+    if (event.cancelable) event.preventDefault();
+  };
+
+  /** Release: past the threshold the sheet closes, otherwise it springs back. */
+  const handleGripEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = drag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    drag.current = null;
+    const element = sheet.current;
+    if (!element) return;
+    element.removeAttribute('data-dragging');
+    element.style.transform = '';
+    const height = element.getBoundingClientRect().height;
+    if (event.type === 'pointerup' && dismissesSheet(current.offset, height)) onDismiss();
+  };
+
+  return {
+    ref,
+    gripProps: {
+      onPointerDown,
+      onPointerMove,
+      onPointerUp: handleGripEnd,
+      onPointerCancel: handleGripEnd,
+    },
+  };
+}
+
 export interface PoiCardProps {
   destination: Destination;
   onClose: () => void;
@@ -21,55 +100,20 @@ export interface PoiCardProps {
  * fields in a narrower card, without the surveyed-coordinate line.
  *
  * On a phone the same card is a bottom sheet (`styles.css`, media query): it
- * spans the width, keeps a drag handle on top, caps its height so the map stays
- * visible above it, and scrolls its own body. The close button and the type sit
- * in the card's non-scrolling head, so the "×" is always on screen however long
- * the copy is — the owner's "Las Manos" bug. The sheet is dismissed by that
- * button or by dragging the handle down past `sheetDismissDistance`; both rules
- * are pure (`hero.ts`) and are only applied here. The handle drag cannot fight
- * the map's pan: the press lands inside `.poi-card`, which `gestures.ts` keeps
- * out of the pan.
+ * spans the width, runs to the bottom of the screen, caps its height so the map
+ * stays visible above it, and scrolls its own body. It carries one close
+ * affordance only — the drag handle. The owner's verdict: "deja solamente 1
+ * opción, X para cerrar en laptop y para móvil veo más natural la barrita que
+ * desplazas hacia abajo", so the phone sheet renders the × but hides it, and
+ * explains itself with the handle; the desktop card keeps the × and never shows
+ * a handle. Escape closes either. The type row sits in the sheet's non-scrolling
+ * head, above the body that scrolls, so it never disappears with the copy.
  */
 export function PoiCard({ destination, onClose }: PoiCardProps) {
   const titleId = `poi-card-title-${destination.id}`;
   const pending = destination.verification.status === 'pendiente';
   const compact = destination.kind === 'hito';
-  const sheetRef = useRef<HTMLElement | null>(null);
-  const dragRef = useRef<{ pointerId: number; startY: number; offset: number } | null>(null);
-
-  /** Press on the handle: the sheet follows the finger from here. */
-  const handleGripDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    const grip = event.currentTarget;
-    dragRef.current = { pointerId: event.pointerId, startY: event.clientY, offset: 0 };
-    sheetRef.current?.setAttribute('data-dragging', 'true');
-    grip.setPointerCapture(event.pointerId);
-    // The handle is not a scroll surface: the gesture belongs to the sheet, and
-    // the map's own listeners already ignore anything inside `.poi-card`.
-    event.preventDefault();
-  };
-
-  const handleGripMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    drag.offset = sheetDragOffset(event.clientY - drag.startY);
-    const sheet = sheetRef.current;
-    if (sheet) sheet.style.transform = `translate3d(0, ${drag.offset}px, 0)`;
-    if (event.cancelable) event.preventDefault();
-  };
-
-  /** Release: past the threshold the sheet closes, otherwise it springs back. */
-  const handleGripEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    dragRef.current = null;
-    const sheet = sheetRef.current;
-    if (!sheet) return;
-    sheet.removeAttribute('data-dragging');
-    sheet.style.transform = '';
-    const height = sheet.getBoundingClientRect().height;
-    if (event.type === 'pointerup' && dismissesSheet(drag.offset, height)) onClose();
-  };
+  const sheet = useSheetDrag(onClose);
 
   // Escape closes the card from anywhere inside it. On a phone the sheet is a
   // sibling of the map, so the map's own key handler cannot see this key.
@@ -85,26 +129,21 @@ export function PoiCard({ destination, onClose }: PoiCardProps) {
       role="dialog"
       aria-labelledby={titleId}
       aria-live="polite"
-      ref={sheetRef}
+      ref={sheet.ref}
       onKeyDown={handleKeyDown}
     >
       {/* The sheet's handle: a 44 px grab band with a visible pill. It is
-          aria-hidden because dragging is a pointer affordance, not the only
-          way out — the close button and Escape stay available. Desktop never
-          shows it and never needs it. */}
-      <div
-        className="poi-card__grip"
-        aria-hidden="true"
-        onPointerDown={handleGripDown}
-        onPointerMove={handleGripMove}
-        onPointerUp={handleGripEnd}
-        onPointerCancel={handleGripEnd}
-      >
+          aria-hidden because dragging is a pointer affordance; Escape stays
+          available. Desktop never shows it and never needs it. */}
+      <div className="poi-card__grip" aria-hidden="true" {...sheet.gripProps}>
         <span className="poi-card__grip-bar" />
       </div>
 
       <div className="poi-card__head">
         <p className="poi-card__type">{destination.typeLabel}</p>
+        {/* The one close affordance of the desktop card. On a phone the sheet
+            hides it (the handle is the way out) so there is never a second,
+            competing X on the same screen. */}
         <button type="button" className="poi-card__close" onClick={onClose} aria-label="Cerrar la ficha">
           ×
         </button>

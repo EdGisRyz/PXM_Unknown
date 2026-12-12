@@ -14,6 +14,15 @@
   --pxm-radius: 14px;
   --pxm-shadow: 0 18px 40px rgb(3 12 18 / 45%);
 
+  /* One control size, on every viewport: the light modes, `ES | EN`, the `i`
+     control and the empty slot reserved next to it for the music toggle are one
+     pill of this height and this radius. 32 px is the owner's "not so big" size
+     (`veo demasiado grande el contorno del tiempo ... junto con el de ES/EN`);
+     it is stated in px and not rem because the phone row has to carry the
+     reserved control inside 360 px, and that is a fixed budget. */
+  --pxm-control-h: 32px;
+  --pxm-control-gap: 6px;
+
   color-scheme: dark;
   font-family:
     system-ui,
@@ -72,6 +81,19 @@ button {
   backdrop-filter: blur(6px);
 }
 
+/* The control row: the light modes, the language, the `i` control and the slot
+   reserved for the music toggle. One set of controls of one size on every
+   viewport; only its position changes — the right end of a wide header, the
+   second row of a phone's. */
+.app__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--pxm-control-gap);
+  flex: none;
+  margin-left: auto;
+  min-width: 0;
+}
+
 .app__brand {
   min-width: 0;
 }
@@ -100,23 +122,25 @@ button {
 
 .lang {
   display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
-  padding: 0.2rem;
+  align-items: stretch;
+  gap: 2px;
+  flex: none;
+  height: var(--pxm-control-h);
+  padding: 2px;
   border: 1px solid rgb(241 228 203 / 22%);
   border-radius: 999px;
   background: rgb(23 35 51 / 55%);
-  flex: none;
 }
 
 .lang__option {
   border: 0;
   border-radius: 999px;
-  padding: 0.25rem 0.6rem;
+  padding: 0 0.4rem;
   background: transparent;
   color: rgb(241 228 203 / 62%);
-  font-size: 0.78rem;
+  font-size: 0.68rem;
   font-weight: 600;
+  line-height: 1;
   letter-spacing: 0.08em;
 }
 
@@ -137,23 +161,25 @@ button {
    header, the chips, the rail and the card keep their own colours. */
 .light-modes {
   display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
-  padding: 0.2rem;
+  align-items: stretch;
+  gap: 2px;
+  flex: none;
+  height: var(--pxm-control-h);
+  padding: 2px;
   border: 1px solid rgb(241 228 203 / 22%);
   border-radius: 999px;
   background: rgb(23 35 51 / 55%);
-  flex: none;
 }
 
 .light-modes__option {
   border: 0;
   border-radius: 999px;
-  padding: 0.25rem 0.6rem;
+  padding: 0 0.42rem;
   background: transparent;
   color: rgb(241 228 203 / 62%);
-  font-size: 0.78rem;
+  font-size: 0.68rem;
   font-weight: 600;
+  line-height: 1;
   letter-spacing: 0.02em;
   cursor: pointer;
 }
@@ -199,7 +225,10 @@ button {
 .app__footer {
   display: grid;
   gap: 0.15rem;
-  padding: 0.55rem 1.15rem 0.7rem;
+  /* One line of hint, no disclaimer and no build stamp: both live behind the
+     `i` control on every viewport, which is what makes a desktop footer and a
+     phone footer the same shape. */
+  padding: 0.45rem 1.15rem 0.5rem;
   border-top: 1px solid rgb(241 228 203 / 10%);
   font-size: 0.76rem;
   color: rgb(241 228 203 / 62%);
@@ -209,25 +238,57 @@ button {
   margin: 0;
 }
 
-/* The build stamp: unobtrusive, but always readable enough to answer "which
-   bundle is this screenshot from?". Monospace so digits line up between shots. */
-.app__build {
-  margin-top: 0.1rem;
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  font-size: 0.68rem;
-  letter-spacing: 0.04em;
-  color: rgb(191 237 230 / 62%);
-}
-
+/* The build stamp inside the `i` sheet: unobtrusive, but always readable
+   enough to answer "which bundle is this screenshot from?". Monospace so digits
+   line up between shots. It is printed in exactly one place — the sheet — on
+   every viewport. */
 .app__hint {
   color: rgb(241 228 203 / 82%);
 }
 
-/* The phone footer is one line plus an `i` control: both are hidden on a wide
-   screen, which keeps the full instructions and the printed build stamp. */
-.app__hint--phone,
-.app__info {
+/* The one-line phone hint is the wide screen's never: each viewport prints one
+   hint line, and no build stamp or disclaimer is printed inline anywhere. */
+.app__hint--phone {
   display: none;
+}
+
+/* The `i` control: one pill of the control row, on every viewport, in the same
+   corner. It is the only door to the disclaimer, the build stamp and the tour
+   replay (the owner: "the footer is two different designs"). */
+.app__info {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--pxm-control-h);
+  height: var(--pxm-control-h);
+  padding: 0;
+  border: 1px solid rgb(241 228 203 / 28%);
+  border-radius: 999px;
+  background: rgb(23 35 51 / 60%);
+  color: var(--pxm-sand);
+  font-size: 0.82rem;
+  font-style: italic;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.app__info:hover {
+  background: rgb(241 228 203 / 14%);
+}
+
+.app__info:focus-visible {
+  outline: 2px solid var(--pxm-turquoise);
+  outline-offset: 2px;
+}
+
+/* The slot reserved for the music toggle: deliberately empty, on every viewport,
+   so one more control of the same size fits the phone row without wrapping and
+   lands next to the `i` control wherever it is painted. */
+.app__control-slot {
+  display: block;
+  flex: none;
+  width: var(--pxm-control-h);
+  height: var(--pxm-control-h);
 }
 
 .app__footer kbd {
@@ -268,6 +329,32 @@ button {
   box-shadow: 0 -18px 40px rgb(3 12 18 / 55%);
   color: rgb(241 228 203 / 84%);
   font-size: 0.8rem;
+  /* It is a bottom sheet on a phone: the handle drags it and it springs back
+     when the drag was too short. `prefers-reduced-motion` removes both. */
+  transition: transform 180ms ease;
+}
+
+/* The panel takes focus when the sheet opens, because on a phone the sheet has
+   no close button to park focus on; a focused dialog that shows a ring around
+   its whole box would look like a selected region, so only a keyboard focus
+   paints anything, and the pointer case paints nothing. */
+.info-sheet__panel:focus {
+  outline: none;
+}
+
+.info-sheet__panel:focus-visible {
+  outline: 2px solid var(--pxm-turquoise);
+  outline-offset: -2px;
+}
+
+.info-sheet__panel[data-dragging='true'] {
+  transition: none;
+}
+
+/* The `i` sheet's grab band: the phone's close affordance, hidden wherever the
+   `×` below is the affordance (see the phone block at the end). */
+.info-sheet__grip {
+  display: none;
 }
 
 .info-sheet__panel p {
@@ -337,6 +424,40 @@ button {
 .info-sheet__tour:focus-visible {
   outline: 2px solid var(--pxm-turquoise);
   outline-offset: 2px;
+}
+
+/* A wide screen gets the same sheet as a small centred dialog: the disclaimer and
+   the build stamp have to be reachable there too (they are no longer printed
+   inline in the footer), and a deliberate dialog with a dim backdrop, the card's
+   own radius and the `×` as its one close affordance is the honest desktop
+   shape. The phone keeps the bottom sheet below. */
+@media (min-width: 721px) {
+  .info-sheet {
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+
+  .info-sheet__panel {
+    width: min(30rem, calc(100vw - 2rem));
+    max-height: min(34rem, 82dvh);
+    gap: 0.6rem;
+    padding: 1rem 1.15rem 1.15rem;
+    border: 1px solid rgb(241 228 203 / 25%);
+    border-radius: var(--pxm-radius);
+    box-shadow: var(--pxm-shadow);
+    font-size: 0.84rem;
+  }
+
+  .info-sheet__title {
+    font-size: 1.05rem;
+  }
+
+  /* The desktop dialog is dismissed by its `×`, its backdrop and Escape; the
+     handle is a phone affordance and is not painted here. */
+  .info-sheet__grip {
+    display: none;
+  }
 }
 
 /* ------------------------------------------------------- first-visit tour */
@@ -1404,7 +1525,8 @@ button {
   }
 
   /* The sheet neither slides in nor springs back: it is simply there. */
-  .poi-card {
+  .poi-card,
+  .info-sheet__panel {
     animation: none;
     transition: none;
   }
@@ -1423,21 +1545,21 @@ button {
 
 /* The owner's four 412×915 screenshots: header, rail and footer left the map a
    small window, and the destination card covered most of what was left. A phone
-   now gets a two-row header, a one-line footer with an `i` sheet, 44 px targets,
-   and the card as a bottom sheet that keeps the map visible above it. Every rule
-   above still applies unchanged on a wide viewport. The numbers mirror
-   `src/world/hero.ts` (`SHEET_BREAKPOINT`, `TOUCH_TARGET`, `SHEET_MAX_SHARE`). */
+   now gets a two-row header, a one-line footer, 44 px map targets, and the card
+   as a bottom sheet that keeps the map visible above it. Every rule above still
+   applies unchanged on a wide viewport. The numbers mirror `src/world/hero.ts`
+   (`SHEET_BREAKPOINT`, `TOUCH_TARGET`, `SHEET_MAX_SHARE`). */
 @media (max-width: 720px) {
-  /* --- header: title and tagline, then both controls on one row --- */
+  /* --- header: title and tagline, then the whole control row --- */
   .app__header {
     display: grid;
     grid-template-areas:
-      'brand brand'
-      'modes lang';
-    grid-template-columns: minmax(0, 1fr) auto;
+      'brand'
+      'controls';
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    gap: 0.25rem 0.5rem;
-    padding: 0.35rem 0.7rem 0.4rem;
+    gap: 0.3rem;
+    padding: 0.35rem 0.55rem 0.4rem;
   }
 
   .app__brand {
@@ -1458,36 +1580,36 @@ button {
     text-overflow: ellipsis;
   }
 
+  /* The row: the modes on the left, then the language, the `i` control and the
+     reserved slot gathered at the right. The controls are one size everywhere
+     (`--pxm-control-h`); `nowrap` plus the reserved slot is the guarantee that
+     the next control cannot cause a wrap. 360 px minus the header's 0.55rem
+     padding leaves 342 px, and the whole row measures ~326 px including the
+     reserved slot, so one more 32 px control already fits. */
+  .app__controls {
+    grid-area: controls;
+    /* The row fills the header's width, so its left edge lines up with the title
+       and the wider-screen `margin-left: auto` (which parks the row at the right
+       of a wide header) is cancelled. */
+    width: 100%;
+    margin-left: 0;
+    flex-wrap: nowrap;
+  }
+
   .light-modes {
-    grid-area: modes;
+    margin-right: auto;
   }
 
-  .lang {
-    grid-area: lang;
-  }
-
-  /* 44 px targets: three light modes plus ES|EN still fit a 360 px phone. */
-  .light-modes__option,
-  .lang__option {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    padding: 0 0.5rem;
-    font-size: 0.72rem;
-  }
-
-  /* --- footer: one line and the `i` sheet --- */
+  /* --- footer: one line of hint (the `i` control is in the header row) --- */
   .app__footer {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 0.5rem;
     padding: 0.2rem 0.6rem 0.25rem;
     font-size: 0.72rem;
   }
 
-  .app__hint--full,
-  .app__disclaimer,
-  .app__build {
+  .app__hint--full {
     display: none;
   }
 
@@ -1496,21 +1618,28 @@ button {
     color: rgb(241 228 203 / 82%);
   }
 
+  /* --- while a sheet is open the bottom belongs to the sheet ---
+     The owner: "cuando muestras la card informativa considero que puedes usar
+     todo el espacio de abajo y ocultar la línea de 'Arrastra para explorar…' y
+     el botón de información". Both step aside with `visibility`, which keeps
+     their boxes: the footer row does not collapse (so the map is exactly the
+     same size before and after, with no layout shift) and the hidden control
+     keeps its slot (so nothing slides sideways). They also leave the tab order
+     and the accessibility tree while hidden. The fade is 120 ms, and only the
+     opacity: the visibility flips at the end of the fade out and at the start
+     of the fade in. */
+  .app__hint--phone,
   .app__info {
-    display: inline-grid;
-    place-items: center;
-    flex: none;
-    width: 2.75rem;
-    height: 2.75rem;
-    padding: 0;
-    border: 1px solid rgb(241 228 203 / 28%);
-    border-radius: 50%;
-    background: rgb(23 35 51 / 60%);
-    color: var(--pxm-sand);
-    font-size: 0.95rem;
-    font-style: italic;
-    font-weight: 700;
-    cursor: pointer;
+    transition: opacity 120ms ease;
+  }
+
+  .app[data-sheet-open='true'] .app__hint--phone,
+  .app[data-sheet-open='true'] .app__info {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 120ms ease,
+      visibility 0s linear 120ms;
   }
 
   /* --- thumb-sized targets --- */
@@ -1552,20 +1681,27 @@ button {
 
   /* --- the card is a bottom sheet --- */
   .poi-card {
+    /* Pinned to the bottom of the *viewport*, not of the stage: while a sheet is
+       open the footer line and the `i` control have stepped aside, so the sheet
+       runs over the footer band it used to stop above and owns the bottom of the
+       screen. Everything it covered stays in layout, so the map does not change
+       size when the card opens or closes. */
+    position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     width: auto;
-    /* 56% of the viewport: the owner's 55-60% band, and 44% of the screen stays
-       map. `dvh` where it exists, because on a phone with a sliding URL bar
-       `vh` can be taller than what is actually on screen. */
-    max-height: 56vh;
-    max-height: 56dvh;
+    /* 60% of the viewport: the owner's 55-60% band, now measured from the bottom
+       of the screen (`SHEET_MAX_SHARE` in `src/world/hero.ts`). `dvh` where it
+       exists, because on a phone with a sliding URL bar `vh` can be taller than
+       what is actually on screen. */
+    max-height: 60vh;
+    max-height: 60dvh;
     z-index: 6;
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr);
     gap: 0.3rem;
-    padding: 0 0.85rem calc(0.8rem + env(safe-area-inset-bottom, 0px));
+    padding: 0 0.85rem calc(0.6rem + env(safe-area-inset-bottom, 0px));
     border: 0;
     border-top: 1px solid rgb(241 228 203 / 25%);
     border-radius: 16px 16px 0 0;
@@ -1611,14 +1747,13 @@ button {
     align-items: center;
   }
 
-  /* The "Las Manos" bug: the close button stays put, 44×44, in the sheet's
-     non-scrolling head, however long the copy is. */
+  /* One close affordance per platform: on a phone the sheet's way out is the
+     handle it can drag (owner: "móvil veo más natural la barrita que desplazas
+     hacia abajo"). The × stays in the DOM for the desktop card and is not painted
+     here, so a phone never shows two competing ways to close the same card.
+     Escape keeps working; `PoiCard` handles both. */
   .poi-card__close {
-    flex: none;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 10px;
-    font-size: 1.3rem;
+    display: none;
   }
 
   .poi-card__body {
@@ -1633,6 +1768,31 @@ button {
 
   .poi-card--compact .poi-card__body {
     gap: 0.3rem;
+  }
+
+  /* --- the `i` sheet follows the same rules --- */
+  /* Same one-affordance rule as the card: the handle to drag, no ×, and the
+     panel is the focus target when it opens. A tap on the dim backdrop and
+     Escape stay as the pointer and keyboard fallbacks. */
+  .info-sheet__close {
+    display: none;
+  }
+
+  .info-sheet__grip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 2.75rem;
+    margin: 0 -0.9rem;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .info-sheet__grip-bar {
+    width: 2.5rem;
+    height: 4px;
+    border-radius: 999px;
+    background: rgb(241 228 203 / 40%);
   }
 }
 
@@ -1657,5 +1817,16 @@ button {
 
   .app__tagline--short {
     display: inline;
+  }
+}
+
+/* Reduced motion, last so it wins over the phone block: the footer's line and the
+   `i` control step aside for a sheet at once instead of fading. */
+@media (prefers-reduced-motion: reduce) {
+  .app__hint--phone,
+  .app__info,
+  .app[data-sheet-open='true'] .app__hint--phone,
+  .app[data-sheet-open='true'] .app__info {
+    transition: none;
   }
 }

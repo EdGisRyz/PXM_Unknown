@@ -26,6 +26,7 @@ import {
 } from './world/lightMode.ts';
 import { loadWorldPackage } from './world/worldPackage.ts';
 import type { WorldPackage } from './world/types.ts';
+import { useSheetDrag } from './world/PoiCard.tsx';
 
 /**
  * The owner's disclaimer, printed once in two places: the desktop footer and the
@@ -58,7 +59,18 @@ export default function App() {
    */
   const [infoOpen, setInfoOpen] = useState(false);
   const infoButton = useRef<HTMLButtonElement | null>(null);
-  const infoClose = useRef<HTMLButtonElement | null>(null);
+  /** Whether the `i` control opened the sheet, so focus only ever returns to it. */
+  const infoWasOpen = useRef(false);
+  /**
+   * The `i` sheet is a bottom sheet like the destination card: the same handle,
+   * the same drag rule (`hero.ts`), the same one-affordance-per-platform rule.
+   * It is fixed to the viewport, so its handle drag is the phone's way out, and
+   * Escape and a tap on the dim backdrop stay as the keyboard and pointer
+   * fallbacks. `infoDialog` is the focus target when the sheet opens: on a phone
+   * it has no × to focus, and a dialog that swallows focus on open is a trap.
+   */
+  const infoDialog = useRef<HTMLElement | null>(null);
+  const infoSheet = useSheetDrag(() => setInfoOpen(false));
   /**
    * The first-visit tour. The state machine lives in `tour.ts`; `seen` is the
    * localStorage flag, so finishing or `Saltar` is remembered and a reload stays
@@ -116,23 +128,29 @@ export default function App() {
   };
 
   // Escape closes the info sheet and focus goes back to the control that opened
-  // it, so the sheet is never a keyboard trap with no visible way out.
+  // it, so the sheet is never a keyboard trap with no visible way out. Focus is
+  // returned here, after the commit, and not in the close handler: while a sheet
+  // is open the `i` control steps aside (`data-sheet-open`), and a hidden
+  // element cannot take focus, so doing it in the handler would drop focus on
+  // the body.
   useEffect(() => {
-    if (!infoOpen) return;
-    infoClose.current?.focus();
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setInfoOpen(false);
+    if (infoOpen) {
+      infoWasOpen.current = true;
+      infoDialog.current?.focus();
+      const onKeyDown = (event: globalThis.KeyboardEvent) => {
+        if (event.key !== 'Escape') return;
+        setInfoOpen(false);
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }
+    if (infoWasOpen.current) {
+      infoWasOpen.current = false;
       infoButton.current?.focus();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    }
   }, [infoOpen]);
 
-  const closeInfo = () => {
-    setInfoOpen(false);
-    infoButton.current?.focus();
-  };
+  const closeInfo = () => setInfoOpen(false);
 
   // Arrows walk the segmented group, Home/End jump to its ends; every button
   // stays a plain button with aria-pressed, so Enter/Space keep working.
@@ -145,9 +163,17 @@ export default function App() {
   };
 
   const tourStep = currentTourStep(tour);
+  /**
+   * A sheet owns the bottom of the screen: the destination card, or the `i`
+   * sheet. On a phone the footer's line and the `i` control step aside while one
+   * is up (the owner's "usa todo el espacio de abajo") and come back when it
+   * closes. The flag is harmless on a wide screen: the phone rules are the only
+   * ones that read it.
+   */
+  const sheetOpen = cardOpen || infoOpen;
 
   return (
-    <div className="app">
+    <div className="app" data-sheet-open={sheetOpen ? 'true' : undefined}>
       <header className="app__header">
         <div className="app__brand">
           <h1 className="app__title">PXM Explorer</h1>
@@ -163,43 +189,70 @@ export default function App() {
           </p>
         </div>
 
-        <div
-          className="light-modes"
-          role="group"
-          aria-label="Modo de luz del mapa"
-          onKeyDown={handleLightKeyDown}
-        >
-          {LIGHT_MODES.map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              className="light-modes__option"
-              aria-pressed={lightMode === mode}
-              title={`Modo de luz: ${LIGHT_MODE_LABELS[mode]}`}
-              ref={(element) => {
-                if (element) lightButtons.current.set(mode, element);
-                else lightButtons.current.delete(mode);
-              }}
-              onClick={() => chooseLightMode(mode)}
-            >
-              {LIGHT_MODE_LABELS[mode]}
-            </button>
-          ))}
-        </div>
-
-        <div className="lang" role="group" aria-label="Idioma">
-          <button type="button" className="lang__option lang__option--active" aria-pressed="true">
-            ES
-          </button>
-          <button
-            type="button"
-            className="lang__option"
-            aria-pressed="false"
-            disabled
-            title="English version coming soon"
+        {/* One control row: Día · Atardecer · Noche, ES | EN, the slot kept for
+            the music toggle another task adds, and the `i` control. On a phone
+            all four are the same 32 px pill (`styles.css`); on a wide screen
+            this wrapper is `display: contents`, so the header is laid out
+            exactly as it always was and the phone-only controls keep their
+            `display: none`. */}
+        <div className="app__controls">
+          <div
+            className="light-modes"
+            role="group"
+            aria-label="Modo de luz del mapa"
+            onKeyDown={handleLightKeyDown}
           >
-            EN
+            {LIGHT_MODES.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className="light-modes__option"
+                aria-pressed={lightMode === mode}
+                title={`Modo de luz: ${LIGHT_MODE_LABELS[mode]}`}
+                ref={(element) => {
+                  if (element) lightButtons.current.set(mode, element);
+                  else lightButtons.current.delete(mode);
+                }}
+                onClick={() => chooseLightMode(mode)}
+              >
+                {LIGHT_MODE_LABELS[mode]}
+              </button>
+            ))}
+          </div>
+
+          <div className="lang" role="group" aria-label="Idioma">
+            <button type="button" className="lang__option lang__option--active" aria-pressed="true">
+              ES
+            </button>
+            <button
+              type="button"
+              className="lang__option"
+              aria-pressed="false"
+              disabled
+              title="English version coming soon"
+            >
+              EN
+            </button>
+          </div>
+
+          {/* Reserved, deliberately empty: the music toggle another task adds
+              lands here, next to the `i` control, and the row is laid out so
+              that one more control of the same size already fits — it is 32 px
+              of the row's own width at every viewport, 360 px phones included. */}
+          <button
+            ref={infoButton}
+            type="button"
+            className="app__info"
+            aria-expanded={infoOpen}
+            aria-controls="info-sheet"
+            aria-label="Información del mapa: aviso y compilación"
+            title="Aviso y compilación"
+            onClick={() => setInfoOpen(true)}
+          >
+            i
           </button>
+
+          <span className="app__control-slot" aria-hidden="true" />
         </div>
       </header>
 
@@ -226,33 +279,16 @@ export default function App() {
         ) : null}
       </main>
 
-      {/* On a phone this footer is one line plus the `i` control (see
-          `styles.css`); on a wide screen it is the long, unstyled-by-media
-          version below, exactly as it was. */}
+      {/* One footer shape on every viewport: a single line of hint, and nothing
+          else. The disclaimer and the build stamp live behind the `i` control in
+          the header's control row — the owner found the desktop footer printing
+          three paragraphs while a phone printed one, and the `i` control missing
+          from the place a desktop user would look for it. */}
       <footer className="app__footer">
         <p className="app__hint app__hint--full">
-          Arrastra para mover el mapa · rueda o pellizco para acercar · riel inferior o <kbd>+</kbd> / <kbd>−</kbd> para recorrer la costa · toca un nombre para abrir su ficha · arriba a la derecha, Día · Atardecer · Noche
+          Arrastra para mover el mapa · rueda o pellizco para acercar · riel inferior o <kbd>+</kbd> / <kbd>−</kbd> para recorrer la costa · toca un nombre para abrir su ficha
         </p>
         <p className="app__hint app__hint--phone">{PHONE_HINT}</p>
-        <p className="app__disclaimer">{DISCLAIMER}</p>
-        <p
-          className="app__build"
-          title="Identificador de la compilación en pantalla; cambia con cada compilación o reinicio del servidor de desarrollo"
-        >
-          {buildStampLabel()}
-        </p>
-        <button
-          ref={infoButton}
-          type="button"
-          className="app__info"
-          aria-expanded={infoOpen}
-          aria-controls="info-sheet"
-          aria-label="Información del mapa: aviso y compilación"
-          title="Aviso y compilación"
-          onClick={() => setInfoOpen(true)}
-        >
-          i
-        </button>
       </footer>
 
       {infoOpen ? (
@@ -268,13 +304,22 @@ export default function App() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="info-sheet-title"
+            tabIndex={-1}
+            ref={(element) => {
+              infoSheet.ref(element);
+              infoDialog.current = element;
+            }}
           >
+            {/* The phone's way out, the same grab band as the card's. It is
+                hidden on a wide screen, where the × below is the affordance. */}
+            <div className="info-sheet__grip" aria-hidden="true" {...infoSheet.gripProps}>
+              <span className="info-sheet__grip-bar" />
+            </div>
             <div className="info-sheet__head">
               <h2 className="info-sheet__title" id="info-sheet-title">
                 Acerca del mapa
               </h2>
               <button
-                ref={infoClose}
                 type="button"
                 className="info-sheet__close"
                 aria-label="Cerrar la información"

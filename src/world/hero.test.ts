@@ -38,6 +38,7 @@ import {
   sheetDismissDistance,
   sheetDragOffset,
   sheetMaxHeight,
+  SHEET_MAX_SHARE,
   touchBandPadding,
   heroPixels,
   heroWorldPoint,
@@ -1167,9 +1168,16 @@ test('the sheet takes between 55% and 60% of the viewport at most, never more', 
     assert.equal(Number.isInteger(max), true, `${height} px: la altura debe ser entera`);
   }
   // The map above the sheet keeps the rest of the screen: at 915 the sheet is
-  // 512 px, so 403 px of map stay visible, which is where the owner looks.
-  assert.equal(sheetMaxHeight(915), 512);
-  assert.equal(915 - sheetMaxHeight(915), 403);
+  // 549 px, so 366 px of viewport stay above it. Since the sheet now runs to the
+  // bottom of the screen and covers the footer band the card hides, the map
+  // band the visitor actually sees grows rather than shrinks (see
+  // `SHEET_MAX_SHARE`).
+  assert.equal(sheetMaxHeight(915), 549);
+  assert.equal(915 - sheetMaxHeight(915), 366);
+  assert.ok(
+    915 - sheetMaxHeight(915) >= Math.round(915 * (1 - SHEET_MAX_SHARE)),
+    'la banda de mapa sobre la hoja es el resto del alto útil',
+  );
 });
 
 test('the handle dismisses the sheet only past a real downward drag', () => {
