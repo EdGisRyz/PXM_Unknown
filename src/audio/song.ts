@@ -7,10 +7,24 @@
  * `drums: soft` fields described what that generator filled in, not what he
  * asked for. One modelled piano voice carries everything:
  *
- *   - the comping, in the low/mid register, on a 90 BPM I–ii–IV–I in G#
- *     dorian, with swung ghost chords between the accents;
- *   - a sparse melody an octave above it, speaking in the I and IV bars and
- *     resting completely in the other two, so half the loop is comping alone.
+ *   - the comping is a *flowing broken chord*, not block chords on the beat. The
+ *     reference recording runs at 2,48 onsets per second with most inter-onset
+ *     gaps between 150 and 350 ms; at 90 BPM a beat is 667 ms, so a piece that
+ *     only hits the strong beats leaves 667 ms holes (the owner: "se siente
+ *     vacío, estático"). The loop therefore moves on a 400 ms pulse — five notes
+ *     every three beats — with eighth-note lifts and two sixteenth-note turns,
+ *     which puts ~2,58 piano attacks per second (55 attacks in 64/3 s) and no
+ *     gap above 400 ms. The arithmetic matters: at 90 BPM a hole-free eighth
+ *     note grid would be 3 attacks/s, and a 2,48/s average with a 400 ms cap is
+ *     only reachable at ~400 ms per note. The chord tones still spell I–ii–IV–I
+ *     in G# dorian, so the harmony is the same, only played out instead of
+ *     struck;
+ *   - a sparse melody an octave above it, speaking in six of the eight bars
+ *     (resting on the two returns to the tonic and on the final bar) and never on
+ *     a downbeat, doubled an octave below so the middle of the voicing is not
+ *     hollow;
+ *   - four-note voicings: each chord adds the octave (I and ii) or the ninth
+ *     (IV) to its triad, and the first attack of every bar states all four.
  *
  * The melody is derived from a seeded generator, so the same visit, the same
  * reload and the same test all hear the same first bars. Nothing here touches
@@ -21,9 +35,14 @@
 /** The only pitched voice. The vinyl crackle is texture, not a note. */
 export type MusicVoice = 'piano';
 
+/** Which hand of the one piano plays a note. The mixer treats both alike. */
+export type MusicRole = 'comping' | 'melody';
+
 /** One scheduled note of the loop. Times are seconds from the loop start. */
 export interface MusicNote {
   voice: MusicVoice;
+  /** Comping (the flowing broken chord) or melody (the singing top line). */
+  role: MusicRole;
   /** Offset inside the loop, in seconds. */
   at: number;
   /** Sounding length in seconds, release included. */
@@ -102,7 +121,9 @@ export const MUSIC_MODE = 'dorian';
 /**
  * Swing as a fraction of the eighth-note pair: the second eighth of each pair
  * arrives 4,5 % late. At 90 BPM that is 15 ms — small enough to read as a
- * human hand, large enough to break the grid.
+ * human hand, large enough to break the grid. The flowing comping is built from
+ * long/short gaps (400 ms against 167 ms) which carries the same limp; the
+ * constant and `swingOffset` stay part of the score's contract.
  */
 export const MUSIC_SWING = 0.045;
 
@@ -123,15 +144,19 @@ interface Chord {
   degree: string;
   /** MIDI root of the chord as the piano voices it. */
   root: number;
-  /** The triad, close-voiced above the root. */
+  /** Four-note voicing: root, third, fifth, and the octave or the ninth. */
   notes: readonly number[];
 }
 
-/** The three chords of the loop, voiced in the G#3–G#4 octave. */
+/**
+ * The three chords of the loop, voiced with four notes each so the middle of
+ * the texture is not hollow. I and ii add the octave; IV adds the ninth (D#4),
+ * which is the dorian colour and keeps the top of the voicing moving.
+ */
 const CHORDS: Readonly<Record<string, Chord>> = {
-  I: { degree: 'I', root: 44, notes: [44, 47, 51] }, // G#2 B2 D#3  (G#m)
-  ii: { degree: 'ii', root: 46, notes: [46, 49, 53] }, // A#2 C#3 F3  (A#m)
-  IV: { degree: 'IV', root: 49, notes: [49, 53, 56] }, // C#3 F3 G#3  (C#)
+  I: { degree: 'I', root: 44, notes: [44, 47, 51, 56] }, // G#2 B2 D#3 G#3  (G#m + octave)
+  ii: { degree: 'ii', root: 46, notes: [46, 49, 53, 58] }, // A#2 C#3 F3 A#3  (A#m + octave)
+  IV: { degree: 'IV', root: 49, notes: [49, 53, 56, 63] }, // C#3 F3 G#3 D#4  (C# + ninth)
 };
 
 /** The chord of one bar of the loop. */
@@ -140,52 +165,91 @@ export function chordOfBar(bar: number): Chord {
   return CHORDS[degree] ?? (CHORDS.I as Chord);
 }
 
-/** The piano comps the harmony: an accent on 1 and 3, ghosts between them. */
-interface CompingHit {
-  /** Beat inside the bar, on the eighth-note grid. */
-  beat: number;
-  /** Sounding length in beats. */
-  beats: number;
-  velocity: number;
+/**
+ * The flowing pulse: 400 ms, which is 0,6 of a beat at 90 BPM. Five pulses fill
+ * three beats exactly, so the flow realigns with the beat every five notes even
+ * as it drifts across the four-beat bars. It is deliberately not an eighth note
+ * (333 ms): a hole-free eighth grid would run at 3 attacks/s, and the owner's
+ * reference sits at 2,48/s with a 400 ms ceiling.
+ */
+export const MUSIC_FLOW_STEP = 0.4;
+
+/** How many piano attacks the loop has: 55 in 64/3 s is 2,58 per second. */
+export const MUSIC_FLOW_NOTES = 55;
+
+/**
+ * Gap indices that lift to an eighth (1/3 s) or turn on a sixteenth (1/6 s),
+ * which is what keeps the flow from sounding like a metronome. Everything else
+ * is the 0,4 s pulse. The two sixteenths and three eighths are placed by hand so
+ * the turns land near phrase edges; the resulting bar starts stay within 267 ms
+ * of the bar line. The invariant is arithmetic: 50 × 0,4 + 3 × 1/3 + 2 × 1/6
+ * = 64/3 s, every gap ≤ 400 ms.
+ */
+const FLOW_EIGHTH_GAPS: readonly number[] = [2, 6, 11];
+const FLOW_SIXTEENTH_GAPS: readonly number[] = [21, 31];
+
+/**
+ * The attack grid of the whole loop, in seconds from the start. The last gap is
+ * the seam back to 0, so the repeat has the same 400 ms pulse as the rest.
+ */
+export function flowOnsets(): number[] {
+  const gaps = new Array<number>(MUSIC_FLOW_NOTES).fill(MUSIC_FLOW_STEP);
+  for (const index of FLOW_EIGHTH_GAPS) gaps[index] = MUSIC_BEAT_SECONDS / 2;
+  for (const index of FLOW_SIXTEENTH_GAPS) gaps[index] = MUSIC_BEAT_SECONDS / 4;
+  const onsets: number[] = [0];
+  let at = 0;
+  for (let index = 0; index < gaps.length - 1; index += 1) {
+    at += gaps[index] as number;
+    onsets.push(at);
+  }
+  return onsets;
+}
+
+/** The five or more attacks of each bar, in order. */
+function onsetsByBar(): number[][] {
+  const bars: number[][] = Array.from({ length: MUSIC_BARS }, () => []);
+  for (const at of flowOnsets()) {
+    const bar = Math.min(MUSIC_BARS - 1, Math.floor(at / MUSIC_BAR_SECONDS + 1e-9));
+    bars[bar]?.push(at);
+  }
+  return bars;
 }
 
 /**
- * Four hits per bar: the strong beats carry the chord, the off-beat eighths are
- * ghosts. The ghosts are the swung ones (1,5 and 3,5), so the comping breathes
- * instead of marching. The last bar drops the ghosts and lets the tonic ring.
+ * The rolling figure that walks the four-note voicing after the bar's chord
+ * statement: fifth, ninth/octave, third, fifth, root (doubled), ninth/octave,
+ * third. Indices point into `Chord.notes`; a root also brings its octave.
  */
-const COMPING: readonly CompingHit[] = [
-  { beat: 0, beats: 1.5, velocity: 1 },
-  { beat: 1.5, beats: 1, velocity: 0.4 },
-  { beat: 2, beats: 1.5, velocity: 0.76 },
-  { beat: 3.5, beats: 0.9, velocity: 0.32 },
-];
-
-/** The final bar resolves: the tonic chord on 1 and 3, then silence. */
-const FINAL_COMPING: readonly CompingHit[] = [
-  { beat: 0, beats: 1.5, velocity: 1 },
-  { beat: 2, beats: 1.6, velocity: 0.7 },
-];
+const FLOW_FIGURE: readonly number[] = [2, 3, 1, 2, 0, 3, 1];
 
 /** The comping carries the harmony, so it is the body of the mix. */
-const PIANO_GAIN = 0.24;
+const COMPING_GAIN = 0.17;
+
+/** A chord tone in the bar-opening four-note statement. */
+const CHORD_GAIN = 0.13;
+
+/** An octave added under a root in the flowing figure, for body. */
+const COMPING_OCTAVE_GAIN = 0.11;
 
 /**
  * A melody note is alone where it sounds, so it can sit a little above the
  * comping per note without ever becoming a second bed: the piano is still one
  * voice, the top of it simply sings.
  */
-const MELODY_GAIN = 0.3;
+const MELODY_GAIN = 0.24;
+
+/** The melody's octave doubling: audible weight under the line, not a solo. */
+const MELODY_DOUBLING_GAIN = 0.15;
 
 /**
- * The melody speaks in the I and IV bars of each four-bar group (0 and 2) and
- * rests completely in the other two. Half the loop is comping alone, which is
- * what makes the piece breathe instead of narrate.
+ * Bars where the melody speaks: six of the eight. It rests on the two bars that
+ * return to the tonic (3 and 7), so the loop still breathes and the last bar
+ * lets the broken tonic ring into the seam.
  */
-export const MUSIC_MELODY_BARS: readonly number[] = [0, 2];
+export const MUSIC_MELODY_BARS: readonly number[] = [0, 1, 2, 4, 5, 6];
 
-/** The beats a melody note may fall on: never the downbeat, which is the comping's. */
-const MELODY_BEATS: readonly number[] = [1, 2, 3];
+/** Which attack of a speaking bar sings: the second and the fourth, never the first. */
+export const MUSIC_MELODY_SLOTS: readonly number[] = [1, 3];
 
 /**
  * Chance that a later slot of a speaking bar also sings. The first slot of a
@@ -205,9 +269,9 @@ export function swingOffset(beat: number, swing: number = MUSIC_SWING): number {
   return swing * (MUSIC_BEAT_SECONDS / 2);
 }
 
-/** Where a comping hit sounds, swing included. */
-function hitAt(bar: number, beat: number): number {
-  return bar * MUSIC_BAR_SECONDS + beat * MUSIC_BEAT_SECONDS + swingOffset(beat);
+/** Sounding length of a flowing note: longer than its gap, so the line is legato. */
+function flowDuration(at: number, beats: number): number {
+  return Math.max(0.05, Math.min(beats * MUSIC_BEAT_SECONDS, MUSIC_LOOP_SECONDS - at));
 }
 
 /**
@@ -235,27 +299,54 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * The comping: one chord per bar, on the strong beats with ghost eighths. Each
- * hit is a triad in the low/mid register; the engine gives it a percussive
- * attack and a natural decay, so the harmony is played, not held.
+ * The comping: a flowing broken chord, not a block-chord grid. Every bar opens
+ * with its four-note voicing; the rest of the bar walks the same voicing on the
+ * 400 ms pulse, with a root doubled an octave down when the figure reaches it.
+ * The harmony is the same I–ii–IV–I, played out.
  */
-function composePiano(random: () => number): MusicNote[] {
+function composeComping(random: () => number): MusicNote[] {
   const notes: MusicNote[] = [];
+  const bars = onsetsByBar();
   for (let bar = 0; bar < MUSIC_BARS; bar += 1) {
     const chord = chordOfBar(bar);
-    const comping = bar === MUSIC_BARS - 1 ? FINAL_COMPING : COMPING;
-    for (const hit of comping) {
-      const at = hitAt(bar, hit.beat);
-      const end = Math.min(at + hit.beats * MUSIC_BEAT_SECONDS, MUSIC_LOOP_SECONDS);
-      // A human touch: the same chord is never hit at exactly the same level.
+    for (const [slot, at] of (bars[bar] ?? []).entries()) {
+      // A hand, not a sequencer: the same chord is never the same level twice.
       const human = 0.94 + random() * 0.12;
-      for (const midi of chord.notes) {
+      if (slot === 0) {
+        const duration = flowDuration(at, 1.5);
+        for (const midi of chord.notes) {
+          notes.push({
+            voice: 'piano',
+            role: 'comping',
+            at,
+            duration,
+            midi,
+            gain: CHORD_GAIN * human,
+          });
+        }
+        continue;
+      }
+
+      const toneIndex = FLOW_FIGURE[(slot - 1) % FLOW_FIGURE.length] as number;
+      const midi = chord.notes[toneIndex] ?? (chord.notes[0] as number);
+      notes.push({
+        voice: 'piano',
+        role: 'comping',
+        at,
+        duration: flowDuration(at, 1.2),
+        midi,
+        gain: COMPING_GAIN * human,
+      });
+      if (toneIndex === 0) {
+        // The root at the bottom of the figure brings its octave: four-note
+        // harmony without waiting for the next bar's chord statement.
         notes.push({
           voice: 'piano',
+          role: 'comping',
           at,
-          duration: end - at,
-          midi,
-          gain: PIANO_GAIN * hit.velocity * human,
+          duration: flowDuration(at, 1.2),
+          midi: midi + 12,
+          gain: COMPING_OCTAVE_GAIN * human,
         });
       }
     }
@@ -263,32 +354,55 @@ function composePiano(random: () => number): MusicNote[] {
   return notes;
 }
 
+/** Independent seed for the melody's stream, so the line is stable. */
+function seedForMelody(seed: number): number {
+  return seed ^ 0x9e37;
+}
+
 /**
  * The melody: the piano's right hand. Same voice, same model, an octave above
- * the chords; it walks the dorian scale by step and rests entire bars.
+ * the chords; it walks the dorian scale by step, rides the comping's own attack
+ * grid (so it never adds a hole or an extra stroke), sits on the second and
+ * fourth attacks of six bars, and is doubled an octave below.
  */
-function composeMelody(random: () => number): MusicNote[] {
+function composeMelody(seed: number): MusicNote[] {
   const notes: MusicNote[] = [];
   const lastDegree = MUSIC_SCALE.length - 1;
-  let degree = 2;
+  const bars = onsetsByBar();
+  // A stream of its own, so the melody's line does not change when the comping
+  // draws a different number of humanising values: the same seed is the same
+  // phrase, note by note, on every visit.
+  const melody = createRandom(seedForMelody(seed));
+  let degree = 4;
 
-  for (let bar = 0; bar < MUSIC_BARS; bar += 1) {
-    if (!MUSIC_MELODY_BARS.includes(bar % MUSIC_PROGRESSION.length)) continue;
-    for (const [slot, beat] of MELODY_BEATS.entries()) {
-      // The first note of a speaking bar always arrives; the rest are the
+  for (const bar of MUSIC_MELODY_BARS) {
+    for (const [slotIndex, slot] of MUSIC_MELODY_SLOTS.entries()) {
+      const at = bars[bar]?.[slot];
+      if (at === undefined) continue;
+      // The first slot of a speaking bar always sings; the later one is the
       // seed's business, so the phrase has a shape but never a routine.
-      if (slot > 0 && random() >= MUSIC_MELODY_CHANCE) continue;
-      degree = clamp(degree + pick(random, [-2, -1, -1, 0, 1, 1, 2]), 0, lastDegree);
-
-      const at = bar * MUSIC_BAR_SECONDS + beat * MUSIC_BEAT_SECONDS + swingOffset(beat);
-      const duration = Math.min(2 * MUSIC_BEAT_SECONDS, MUSIC_LOOP_SECONDS - at);
+      if (slotIndex > 0 && melody() >= MUSIC_MELODY_CHANCE) continue;
+      degree = clamp(degree + pick(melody, [-2, -1, -1, 0, 1, 1, 2]), 0, lastDegree);
+      const duration = flowDuration(at, 1.5);
+      const top = (MUSIC_SCALE[degree] as number) + 12;
+      // A hand, not a sequencer: the same note is never the same level twice.
       notes.push({
         voice: 'piano',
+        role: 'melody',
         at,
         duration,
-        midi: (MUSIC_SCALE[degree] as number) + 12,
-        // A hand, not a sequencer: the same note is never the same level twice.
-        gain: MELODY_GAIN * (0.92 + random() * 0.16),
+        midi: top,
+        gain: MELODY_GAIN * (0.92 + melody() * 0.16),
+      });
+      // The octave under the line fills the middle of the voicing instead of
+      // leaving the register between the broken chord and the melody empty.
+      notes.push({
+        voice: 'piano',
+        role: 'melody',
+        at,
+        duration,
+        midi: top - 12,
+        gain: MELODY_DOUBLING_GAIN * (0.92 + melody() * 0.16),
       });
     }
   }
@@ -324,7 +438,7 @@ export function composeCrackles(seed: number): VinylCrackle[] {
  */
 export function composeSong(seed: number = MUSIC_SEED): Song {
   const random = createRandom(seed);
-  const notes = [...composePiano(random), ...composeMelody(random)];
+  const notes = [...composeComping(random), ...composeMelody(seed)];
   notes.sort((a, b) => a.at - b.at || a.midi - b.midi);
   return {
     seed,

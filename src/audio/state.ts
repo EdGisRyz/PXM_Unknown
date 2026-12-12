@@ -2,13 +2,15 @@
  * The music toggle: a preference, a gesture gate, and a small state machine.
  *
  * Browsers refuse audio before a user gesture, so "music on" cannot mean
- * "sound comes out of the tab". The state therefore keeps three separate
+ * "sound comes out of the tab". The state therefore keeps four separate
  * truths:
  *
  *   - `enabled` — the visitor's preference; persisted, on by default;
  *   - `started` — a real gesture has happened, so audio may run at all;
  *   - `playing` — the engine should be running right now (not muted, not
- *     paused by a hidden tab).
+ *     paused by a hidden tab);
+ *   - `blocked` — it should play but the browser kept the `AudioContext`
+ *     suspended, so the next gesture must retry.
  *
  * Everything here is pure and DOM-free (the store is injected), so the toggle
  * logic is tested outside the browser.
@@ -22,6 +24,13 @@ export const MUSIC_ON_LABEL = 'Silenciar música';
 
 /** The `aria-label` while the music is off: the next click turns it on. */
 export const MUSIC_OFF_LABEL = 'Música';
+
+/**
+ * The `aria-label` while the browser refused to resume the context: the next
+ * tap (on the control or anywhere on the page) retries instead of muting a
+ * silence. It is the honest state for a phone that stayed suspended.
+ */
+export const MUSIC_RESUME_LABEL = 'Reanudar música';
 
 /**
  * Every page gesture that counts as the first interaction: a tap (or click), a
@@ -84,6 +93,12 @@ export interface MusicState {
   playing: boolean;
   /** The tab is hidden: the engine is parked and resumes on `show`. */
   hidden: boolean;
+  /**
+   * The music should play but the `AudioContext` stayed suspended (a mobile
+   * browser refused the resume outside a gesture). The next gesture retries;
+   * the control invites a tap instead of claiming it is playing.
+   */
+  blocked: boolean;
 }
 
 export type MusicEvent =
@@ -94,7 +109,9 @@ export type MusicEvent =
   /** The tab went away. */
   | { type: 'hide' }
   /** The tab came back. */
-  | { type: 'show' };
+  | { type: 'show' }
+  /** A start attempt finished and the context is still suspended. */
+  | { type: 'interrupted' };
 
 /**
  * A page load: the stored preference, silent until the first gesture — unless
@@ -110,8 +127,9 @@ export function initialMusicState({
   /** The page already has user activation: a gesture happened before mount. */
   active?: boolean;
 }): MusicState {
-  if (!active || !enabled) return { enabled, started: false, playing: false, hidden: false };
-  return { enabled, started: true, playing: true, hidden: false };
+  if (!active || !enabled)
+    return { enabled, started: false, playing: false, hidden: false, blocked: false };
+  return { enabled, started: true, playing: true, hidden: false, blocked: false };
 }
 
 /**
@@ -124,20 +142,30 @@ export function initialMusicState({
  *   itself the gesture) instead of muting a silence. Once it plays, the same
  *   control silences it, and activating it again turns it back on.
  * - A hidden tab parks the engine; coming back resumes only if it was on.
+ * - A start that stays suspended (a phone outside the gesture's task) does not
+ *   pretend to play: `blocked` asks for the next gesture, and any gesture
+ *   retries it while the preference is on.
  */
 export function reduceMusic(state: MusicState, event: MusicEvent): MusicState {
   switch (event.type) {
     case 'gesture':
-      if (!state.enabled || state.started) return state;
-      return { ...state, started: true, playing: !state.hidden };
+      if (!state.enabled || state.hidden || state.playing) return state;
+      // The first gesture starts the loop; a later one also retries a start the
+      // browser refused, because the gesture is what makes resume possible.
+      return { ...state, started: true, playing: true, blocked: false };
+    case 'interrupted':
+      // A stale failure after the visitor turned the music off changes nothing.
+      if (!state.playing) return state;
+      return { ...state, playing: false, blocked: true };
     case 'toggle':
       if (!state.enabled) {
         // Turning it on: the click is the gesture, so it starts at once.
-        return { ...state, enabled: true, started: true, playing: !state.hidden };
+        return { ...state, enabled: true, started: true, playing: !state.hidden, blocked: false };
       }
-      if (!state.started) {
-        // First interaction is this control: play, do not mute a silence.
-        return { ...state, started: true, playing: !state.hidden };
+      if (state.blocked || !state.started) {
+        // First activation, or the retry the blocked state is asking for: the
+        // press is the gesture, so it starts instead of muting a silence.
+        return { ...state, started: true, playing: !state.hidden, blocked: false };
       }
       return { ...state, enabled: false, playing: false };
     case 'hide':
@@ -145,11 +173,17 @@ export function reduceMusic(state: MusicState, event: MusicEvent): MusicState {
       return { ...state, hidden: true, playing: false };
     case 'show':
       if (!state.hidden) return state;
-      return { ...state, hidden: false, playing: state.enabled && state.started };
+      return {
+        ...state,
+        hidden: false,
+        blocked: false,
+        playing: state.enabled && state.started,
+      };
   }
 }
 
 /** The toggle's accessible name, which describes what a click will do. */
-export function musicLabel(state: Pick<MusicState, 'enabled'>): string {
+export function musicLabel(state: Pick<MusicState, 'enabled' | 'blocked'>): string {
+  if (state.blocked) return MUSIC_RESUME_LABEL;
   return state.enabled ? MUSIC_ON_LABEL : MUSIC_OFF_LABEL;
 }

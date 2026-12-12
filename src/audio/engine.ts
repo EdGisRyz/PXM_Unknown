@@ -7,8 +7,10 @@
  * ansiedad"), so there is exactly one pitched voice in this graph and no bed
  * for it to hide behind:
  *
- *   - a tone lowpass at 1.6 kHz is the brightness ceiling of the whole mix, so
- *     nothing above roughly 2 kHz ever bites;
+ *   - a tone lowpass at 4 kHz is the brightness ceiling of the whole mix: high
+ *     enough that the piano's attack and upper partials come through (the
+ *     owner: "se siente vacío, estático y oscuro"), still low enough that the
+ *     modelled partials never turn into a hiss;
  *   - the piano is modelled, not sampled: a triangle fundamental plus a sine
  *     second and third partial per note, a 6 ms attack and an exponential decay,
  *     with a touch of per-pitch detune that drifts over the decay so a chord
@@ -31,6 +33,7 @@ import {
   createRandom,
   midiToFrequency,
   type MusicNote,
+  type MusicRole,
   type MusicVoice,
   type Song,
   type VinylCrackle,
@@ -116,7 +119,7 @@ export interface AudioContextLike {
 }
 
 /** The whole loop sits clearly under speech: the master bus is quiet by design. */
-export const MASTER_LEVEL = 0.16;
+export const MASTER_LEVEL = 0.2;
 
 /** The bed is at its level in 0,8 s: the first gesture must not be followed by a
  * two-second wait for the music to arrive (the owner: "se tarda demasiado en
@@ -133,12 +136,13 @@ export const SCHEDULE_AHEAD_SECONDS = 0.3;
 export const SCHEDULER_TICK_MS = 100;
 
 /**
- * The brightness ceiling of the whole pitched mix. The score asks for a low
- * brightness; 1.6 kHz keeps everything above ~2 kHz out of the way, which is
- * where a bright piano's edge would live. It is the only pitched filter in the
- * graph: with a single piano voice there is nothing for a second one to tame.
+ * The brightness ceiling of the whole pitched mix. The reference recording's
+ * spectral centroid is ~1.7 kHz with a quarter of its energy above 1.5 kHz;
+ * the old 1.6 kHz lowpass cut the piano's attack and made the piece dark. 4 kHz
+ * lets the strike through while the model's few partials stay below the point
+ * where they could hiss; Q stays at 0,7, so the corner has no resonant peak.
  */
-export const TONE_LOWPASS_HZ = 1600;
+export const TONE_LOWPASS_HZ = 4000;
 
 /** The vinyl hiss is rolled off early; it is texture, not white noise. */
 export const VINYL_LOWPASS_HZ = 3800;
@@ -146,6 +150,9 @@ export const VINYL_LOWPASS_HZ = 3800;
 /**
  * The reference recipe's vinyl weight (0,18), scaled to a level that sits
  * under the music instead of on top of it: 0,18 × 0,16 ≈ 0,029 before master.
+ * The 0,16 is the old bed level on purpose: the master rose to 0,20 with the
+ * rest of the mix, but the hiss keeps its absolute weight so the brighter
+ * piano is what grew, not the surface noise.
  */
 export const VINYL_WEIGHT = 0.18;
 export const VINYL_LEVEL = VINYL_WEIGHT * 0.16;
@@ -182,11 +189,16 @@ const PIANO_ATTACK = 0.006;
 /** Fraction of the peak the piano's exponential decay reaches at the note end. */
 const PIANO_TAIL = 0.0025;
 
-/** Level of the piano's second partial, relative to the fundamental. */
-const PIANO_HARMONIC = 0.26;
+/**
+ * Level of the piano's second partial, relative to the fundamental. Trimmed
+ * from 0,26 when the tone filter opened to 4 kHz: those partials now pass
+ * instead of being shelved away, so the trim keeps the RMS (and the peak) where
+ * it was while the attack still reads as brighter.
+ */
+const PIANO_HARMONIC = 0.22;
 
 /** Level of the third partial: a hint of string, not a second voice. */
-const PIANO_THIRD_HARMONIC = 0.1;
+const PIANO_THIRD_HARMONIC = 0.075;
 
 /** How far a vinyl crackle rises, in seconds: a click, not a hit. */
 const CRACKLE_ATTACK = 0.002;
@@ -222,7 +234,13 @@ export interface MusicEngineSnapshot {
 }
 
 export interface MusicEngine {
-  start(): void;
+  /**
+   * Start or resume the loop and report whether the context is actually
+   * running. The resume is issued synchronously, in the caller's task, because
+   * mobile browsers only unlock audio from inside the user gesture; the promise
+   * is the honest answer for a caller that wants to check.
+   */
+  start(): Promise<boolean>;
   stop(): void;
   dispose(): void;
   /** Schedule everything that falls inside the lookahead window. */
@@ -256,6 +274,7 @@ const VOICE_RANK: Readonly<Record<MusicVoice | 'vinyl', number>> = {
 /** A timestamped event the scheduler walks: a note or a vinyl crackle. */
 interface TimelineEvent {
   voice: MusicVoice | 'vinyl';
+  role: MusicRole;
   at: number;
   duration: number;
   midi: number;
@@ -374,6 +393,7 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
   const timeline: readonly TimelineEvent[] = [
     ...song.notes.map((note: MusicNote) => ({
       voice: note.voice,
+      role: note.role,
       at: note.at,
       duration: note.duration,
       midi: note.midi,
@@ -382,6 +402,7 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
     })),
     ...song.crackles.map((crackle: VinylCrackle) => ({
       voice: 'vinyl' as const,
+      role: 'comping' as const,
       at: crackle.at,
       duration: crackle.duration,
       midi: 0,
@@ -407,6 +428,23 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
   let suspendHandle: unknown = null;
 
   const now = (): number => context.currentTime;
+
+  /**
+   * Resume the context and report the truth. The call itself is synchronous
+   * (the gesture requirement); only the answer is asynchronous, and a browser
+   * that stays `suspended` gets `false` instead of an optimistic `true`.
+   */
+  const resumeContext = (): Promise<boolean> => {
+    if (context.state === 'running') return Promise.resolve(true);
+    try {
+      return context.resume().then(
+        () => context.state === 'running',
+        () => false,
+      );
+    } catch {
+      return Promise.resolve(false);
+    }
+  };
 
   /** The master gain mid-ramp, so a stop never jumps to a level that clicks. */
   const levelAt = (time: number): number => {
@@ -510,6 +548,7 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
     }
     const note: MusicNote = {
       voice: event.voice,
+      role: event.role,
       at: event.at,
       duration: event.duration,
       midi: event.midi,
@@ -552,15 +591,15 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
     pruneVoices(time);
   };
 
-  const start = (): void => {
-    if (disposed || running) return;
+  const start = (): Promise<boolean> => {
+    if (disposed) return Promise.resolve(false);
+    // Issue resume synchronously, before anything else: a mobile browser only
+    // unlocks an AudioContext when this happens inside the gesture's own task.
+    // The promise is returned, never assumed to have worked.
+    const resumed = resumeContext();
+    if (running) return resumed;
     clearSuspend();
     running = true;
-    // The context may be suspended (a phone, or a tab that came back). Resume
-    // is best-effort: a rejected promise must not break the toggle.
-    if (context.state === 'suspended' || context.state === 'interrupted') {
-      void context.resume().catch(() => undefined);
-    }
     const time = now();
     master.gain.cancelScheduledValues(time);
     master.gain.setValueAtTime(0, time);
@@ -574,6 +613,7 @@ export function createMusicEngine(options: MusicEngineOptions): MusicEngine {
     scheduled = [];
     pump();
     tickHandle = setTick(() => pump(), SCHEDULER_TICK_MS);
+    return resumed;
   };
 
   const stop = (): void => {

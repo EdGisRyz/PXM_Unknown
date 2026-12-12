@@ -9,6 +9,13 @@
  *     page), so no tab ever makes a sound the visitor did not ask for; a visitor
  *     who tapped before the app mounted already gave that gesture, so it starts
  *     at mount;
+ *   - the context is constructed and resumed *synchronously inside the gesture
+ *     handler*, because a phone only unlocks audio from that task. React state
+ *     lags the event, so the handler starts the engine first and commits the
+ *     state after; the effect then finds it running. `resume()`'s promise is
+ *     checked: a context that stays `suspended` marks the state `blocked`, the
+ *     control asks for a tap (`Reanudar música`) instead of claiming it plays,
+ *     and the next gesture retries;
  *   - turning it off writes `pxm:musica=0` and it never starts on its own again,
  *     on this visit or the next;
  *   - a hidden tab parks the engine (suspend) and showing it resumes only when
@@ -105,19 +112,82 @@ export function useExplorationMusic(): MusicControls {
       active: pageAlreadyActive(),
     }),
   );
+  // React state is asynchronous; a gesture handler must know the truth *now*.
+  // Every write goes through `commit`, so the mirror never lags.
+  const stateRef = useRef(state);
   const engineRef = useRef<MusicEngine | null>(null);
 
+  const commit = useCallback((next: MusicState): void => {
+    stateRef.current = next;
+    setState(next);
+  }, []);
+
+  /**
+   * One engine, built synchronously in the caller's task. A closed context (the
+   * platform may close it when the tab is backgrounded for long) is replaced;
+   * everything else reuses the same graph, so stopping and starting never stacks
+   * a second one.
+   */
+  const ensureEngine = useCallback((): MusicEngine | null => {
+    const existing = engineRef.current;
+    if (existing) {
+      if (existing.snapshot().contextState !== 'closed') return existing;
+      existing.dispose();
+      engineRef.current = null;
+    }
+    const context = createAudioContext();
+    if (!context) return null;
+    const engine = createMusicEngine({ context, song: composeSong() });
+    engineRef.current = engine;
+    return engine;
+  }, []);
+
+  /**
+   * Start (or resume) the loop and check the answer. When this runs from a real
+   * event handler, `new AudioContext()` and `resume()` happen in the gesture's
+   * own task — the only moment a mobile browser unlocks audio. Nothing is
+   * awaited before that call and no timer/import sits in between.
+   *
+   * The promise is the truth: if the context stays suspended, the state becomes
+   * `blocked` (the control asks for a tap), and the next gesture retries.
+   */
+  const startNow = useCallback((): void => {
+    const engine = ensureEngine();
+    if (!engine) return;
+    void engine.start().then((running) => {
+      const current = stateRef.current;
+      const next = running
+        ? reduceMusic(current, { type: 'gesture' })
+        : reduceMusic(current, { type: 'interrupted' });
+      if (next !== current) commit(next);
+    });
+  }, [commit, ensureEngine]);
+
   // The autoplay gate. A press on the music control is deliberately excluded:
-  // that press is handled by the toggle, which would otherwise start the fade
-  // and then immediately mute it, leaving a blip. Every other first gesture on
-  // the page counts — a tap, a scroll, a wheel turn or a key press — because a
-  // visitor who never drags the map should still hear the music.
+  // that press is handled by the toggle, which starts inside its own handler.
+  // Every other first gesture on the page counts — a tap, a scroll, a wheel turn
+  // or a key press — because a visitor who never drags the map should still hear
+  // the music.
   useEffect(() => {
     if (!supported) return;
     const onGesture = (event: Event) => {
       const target = event.target;
       if (target instanceof Element && target.closest(MUSIC_CONTROL_SELECTOR)) return;
-      setState((current) => reduceMusic(current, { type: 'gesture' }));
+      const current = stateRef.current;
+      const next = reduceMusic(current, { type: 'gesture' });
+      if (next !== current) {
+        // Start inside the gesture, before React can defer the effect.
+        if (next.playing && !current.playing) startNow();
+        commit(next);
+        return;
+      }
+      // The state already says playing, but the platform may have parked or
+      // closed the context behind our back (an OS interruption can arrive with
+      // no visibility event). The gesture is the only place a resume can win.
+      const engine = engineRef.current;
+      if (current.playing && (!engine || engine.snapshot().contextState === 'suspended')) {
+        startNow();
+      }
     };
     // Capture phase, so a gesture consumed by the map's own listeners still
     // counts; passive, so scrolling is never delayed by the soundtrack.
@@ -127,43 +197,44 @@ export function useExplorationMusic(): MusicControls {
       for (const type of MUSIC_GESTURE_EVENTS)
         window.removeEventListener(type, onGesture, options);
     };
-  }, [supported]);
+  }, [supported, startNow, commit]);
 
-  // A hidden tab is silent and cheap: park the engine, and resume on return
-  // only when the music was on.
+  // A hidden tab is silent and cheap: park the engine. On return we try the
+  // resume, but a phone may refuse it outside a gesture — the promise then marks
+  // the state blocked and the next gesture is what actually restarts it. We do
+  // not fight the platform.
   useEffect(() => {
     const onVisibility = () => {
-      setState((current) =>
-        reduceMusic(current, { type: document.visibilityState === 'hidden' ? 'hide' : 'show' }),
-      );
+      const current = stateRef.current;
+      const next = reduceMusic(current, {
+        type: document.visibilityState === 'hidden' ? 'hide' : 'show',
+      });
+      if (next === current) return;
+      if (next.playing && !current.playing) startNow();
+      commit(next);
     };
     onVisibility();
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, []);
+  }, [startNow, commit]);
 
   // The preference is storage's business; the state machine stays pure.
   useEffect(() => {
     storeMusicEnabled(browserMusicStore(), state.enabled);
   }, [state.enabled]);
 
-  // One engine, created on the first play and reused afterwards. The store's
-  // own checkbox is the only writer of `enabled`; this effect only follows it.
+  // The effect only follows the state: the gesture and toggle handlers already
+  // started the engine synchronously. This path covers a mount with pre-existing
+  // user activation; on a phone its promise may come back false, which is the
+  // blocked state.
   useEffect(() => {
     if (!supported) return;
     if (!state.playing) {
       engineRef.current?.stop();
       return;
     }
-    let engine = engineRef.current;
-    if (!engine) {
-      const context = createAudioContext();
-      if (!context) return;
-      engine = createMusicEngine({ context, song: composeSong() });
-      engineRef.current = engine;
-    }
-    engine.start();
-  }, [state.playing, supported]);
+    startNow();
+  }, [state.playing, supported, startNow]);
 
   // Leaving the page (or a hot reload) must not leave a graph behind.
   useEffect(
@@ -175,8 +246,13 @@ export function useExplorationMusic(): MusicControls {
   );
 
   const toggle = useCallback(() => {
-    setState((current) => reduceMusic(current, { type: 'toggle' }));
-  }, []);
+    const current = stateRef.current;
+    const next = reduceMusic(current, { type: 'toggle' });
+    if (next === current) return;
+    // The click is itself the gesture: starting here is what makes a phone play.
+    if (next.playing) startNow();
+    commit(next);
+  }, [startNow, commit]);
 
   return {
     supported,

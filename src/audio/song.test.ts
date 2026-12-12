@@ -7,10 +7,16 @@
  * music. Timings are in seconds inside the loop.
  *
  * The score is solo piano ("Pixel Art Piano Cura ansiedad"): G# dorian at 90
- * BPM, a I–ii–IV–I progression comped by one percussive piano voice, a sparse
- * melody an octave above it that rests whole bars, and vinyl texture. No pad,
- * no sawtooth bed and no pulse: the mood won over the recipe's instrument
- * fields.
+ * BPM, a I–ii–IV–I progression played as a *flowing broken chord* rather than
+ * block chords on the beat, four-note voicings, a sparse melody an octave above
+ * it (doubled an octave below) that speaks in six bars and rests two, and vinyl
+ * texture. No pad, no sawtooth bed and no pulse.
+ *
+ * The rhythm is measured here, not assumed: 55 piano attacks in 64/3 s is 2,58
+ * per second, and no inter-onset gap — including the seam — exceeds 400 ms. The
+ * arithmetic is why the flow is 400 ms rather than an eighth note: a hole-free
+ * eighth grid at 90 BPM is 3 attacks/s, and an average below 2,5/s is
+ * mathematically a mean gap above the 400 ms cap.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -18,10 +24,13 @@ import test from 'node:test';
 import {
   MUSIC_MELODY_BARS,
   MUSIC_MELODY_CHANCE,
+  MUSIC_MELODY_SLOTS,
   MUSIC_BAR_SECONDS,
   MUSIC_BARS,
   MUSIC_BEAT_SECONDS,
   MUSIC_BPM,
+  MUSIC_FLOW_NOTES,
+  MUSIC_FLOW_STEP,
   MUSIC_KEY,
   MUSIC_LOOP_SECONDS,
   MUSIC_MODE,
@@ -31,8 +40,10 @@ import {
   MUSIC_SWING,
   composeSong,
   createRandom,
+  flowOnsets,
   midiToFrequency,
   swingOffset,
+  type Song,
 } from './song.ts';
 
 /** Floating seconds are compared with a small tolerance, notes must not be. */
@@ -48,6 +59,37 @@ function barOf(at: number): number {
   return Math.floor(at / MUSIC_BAR_SECONDS + 1e-9);
 }
 
+/** The distinct attack times of the piano, in order: the score's onsets. */
+function pianoOnsets(song: Song): number[] {
+  const times = song.notes.filter((note) => note.voice === 'piano').map((note) => note.at);
+  return [...new Set(times)].sort((a, b) => a - b);
+}
+
+/** The inter-onset gaps, closing the loop from the last attack back to 0. */
+function onsetGaps(song: Song): { gaps: number[]; largest: number } {
+  const onsets = pianoOnsets(song);
+  const internal = onsets.slice(1).map((at, index) => at - (onsets[index] as number));
+  const seam = song.loopSeconds - (onsets.at(-1) as number) + (onsets[0] as number);
+  const gaps = [...internal, seam];
+  return { gaps, largest: Math.max(...gaps) };
+}
+
+/** The notes of the first attack of each bar, low to high. */
+function openingChords(song: Song): number[][] {
+  const chords: number[][] = [];
+  for (let bar = 0; bar < song.bars; bar += 1) {
+    const inBar = song.notes.filter((note) => barOf(note.at) === bar);
+    const first = Math.min(...inBar.map((note) => note.at));
+    chords.push(
+      inBar
+        .filter((note) => Math.abs(note.at - first) < 1e-9)
+        .map((note) => note.midi)
+        .sort((a, b) => a - b),
+    );
+  }
+  return chords;
+}
+
 test('the score is deterministic: same seed, same notes; another seed, another melody', () => {
   const first = composeSong();
   const second = composeSong();
@@ -58,6 +100,11 @@ test('the score is deterministic: same seed, same notes; another seed, another m
   const other = composeSong(7);
   assert.notDeepEqual(other.notes, first.notes, 'otra semilla es otra línea');
   assert.notDeepEqual(other.crackles, first.crackles, 'otra semilla es otra textura');
+  assert.notDeepEqual(
+    other.notes.filter((note) => note.role === 'melody'),
+    first.notes.filter((note) => note.role === 'melody'),
+    'otra semilla es otra melodía',
+  );
 
   const random = createRandom(MUSIC_SEED);
   const twin = createRandom(MUSIC_SEED);
@@ -91,45 +138,89 @@ test('the loop is 90 BPM in G# dorian, eight bars, 64/3 seconds', () => {
   assert.ok(semitones.includes(9) && !semitones.includes(8), 'dórico, no eólico');
 });
 
-test('the harmony is I–ii–IV–I in G#: minor, minor, major, and it resolves home', () => {
+test('the harmony is I–ii–IV–I in G#: four-note voicings, minor, minor, major', () => {
   const song = composeSong();
   assert.deepEqual([...song.progression], ['I', 'ii', 'IV', 'I', 'I', 'ii', 'IV', 'I']);
   assert.deepEqual([...MUSIC_PROGRESSION], ['I', 'ii', 'IV', 'I']);
 
-  // The chord of each bar is what the piano plays on the downbeat.
-  const downbeats = new Map<number, number[]>();
-  for (const note of song.notes) {
-    if (note.voice !== 'piano') continue;
-    if (Math.abs(note.at - barOf(note.at) * MUSIC_BAR_SECONDS) > 1e-9) continue;
-    const bar = barOf(note.at);
-    downbeats.set(bar, [...(downbeats.get(bar) ?? []), note.midi].sort((a, b) => a - b));
-  }
-
+  // Each bar opens by stating its whole voicing: four notes, not a triad.
   assert.deepEqual(
-    [...downbeats.entries()],
+    openingChords(song),
     [
-      [0, [44, 47, 51]], // I   G#m: G#2 B2 D#3
-      [1, [46, 49, 53]], // ii  A#m: A#2 C#3 F3
-      [2, [49, 53, 56]], // IV  C#:  C#3 F3 G#3
-      [3, [44, 47, 51]], // I   G#m
-      [4, [44, 47, 51]], // I
-      [5, [46, 49, 53]], // ii
-      [6, [49, 53, 56]], // IV
-      [7, [44, 47, 51]], // I   resolves at the loop's second half
+      [44, 47, 51, 56], // I   G#m + octave
+      [46, 49, 53, 58], // ii  A#m + octave
+      [49, 53, 56, 63], // IV  C#  + ninth (D#4)
+      [44, 47, 51, 56], // I
+      [44, 47, 51, 56], // I
+      [46, 49, 53, 58], // ii
+      [49, 53, 56, 63], // IV
+      [44, 47, 51, 56], // I   resolves at the loop's second half
     ],
     'la progresión es la del recetario, compás a compás',
   );
 
   // Quality comes from the intervals, not from the note names: the ii is a
   // minor triad even though it is the second degree of a major-ish mode.
-  const third = (bar: number): number => {
-    const notes = downbeats.get(bar) ?? [];
-    return (notes[1] ?? 0) - (notes[0] ?? 0);
-  };
-  assert.deepEqual([third(0), third(1), third(2), third(3)], [3, 3, 4, 3], 'i, ii, IV, i');
+  const chords = openingChords(song);
+  const third = (chord: number[] | undefined): number => (chord?.[1] ?? 0) - (chord?.[0] ?? 0);
+  assert.deepEqual(
+    chords.map(third),
+    [3, 3, 4, 3, 3, 3, 4, 3],
+    'i, ii, IV, i, i, ii, IV, i',
+  );
+  // The fourth note is the octave (5 above the fifth) on I and ii, and the
+  // ninth (7 above the fifth) on IV, which is the dorian colour.
+  const extension = (chord: number[] | undefined): number => (chord?.[3] ?? 0) - (chord?.[2] ?? 0);
+  assert.deepEqual(chords.map(extension), [5, 5, 7, 5, 5, 5, 7, 5]);
 });
 
-test('the eighth notes swing: off-beats arrive late, on-beats do not', () => {
+test('the comping flows: 2,4–2,6 attacks per second and no gap above 400 ms', () => {
+  const song = composeSong();
+  const onsets = pianoOnsets(song);
+
+  // The mandatory measurement, taken from the score itself. 55 attacks in
+  // 64/3 s is 2,58/s, inside the reference's 2,4–2,6 window and far from the
+  // old block-chord grid (1,64/s with 667 ms holes).
+  assert.equal(onsets.length, MUSIC_FLOW_NOTES, 'el flujo tiene un número fijo de ataques');
+  const rate = onsets.length / song.loopSeconds;
+  assert.ok(
+    rate >= 2.4 && rate <= 2.6,
+    `la tasa de ataques medida es ${rate.toFixed(3)}/s, fuera de 2,4–2,6`,
+  );
+
+  // No hole anywhere in the loop, including the seam: the next cycle's first
+  // attack is as close as any other.
+  const { gaps, largest } = onsetGaps(song);
+  assert.ok(largest <= 0.4 + 1e-9, `el hueco mayor mide ${(largest * 1000).toFixed(1)} ms, más de 400`);
+  for (const gap of gaps) assert.ok(gap > 0, 'dos ataques nunca caen en el mismo instante');
+
+  // The flow is not a metronome: it has eighth-note lifts and sixteenth-note
+  // turns, while the pulse itself is 400 ms.
+  const eighths = gaps.filter((gap) => Math.abs(gap - MUSIC_BEAT_SECONDS / 2) < 1e-9);
+  const sixteenths = gaps.filter((gap) => Math.abs(gap - MUSIC_BEAT_SECONDS / 4) < 1e-9);
+  assert.equal(eighths.length, 3, 'tres apoyos de corchea');
+  assert.equal(sixteenths.length, 2, 'dos giros de semicorchea');
+  const pulses = gaps.filter((gap) => Math.abs(gap - MUSIC_FLOW_STEP) < 1e-9);
+  assert.equal(pulses.length, 50, 'el resto es el pulso de 0,4 s');
+
+  // 50 × 0,4 + 3 × 1/3 + 2 × 1/6 = 64/3 exactly: the loop closes.
+  near(
+    pulses.length * MUSIC_FLOW_STEP +
+      eighths.length * (MUSIC_BEAT_SECONDS / 2) +
+      sixteenths.length * (MUSIC_BEAT_SECONDS / 4),
+    MUSIC_LOOP_SECONDS,
+    'el flujo cierra el bucle exacto',
+  );
+
+  // The same grid is what the engine will schedule.
+  assert.deepEqual(
+    flowOnsets().map((at) => Number(at.toFixed(6))),
+    onsets.map((at) => Number(at.toFixed(6))),
+    'la partitura usa la rejilla publicada',
+  );
+});
+
+test('the eighth notes still swing, and the flow keeps its long/short limp', () => {
   const song = composeSong();
   assert.equal(song.swing, MUSIC_SWING);
   assert.equal(MUSIC_SWING, 0.045, 'el recetario pide 0,045');
@@ -143,75 +234,70 @@ test('the eighth notes swing: off-beats arrive late, on-beats do not', () => {
   near(swingOffset(3.5), expected);
   near(swingOffset(2.5), expected);
 
-  const piano = song.notes.filter((note) => note.voice === 'piano');
-  // The ghost chord on the "and" of 2 lands 15 ms late; the downbeat chord is
-  // on the grid, so the bar breathes instead of marching.
-  const ghostAt = MUSIC_BEAT_SECONDS * 1.5 + expected;
-  const ghosts = piano.filter((note) => Math.abs(note.at - ghostAt) < 1e-9);
-  assert.equal(ghosts.length, 3, 'el acorde fantasma del contratiempo');
-  const onGrid = piano.filter((note) => Math.abs(note.at - MUSIC_BEAT_SECONDS * 1.5) < 1e-9);
-  assert.equal(onGrid.length, 0, 'ningún fantasma queda cuantizado');
-
-  // Every piano note is either on the eighth-note grid or exactly one swing
-  // offset late on an odd eighth; nothing is early and nothing else moves.
-  for (const note of piano) {
-    const beats = note.at / MUSIC_BEAT_SECONDS;
-    const eighth = Math.round(beats * 2);
-    const gridSeconds = (eighth / 2) * MUSIC_BEAT_SECONDS;
-    const shift = note.at - gridSeconds;
-    if (eighth % 2 === 0) {
-      near(shift, 0, `${note.at} debería caer en el tiempo`);
-    } else {
-      near(shift, expected, `${note.at} debería llegar tarde por el swing`);
-    }
+  // The flowing comping expresses the same limp as long/short gaps instead of a
+  // quantised eighth grid: every sixteenth turn is a quick step after a 400 ms
+  // note, and the eighths sit between the two.
+  const { gaps } = onsetGaps(song);
+  for (const gap of gaps) {
+    assert.ok(
+      Math.abs(gap - MUSIC_FLOW_STEP) < 1e-9 ||
+        Math.abs(gap - MUSIC_BEAT_SECONDS / 2) < 1e-9 ||
+        Math.abs(gap - MUSIC_BEAT_SECONDS / 4) < 1e-9,
+      `${gap} no es un paso del flujo`,
+    );
   }
 });
 
-test('the melody is sparse and half the bars pass with nothing at all', () => {
+test('the melody is sparse, speaks in six bars and is doubled an octave below', () => {
   const song = composeSong();
-  // The melody is the piano's high register; the comping stays low. Register
-  // is the only thing that separates them, because they are one voice.
-  const melody = song.notes.filter((note) => note.midi >= 60);
-  const comping = song.notes.filter((note) => note.midi < 60);
+  assert.deepEqual([...MUSIC_MELODY_BARS], [0, 1, 2, 4, 5, 6], 'seis compases, no cuatro');
+  assert.deepEqual([...MUSIC_MELODY_SLOTS], [1, 3], 'nunca el primer ataque del compás');
 
-  assert.deepEqual([...MUSIC_MELODY_BARS], [0, 2], 'habla en los compases I y IV');
+  const melody = song.notes.filter((note) => note.role === 'melody');
+  const top = melody.filter((note) => note.midi >= 68);
+  const doubling = melody.filter((note) => note.midi < 68);
+  assert.equal(top.length, doubling.length, 'cada nota aguda lleva su octava debajo');
+  assert.ok(top.length > 0, 'hay una línea, no silencio');
 
-  // Whole bars of rest: this is music for anxiety, so it breathes.
-  const perBar = Array.from({ length: song.bars }, (_, bar) =>
-    melody.filter((note) => barOf(note.at) === bar).length,
-  );
-  assert.deepEqual(perBar, [2, 0, 2, 0, 2, 0, 2, 0], 'en el resto del bucle, silencio');
-  assert.equal(perBar.filter((count) => count === 0).length, 4, 'la mitad del bucle no canta');
-
-  // Sparse, not a solo: one phrase note per speaking bar at least, and never
-  // the full three slots of every bar.
-  const speakingBars = song.bars / 2;
-  assert.ok(melody.length >= speakingBars, 'hay una línea, no silencio');
-  assert.ok(
-    melody.length <= speakingBars * (1 + 2 * (MUSIC_MELODY_CHANCE + 0.25)),
-    `${melody.length} notas no son una melodía escasa`,
-  );
-
-  // It sits above the chords, never inside their register.
-  const highestChord = Math.max(...comping.map((note) => note.midi));
-  for (const note of melody) {
-    assert.ok(note.midi > highestChord, `${note.midi} compite con el piano`);
-    assert.ok(note.midi >= 68 && note.midi <= 80, 'la melodía vive en el registro agudo');
+  // The octave doubling is exactly an octave under the same attack.
+  for (const note of top) {
+    assert.ok(
+      doubling.some(
+        (under) => Math.abs(under.at - note.at) < 1e-9 && under.midi === note.midi - 12,
+      ),
+      `${note.midi} no tiene su octava debajo`,
+    );
   }
 
-  // A piano melody is played, not held: at least one beat, at most two, and it
-  // never crosses the loop seam.
+  // Six speaking bars, two at rest: the loop still breathes and the final bar
+  // lets the broken tonic ring into the seam without a voice on top.
+  const perBar = Array.from({ length: song.bars }, (_, bar) =>
+    top.filter((note) => barOf(note.at) === bar).length,
+  );
+  assert.deepEqual(perBar, [1, 2, 1, 0, 1, 1, 2, 0], 'los compases que cantan y los que callan');
+  assert.equal(perBar.filter((count) => count > 0).length, 6, 'más de cuatro compases cantan');
+
+  // Sparse relative to the comping: at most two melody attacks per speaking
+  // bar and far fewer attacks than the broken chord carries.
+  const compingAttacks = new Set(
+    song.notes.filter((note) => note.role === 'comping').map((note) => note.at),
+  ).size;
+  assert.ok(top.length <= song.bars * 2 * (MUSIC_MELODY_CHANCE + 0.7), 'sigue siendo escasa');
+  assert.ok(top.length < compingAttacks / 3, `${top.length} notas no son una segunda voz`);
+
+  // It sits above the chords, never on a downbeat, always in the upper register.
+  for (const note of top) {
+    assert.ok(note.midi >= 68 && note.midi <= 80, 'la melodía vive en el registro agudo');
+    const barStart = barOf(note.at) * MUSIC_BAR_SECONDS;
+    assert.ok(note.at - barStart > 1e-9, `${note.at} cae en el tiempo fuerte`);
+  }
+
+  // A piano melody is played, not held: at most two beats, and it never crosses
+  // the loop seam.
   for (const note of melody) {
-    assert.ok(note.duration >= MUSIC_BEAT_SECONDS, 'la nota dura al menos un tiempo');
+    assert.ok(note.duration > 0, 'toda nota suena');
     assert.ok(note.duration <= 2 * MUSIC_BEAT_SECONDS + 1e-9, 'y no se sostiene como un pad');
     assert.ok(note.at + note.duration <= song.loopSeconds + 1e-9);
-  }
-
-  // It also stays off the downbeat: the comping announces the bar, the melody
-  // answers it.
-  for (const note of melody) {
-    const barStart = barOf(note.at) * MUSIC_BAR_SECONDS;
-    assert.ok(Math.abs(note.at - barStart) > 1e-9, `${note.at} cae en el tiempo fuerte`);
   }
 });
 
@@ -219,39 +305,33 @@ test('the first bar is pinned, voice by voice', () => {
   const first = composeSong().notes.filter((note) => note.at < MUSIC_BAR_SECONDS);
 
   assert.deepEqual(
-    first.map((note) => [note.voice, Number(note.at.toFixed(6)), note.midi]),
+    first.map((note) => [note.role, Number(note.at.toFixed(6)), note.midi]),
     [
-      ['piano', 0, 44], // G#m on the downbeat: G#2 B2 D#3
-      ['piano', 0, 47],
-      ['piano', 0, 51],
-      ['piano', 0.666667, 70], // the melody answers a beat later, an octave up
-      ['piano', 1.015, 44], // the ghost chord on the "and" of 2, 15 ms late
-      ['piano', 1.015, 47],
-      ['piano', 1.015, 51],
-      ['piano', 1.333333, 44], // beat 3
-      ['piano', 1.333333, 47],
-      ['piano', 1.333333, 51],
-      ['piano', 1.333333, 73], // the melody lands with it
-      ['piano', 2.348333, 44], // the last ghost, 15 ms late again
-      ['piano', 2.348333, 47],
-      ['piano', 2.348333, 51],
+      ['comping', 0, 44], // the four-note G#m voicing opens the bar
+      ['comping', 0, 47],
+      ['comping', 0, 51],
+      ['comping', 0, 56],
+      ['comping', 0.4, 51], // the broken chord starts moving on the 400 ms pulse
+      ['melody', 0.4, 61], // the melody is doubled an octave below ...
+      ['melody', 0.4, 73], // ... and sings above the chord
+      ['comping', 0.8, 56],
+      ['comping', 1.133333, 47], // an eighth-note lift after the pulse
+      ['comping', 1.533333, 51],
+      ['comping', 1.933333, 44], // the figure reaches the root ...
+      ['comping', 1.933333, 56], // ... and doubles it
+      ['comping', 2.333333, 56],
     ],
     'las primeras notas no cambian entre visitas',
   );
 
-  // The downbeat chord rings for 1,5 beats (a piano, not an organ) and the
-  // ghost is a whisper of the same chord. The melody is the same instrument,
-  // a touch louder per note because it is alone where it sounds.
-  const piano = first.filter((note) => note.voice === 'piano');
-  near(piano[0]?.duration ?? 0, 1.5 * MUSIC_BEAT_SECONDS);
-  const accents = piano.filter((note) => note.at === 0);
-  const ghosts = piano.filter((note) => Math.abs(note.at - 1.015) < 1e-9);
-  assert.ok((accents[0]?.gain ?? 0) > (ghosts[0]?.gain ?? 1) * 2, 'el acento lleva el compás');
-
-  const melody = first.find((note) => note.midi >= 60);
-  const highestChord = Math.max(...piano.filter((note) => note.midi < 60).map((note) => note.midi));
-  assert.ok(melody && melody.midi > highestChord, 'la melodía no compite con el comping');
-  assert.ok((melody?.gain ?? 0) > (accents[0]?.gain ?? 1), 'y se oye por encima del acento');
+  // The bar opens with the whole chord and the flowing notes behind it are
+  // lighter: a statement, then motion.
+  const opening = first.filter((note) => note.at === 0);
+  const flowing = first.filter((note) => note.at === 0.4 && note.role === 'comping');
+  assert.notEqual(opening.length, 0);
+  assert.ok((opening[0]?.gain ?? 0) < (flowing[0]?.gain ?? 0), 'el flujo lleva el cuerpo');
+  assert.equal(opening.length, 4, 'el acorde del compás tiene cuatro notas');
+  assert.equal(opening[0]?.duration, 1.5 * MUSIC_BEAT_SECONDS, 'y se deja sonar');
 });
 
 test('there is one voice and no pulse: nothing but piano sounds in the loop', () => {
@@ -260,41 +340,36 @@ test('there is one voice and no pulse: nothing but piano sounds in the loop', ()
     song.notes.every((note) => note.voice === 'piano'),
     'una sola voz: ni colchón, ni sierras, ni pulsos',
   );
-  // No drum register at all: the old pulse lived at MIDI 32. A calm solo piano
-  // keeps time with its own attacks.
+  assert.ok(
+    song.notes.every((note) => note.role === 'comping' || note.role === 'melody'),
+    'dos manos, un instrumento',
+  );
+  // No drum register at all: a calm solo piano keeps time with its own attacks.
   assert.equal(song.notes.filter((note) => note.midi <= 37).length, 0, 'sin bombo');
-  // Two registers, one instrument: comping 44–56, melody 68–80.
+  // Two registers, one instrument: comping 44–63, melody 68–78 (doubled 56–66).
   const midis = song.notes.map((note) => note.midi);
   assert.equal(Math.min(...midis), 44, 'el comping empieza en G#2');
-  assert.equal(Math.max(...midis), 77, 'y la melodía no pasa de F5');
+  assert.equal(Math.max(...midis), 78, 'y la melodía no pasa de F#5');
   // Every note is struck and decays; none is a held bed.
   for (const note of song.notes) assert.ok(note.duration <= 2 * MUSIC_BEAT_SECONDS + 1e-9);
 });
 
-test('the last bar is the piano alone: the tonic rings into the seam', () => {
+test('the last bar resolves: the broken tonic rings into the seam, no melody', () => {
   const song = composeSong();
   const lastBar = song.notes.filter((note) => barOf(note.at) === song.bars - 1);
-  // The melody rests its final bar and lets the comping close the loop: two
-  // hits of the tonic chord, no ghosts, nothing else.
-  assert.equal(lastBar.filter((note) => note.midi >= 60).length, 0, 'la melodía calla al final');
-  assert.deepEqual(
-    lastBar.map((note) => [Number((note.at - (song.bars - 1) * MUSIC_BAR_SECONDS).toFixed(6)), note.midi]),
-    [
-      [0, 44],
-      [0, 47],
-      [0, 51],
-      [1.333333, 44],
-      [1.333333, 47],
-      [1.333333, 51],
-    ],
-    'dos acordes de tónica y ni un fantasma',
-  );
-  // The tonic's second hit decays into the loop point without crossing it, so
-  // the seam lands on silence plus a dying piano note, never on a cut.
-  const last = lastBar.at(-1);
-  assert.ok(last);
-  assert.ok(last.at + last.duration <= song.loopSeconds + 1e-9, 'ninguna nota cruza el bucle');
-  assert.ok(song.loopSeconds - (last.at + last.duration) < MUSIC_BEAT_SECONDS, 'llega al borde');
+  assert.equal(lastBar.filter((note) => note.role === 'melody').length, 0, 'la melodía calla al final');
+
+  // Six attacks, the first the full tonic voicing, and the last is the tonic
+  // root with its octave ending exactly at the loop point.
+  const onsets = [...new Set(lastBar.map((note) => note.at))].sort((a, b) => a - b);
+  assert.equal(onsets.length, 6, 'el último compás sigue fluyendo');
+  const last = lastBar.filter((note) => Math.abs(note.at - (onsets.at(-1) as number)) < 1e-9);
+  assert.deepEqual(last.map((note) => note.midi).sort((a, b) => a - b), [44, 56], 'tónica y octava');
+  for (const note of last) {
+    near(note.at + note.duration, song.loopSeconds, 'la última nota llega justo al borde');
+  }
+  const { largest } = onsetGaps(song);
+  assert.ok(largest <= 0.4 + 1e-9, 'el empalme no abre un hueco');
 });
 
 test('the vinyl crackles are sparse, deterministic and inside the loop', () => {
@@ -340,11 +415,10 @@ test('every note fits inside the loop, so the repeat has no seam', () => {
 test('the melody stays on G# dorian tones', () => {
   const song = composeSong();
   const pitchClasses = new Set(MUSIC_SCALE.map((midi) => midi % 12));
-  const melody = song.notes.filter((note) => note.midi >= 60);
+  const melody = song.notes.filter((note) => note.role === 'melody');
   assert.ok(melody.length > 0);
   for (const note of melody) {
     assert.ok(pitchClasses.has(note.midi % 12), `${note.midi} no es del modo dórico`);
-    assert.ok(note.midi >= 68 && note.midi <= 80, 'la melodía vive por encima del comping');
   }
 });
 

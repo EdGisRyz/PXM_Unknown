@@ -432,7 +432,16 @@ test('the graph exists once: tone, space network and one vinyl bed', () => {
     [TONE_LOWPASS_HZ, SPACE_DAMP_HZ, VINYL_LOWPASS_HZ],
     'tono, cola del espacio y vinilo',
   );
-  assert.ok((TONE_LOWPASS_HZ as number) <= 1800, 'el brillo no sube: nada por encima de ~2 kHz');
+  assert.equal(TONE_LOWPASS_HZ, 4000, 'el tono se abre a 4 kHz: el ataque del piano pasa');
+  assert.ok(
+    (TONE_LOWPASS_HZ as number) >= 3900 && (TONE_LOWPASS_HZ as number) <= 4200,
+    'el brillo sube al entorno que pide la referencia (centroide ~1,7 kHz)',
+  );
+  // No resonant peak at the corner: the brightness is band-width, not a honk.
+  assert.equal(
+    mock.filters.find((filter) => filter.frequency[0]?.value === TONE_LOWPASS_HZ)?.q[0]?.value,
+    0.7,
+  );
 
   const highpass = mock.filters.find((filter) => filter.node.type === 'highpass');
   assert.equal(highpass?.frequency[0]?.value, SPACE_HIGHPASS_HZ, 'los graves no entran a la cola');
@@ -469,38 +478,39 @@ test('the scheduler emits the seeded events at their exact times', () => {
   const { mock, engine } = setup();
   engine.start();
 
-  // Horizon = now + 0.3 s: the opening chord (three piano notes) lands inside
-  // it, and nothing else does — the melody waits for beat 2, as it should.
+  // Horizon = now + 0.3 s: the four-note voicing that opens the bar lands
+  // inside it, and nothing else does — the flow continues at 0,4 s.
   assert.deepEqual(
-    engine.snapshot().scheduled.map((event) => [event.voice, event.midi, event.at]),
+    engine.snapshot().scheduled.map((event) => [event.voice, event.midi, Number(event.at.toFixed(6))]),
     [
       ['piano', 44, 0],
       ['piano', 47, 0],
       ['piano', 51, 0],
+      ['piano', 56, 0],
     ],
   );
   // Three oscillators per piano note (body + two partials), one voice only.
-  assert.equal(mock.oscillators.length, 9);
+  assert.equal(mock.oscillators.length, 12);
   assert.deepEqual(
     mock.oscillators.map((oscillator) => oscillator.starts[0]),
-    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    new Array(12).fill(0),
   );
 
   // A later wake-up only adds what the new horizon reaches.
   mock.advance(1.8);
   engine.pump();
   assert.deepEqual(
-    engine.snapshot().scheduled.slice(3).map((event) => [event.voice, event.midi]),
+    engine.snapshot().scheduled.slice(4).map((event) => [event.voice, event.midi, Number(event.at.toFixed(6))]),
     [
-      ['piano', 70], // the first melody note, an octave above the chord
-      ['piano', 44], // the ghost chord on the "and" of 2
-      ['piano', 47],
-      ['piano', 51],
-      ['piano', 44], // beat 3
-      ['piano', 47],
-      ['piano', 51],
-      ['piano', 73], // and the melody answers it
-      ['vinyl', 0], // the first crackle of the texture
+      ['piano', 51, 0.4], // the figure walks the voicing ...
+      ['piano', 61, 0.4], // ... the melody's octave doubling ...
+      ['piano', 73, 0.4], // ... and the melody itself, an octave above the chord
+      ['piano', 56, 0.8],
+      ['piano', 47, 1.133333],
+      ['piano', 51, 1.533333],
+      ['vinyl', 0, 1.77182], // the first crackle of the texture
+      ['piano', 44, 1.933333], // the figure reaches the root ...
+      ['piano', 56, 1.933333], // ... and doubles it
     ],
   );
   // Frequencies are equal-tempered MIDI, not guesses.
@@ -731,6 +741,37 @@ test('the bed reaches its level in 0,8 s, so the music never arrives late', () =
   ]);
 });
 
+test('start resumes inside the caller task and reports a refused context honestly', async () => {
+  const { mock, engine } = setup();
+  let refuse = true;
+  let calls = 0;
+  const nativeResume = mock.context.resume.bind(mock.context);
+  mock.context.resume = () => {
+    calls += 1;
+    return refuse ? Promise.resolve() : nativeResume();
+  };
+
+  const first = engine.start();
+  // The resume happens before the first await: that is exactly what a mobile
+  // browser requires when the call comes from the gesture handler.
+  assert.equal(calls, 1, 'resume se pide de forma sincrona');
+  assert.equal(await first, false, 'la promesa no miente: el contexto sigue suspendido');
+
+  // The next gesture retries on the same graph, and the promise tells the truth.
+  const notesBefore = mock.oscillators.length;
+  refuse = false;
+  const second = engine.start();
+  assert.equal(calls, 2, 'el reintento vuelve a pedir resume');
+  assert.equal(await second, true, 'esta vez el contexto corre');
+  assert.equal(mock.oscillators.length, notesBefore, 'no reprograma el mismo compas');
+  assert.equal(engine.snapshot().running, true);
+
+  // A context that already runs needs no extra resume.
+  const third = engine.start();
+  assert.equal(calls, 2, 'corriendo no hace falta resume');
+  assert.equal(await third, true);
+});
+
 test('stopping releases every voice at the end of the fade and suspends the context', async () => {
   const { mock, timers, engine } = setup();
   engine.start();
@@ -745,7 +786,8 @@ test('stopping releases every voice at the end of the fade and suspends the cont
   }
   // Note envelopes stay connected during the fade: that is the tail.
   const noteGains = mock.gains.slice(FIXED_GAINS);
-  assert.equal(noteGains.length, 9, 'un acorde de tres notas antes de las 2 s: no hay más voces');
+  const pianoEvents = engine.snapshot().scheduled.filter((event) => event.voice === 'piano');
+  assert.equal(noteGains.length, pianoEvents.length * 3, 'tres ganancias por nota: cuerpo y parciales');
   assert.ok(noteGains.every((gain) => gain.state.disconnects === 0));
   // The hiss bed is not a note: the master fade is what silences it.
   assert.deepEqual(mock.bufferSources[0]?.stops, []);
@@ -766,11 +808,13 @@ test('there is never a second graph: start → stop → start reuses the same bu
   const { mock, timers, engine } = setup();
   engine.start();
   engine.start();
-  assert.equal(mock.oscillators.length, 9, 'el segundo start no añade notas');
+  const openingEvents = engine.snapshot().scheduled.filter((event) => event.voice === 'piano');
+  assert.equal(openingEvents.length, 4, 'el acorde de cuatro notas del compás');
+  assert.equal(mock.oscillators.length, openingEvents.length * 3, 'el segundo start no añade notas');
   assert.equal(mock.filters.length, 4, 'tono, paso alto, cola y vinilo');
   assert.equal(mock.delays.length, 3);
   assert.equal(mock.panners.length, 3);
-  assert.equal(mock.gains.length, FIXED_GAINS + 9, 'master y bus sin notas extra');
+  assert.equal(mock.gains.length, FIXED_GAINS + openingEvents.length * 3, 'master y bus sin notas extra');
 
   mock.advance(0.2);
   engine.stop();
@@ -785,7 +829,7 @@ test('there is never a second graph: start → stop → start reuses the same bu
   assert.equal(mock.bufferSources.length, 1, 'el lecho de vinilo no se duplica');
   assert.ok(mock.stats().resumes >= 2);
   // The loop starts again from bar 1, and the scheduler's timer is one, not two.
-  assert.equal(engine.snapshot().scheduled.length, 3);
+  assert.equal(engine.snapshot().scheduled.length, 4);
   assert.equal(timers.pending(), 1);
 });
 
@@ -803,5 +847,5 @@ test('dispose closes the context and disconnects the bus', () => {
   assert.equal(mock.bufferSources[0]?.state.disconnects, 1, 'el lecho de vinilo se suelta');
   assert.deepEqual(mock.bufferSources[0]?.stops, [0], 'y se detiene');
   assert.equal(engine.snapshot().running, false);
-  assert.equal(mock.oscillators.length, 9, 'nada más suena después de dispose');
+  assert.equal(mock.oscillators.length, 12, 'el acorde inicial de cuatro notas, y nada después de dispose');
 });

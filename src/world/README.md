@@ -63,10 +63,10 @@ those tags changed.
 | `pointerListeners.ts` | The native, non-passive `pointerdown/move/up/cancel` attachment on the container, with pointer capture and a `window` fallback when capture is unavailable. |
 | `cameraStore.ts` | The camera in one cell that records *why* every write happened; only `init` and `resize` are render-triggered. |
 | `../buildStamp.ts` | The build stamp printed in the footer: `vite.config.ts` injects the build timestamp through `define` (`__PXM_BUILD_STAMP__`), so a screenshot always says which bundle produced it. |
-| `../music.ts` | The app's music glue: the autoplay gate (an `AudioContext` is created only after a real gesture), the visibility pause/resume, the localStorage preference, one engine for the page's lifetime and its disposal on unmount. Exports `audioSupported()`, which hides the header control when the browser has no `AudioContext`, and `MUSIC_CONTROL_SELECTOR`, which keeps a press on the toggle from counting as the enabling gesture. |
-| `../audio/song.ts` | The score, pure and deterministic: **solo piano**. 90 BPM in G# dorian, eight bars (one loop is 64/3 s), a I–ii–IV–I progression (G#m – A#m – C# – G#m) comped by the one piano voice, and a sparse melody an octave above it that speaks in the I and IV bars and rests the other four. No pad, no pulse. 4,5 % swing on the off-beat eighths and seeded vinyl crackles. Notes carry voice, offset, duration, MIDI and gain; `midiToFrequency` is equal temperament. |
-| `../audio/engine.ts` | The Web Audio graph and scheduler, typed against a narrow `AudioContextLike` and therefore testable in Node: one master gain, one 1,6 kHz tone lowpass, a three-tap stereo space network with damped feedback, one seeded noise buffer for the vinyl hiss and its crackles, and one modelled voice — piano: a triangle fundamental plus sine second and third partials, 6 ms attack, exponential decay, per-pitch detune that drifts over the decay. The comping and the melody are both that voice; the graph creates no pad, no sawtooth and no drum node. 0,8 s fade-in, 1 s fade-out, suspend on stop, `close()` on dispose. |
-| `../audio/state.ts` | The toggle's rules and its preference: enabled/started/playing/hidden, the gesture gate, the hide/show pause, the localStorage key `pxm:musica` and the Spanish `aria-label` per state. Pure; the store is injected. |
+| `../music.ts` | The app's music glue: the autoplay gate (`AudioContext` construction and `resume()` happen synchronously inside the gesture handler, which is what a phone requires), the visibility pause/resume, the localStorage preference, one engine for the page's lifetime and its disposal on unmount. `resume()`'s promise is checked: a context that stays `suspended` becomes `blocked` and asks for a tap instead of claiming to play. Exports `audioSupported()`, which hides the header control when the browser has no `AudioContext`, and `MUSIC_CONTROL_SELECTOR`, which keeps a press on the toggle from counting as the enabling gesture. |
+| `../audio/song.ts` | The score, pure and deterministic: **solo piano**. 90 BPM in G# dorian, eight bars (one loop is 64/3 s), a I–ii–IV–I progression (G#m – A#m – C# – G#m) played as a *flowing broken chord*: a 400 ms pulse with eighth-note lifts and two sixteenth-note turns, 55 attacks per loop = 2,58/s and no gap above 400 ms. Four-note voicings (the octave on I and ii, the ninth on IV); a sparse melody an octave above it, doubled an octave below, speaking in six of the eight bars and never on a downbeat. No pad, no pulse. 4,5 % swing on the off-beat eighths and seeded vinyl crackles. Notes carry voice, role, offset, duration, MIDI and gain; `midiToFrequency` is equal temperament. |
+| `../audio/engine.ts` | The Web Audio graph and scheduler, typed against a narrow `AudioContextLike` and therefore testable in Node: one master gain at 0,20, one 4 kHz tone lowpass (Q 0,7, no resonant peak), a three-tap stereo space network with damped feedback, one seeded noise buffer for the vinyl hiss and its crackles, and one modelled voice — piano: a triangle fundamental plus sine second and third partials (trimmed to 0,22 and 0,075 when the tone opened), 6 ms attack, exponential decay, per-pitch detune that drifts over the decay. The comping and the melody are both that voice; the graph creates no pad, no sawtooth and no drum node. `start()` issues `resume()` synchronously and returns a promise resolving to whether the context actually runs. 0,8 s fade-in, 1 s fade-out, suspend on stop, `close()` on dispose. |
+| `../audio/state.ts` | The toggle's rules and its preference: enabled/started/playing/hidden/blocked, the gesture gate, the hide/show pause, the retry-on-next-gesture rule for a suspended context, the localStorage key `pxm:musica` and the Spanish `aria-label` per state (`Silenciar música`, `Música`, `Reanudar música`). Pure; the store is injected. |
 | `railSync.ts` | The along-shore readout publisher: at most one React update per animation frame, and it can never write the camera. |
 | `diagnostics.ts` | The `?depurar=1` probe: rolling pointer counts, target CSS selectors, the target's `touch-action` and the last camera write; plus the panel's text. |
 | `DebugPanel.tsx` | The fixed, inert diagnostic panel. Renders nothing and starts no timer unless the URL carries `?depurar=1`. |
@@ -361,25 +361,43 @@ experiment (“esta medio raro el sonido que entra en momentos como un violin”
 It is synthesised live in the Web Audio API: **no audio file, no sample, no
 soundfont, no asset**.
 
-- **Comping — piano, low/mid register**: G# dorian, I–ii–IV–I, i.e.
-  G#m – A#m – C# – G#m, one chord per bar, repeated for the second half of the
-  loop. Accents on beats 1 and 3 at 0,24 gain (× the hit's velocity and a
-  ±6 % human touch), ghost chords on the swung off-beat eighths at 0,08–0,10,
-  and a final bar that drops the ghosts so the tonic rings into the seam.
-- **Melody — piano, an octave up**: same voice, no second instrument. It speaks
-  in the I and IV bars (0 and 2 of each four-bar group) and rests completely in
-  the other four, so half the loop is comping alone: this is music for anxiety,
-  and it has to breathe. Within a speaking bar it takes at least the beat-2 slot
-  and then only 45 % of the remaining two, so the phrase answers the chord
-  instead of narrating over it; it walks the dorian scale by step from G#4 to F5
-  and is never on a downbeat. A melody note peaks at 0,28–0,32 — alone where it
-  sounds, so a touch above a single comping note, never a bed.
+- **Comping — a flowing broken chord, low/mid register**: G# dorian,
+  I–ii–IV–I (G#m – A#m – C# – G#m), one chord per bar, repeated for the second
+  half of the loop. It is **not** a block chord on the beat any more. The owner
+  heard the old accents-and-ghosts texture as “vacío, estático” and the
+  measurements said why: the reference recording runs at 2,48 onsets/s with most
+  gaps between 150 and 350 ms, while the old score played 1,64 attacks/s and
+  left 667 ms holes (and 1 015 ms ones) between hits. The comping now walks the
+  voicing on a **400 ms pulse** (0,6 of a beat; five notes fill three beats),
+  with three eighth-note lifts (1/3 s) and two sixteenth-note turns (1/6 s) per
+  loop. That is **55 attacks in 64/3 s = 2,58 attacks/s**, and **no gap above
+  400 ms**, seam included: 50 × 0,4 + 3 × 1/3 + 2 × 1/6 = 64/3 exactly. The
+  arithmetic is a constraint, not a taste: a hole-free eighth-note grid at 90
+  BPM would be 3 attacks/s, and any average below 2,5/s implies a mean gap above
+  the 400 ms cap.
+  Every bar opens by stating its whole chord (four notes), then the figure walks
+  the voicing: fifth, ninth/octave, third, fifth, root (doubled an octave down),
+  ninth/octave, third. A bar-opening chord note is 0,13, a flowing note 0,17 and
+  the root's octave 0,11, each × a ±6 % seeded human touch.
+- **Voicing — four notes**: the triads add the octave on I (G#3 = 56) and ii
+  (A#3 = 58), and the ninth on IV (D#4 = 63). The middle of the texture is not
+  hollow: the bar's first attack states all four, and the figure keeps returning
+  to the octave.
+- **Melody — piano, an octave up, doubled an octave below**: same voice, no
+  second instrument. It speaks in **six** of the eight bars (0, 1, 2, 4, 5, 6)
+  and rests on the two returns to the tonic, so the loop still breathes; the
+  final bar has no melody. Within a speaking bar it takes the second slot always
+  and the fourth 45 % of the time, so it answers the chord instead of narrating
+  over it. It walks the dorian scale by step between G#4 and F#5 (73–78 in the
+  shipped seed), is never on a downbeat, and every note is doubled an octave
+  below at 0,15 so the register between the broken chord and the line is filled.
+  It rides the comping's own attack grid, so it never adds an onset hole.
 - **The voice**: one note is a triangle fundamental plus sine second and third
-  partials (at 0,26 and 0,1 of the fundamental, decaying faster than it, which
-  is what makes a piano fade instead of buzz), a 6 ms attack, an exponential
-  decay to the note's end, and ±2 cents of per-pitch detune that drifts apart
-  over the decay so a chord breathes. No sawtooth, no pad swell, no string
-  ensemble anywhere in the graph.
+  partials (at 0,22 and 0,075 of the fundamental — trimmed when the tone filter
+  opened, see below — decaying faster than it, which is what makes a piano fade
+  instead of buzz), a 6 ms attack, an exponential decay to the note's end, and
+  ±2 cents of per-pitch detune that drifts apart over the decay so a chord
+  breathes. No sawtooth, no pad swell, no string ensemble anywhere in the graph.
 - **No pulse**: the 90 BPM grid is carried by the piano's own attacks. A calm
   solo piano does not need a click under it, and the old sine thump was the
   only thing left that could sound like an entrance.
@@ -392,32 +410,43 @@ soundfont, no asset**.
   hiss through a 3,8 kHz lowpass at 0,029 before master, plus the sparse
   crackles the score schedules (ten in the shipped seed, never closer than a
   second) as short bursts read at seeded offsets from the same buffer.
-- **Swing — 0,045**: the second eighth of each pair arrives 4,5 % of the pair
-  late (15 ms at 90 BPM). The comping's ghost chords use it; the downbeats stay
-  on the grid.
-- **Brightness — 0,35**: the whole piano passes one 1,6 kHz tone lowpass (the
-  old 1,8 kHz ceiling, lowered), so nothing above roughly 2 kHz bites. With a
-  single voice there is no second, voice-specific filter to tame.
+- **Swing — 0,045**: the second eighth of each pair still arrives 4,5 % of the
+  pair late (15 ms at 90 BPM) wherever a swung eighth is played; the flowing
+  comping expresses the same limp as long/short gaps (400 ms against 167 ms)
+  rather than a quantised eighth grid.
+- **Brightness — 0,35**: the whole piano passes one **4 kHz** tone lowpass at
+  Q 0,7 (no resonant peak). The old 1,6 kHz ceiling was cutting the piano's
+  attack and made the mix dark; the reference's spectral centroid is ~1,7 kHz
+  with a quarter of its energy above 1,5 kHz. To keep the peak and the RMS where
+  they were, the second and third partials were trimmed from 0,26/0,1 to
+  0,22/0,075 — the added brightness is attack, not level. The space tail keeps
+  its own 1,4 kHz damping and the vinyl its 3,8 kHz roll-off, so nothing hisses.
 
 The score (`src/audio/song.ts`) is 90 BPM, eight bars of four beats, exactly
 64/3 s, and is a pure function of a pinned seed (`MUSIC_SEED`). Each loop is the
-progression twice; the comping draws its human touch and the melody its slots,
-steps and levels from one mulberry32 generator, and the crackles use a second
-stream from the same seed. The same
-seed is the same first bar on every visit — `song.test.ts` pins it note by note
-— and the loop is seamless because no note starts in one cycle and ends in the
-next.
+progression twice; the comping draws its human touch from one mulberry32 stream,
+the melody its steps and levels from a second stream of the same seed (so a
+comping change cannot rephrase the melody), and the crackles from a third. The
+same seed is the same first bar on every visit — `song.test.ts` pins it note by
+note and measures the attack rate (2,58/s) and the largest gap (400 ms) from the
+score itself — and the loop is seamless because no note starts in one cycle and
+ends in the next.
 
-Through `src/audio/engine.ts` the whole mix passes one 1,6 kHz lowpass before a
-master gain at 0,16: the bed sits clearly under speech. The master fades in over
-**0,8 s** and out over 1 s with linear ramps from the level it had reached, and
-every note starts and ends at exactly zero gain, so nothing clicks. The old
-two-second fade-in made the first gesture feel disconnected from the music (“a
-la música siento que se tarda demasiado en arrancar”); 0,8 s is immediate
-without a jolt. Notes are scheduled 0,3 s ahead by a 100 ms timer (`setInterval`,
-injectable for tests), so the graph is the fixed bus — build once — plus
-short-lived voices; the vinyl bed is a single looped source that never restarts,
-so stopping and starting cannot make it click.
+Through `src/audio/engine.ts` the whole mix passes one 4 kHz lowpass before a
+master gain at **0,20** (raised from 0,16, the owner's +2 dB). That is louder
+than the old bed, and the denser flow plus the open tone add RMS; the partial
+trim above and the lower per-note gains of the broken chord (0,13–0,17 against
+the old 0,24 chord notes) absorb it: measured from the score, the dry peak is
+0,64 (the old score reached 0,90) and the dry RMS 0,174 (0,210 before), so at
+the master the RMS is within 0,3 dB of the old mix (0,035 against 0,034) while
+the destination peak actually drops a little (0,129 against 0,144) and nothing
+clips. The master fades in over **0,8 s**
+and out over 1 s with linear ramps from the level it had reached, and every note
+starts and ends at exactly zero gain, so nothing clicks. Notes are scheduled
+0,3 s ahead by a 100 ms timer (`setInterval`, injectable for tests), so the graph
+is the fixed bus — build once — plus short-lived voices; the vinyl bed is a
+single looped source that never restarts, so stopping and starting cannot make
+it click.
 
 Autoplay is handled honestly: "on" is a preference, not sound. The preference
 is `pxm:musica` in `localStorage` (on unless it is exactly `0`) and the
@@ -435,10 +464,29 @@ starts it, on this visit or the next. A hidden tab suspends the context and a
 visible one resumes it only if the visitor had it on. Unmounting disposes the
 engine and closes the context, so a hot reload can never stack two graphs.
 
+**The phone bug** (the owner: “en celulares aún después de moverme en el mapa la
+música … no suena, tengo que apagarla y volverla a activar”): the old path set
+React state in the gesture handler and started the engine from the *effect*,
+which runs after the event task. Desktop grants sticky activation, so it worked
+there; a phone only unlocks audio when `new AudioContext()` and `resume()` happen
+**synchronously in the gesture's own task**. The hook now builds the context and
+calls `engine.start()` *inside* the handler (and inside the toggle's click),
+before React is allowed to defer anything; there is no dynamic import, await or
+timer on that path. `start()` issues `resume()` synchronously and returns a
+promise that resolves to whether the context is actually `running`. If it is
+not, the state becomes `blocked`: the control reads **`Reanudar música`**
+instead of claiming it plays, and the next gesture retries (the reducer's
+gesture rule re-arms a blocked start). A stale failure after the visitor turned
+the music off is ignored. On `visibilitychange` the hide parks the engine and the
+show *attempts* the resume, but a phone may refuse it outside a gesture; the
+promise marks the state blocked again and the next tap is the one that restarts
+it. The platform is not fought.
+
 Accessibility: the control is a plain button in the tab order with
 `aria-pressed` and an `aria-label` that describes the action (`Silenciar
-música` when on, `Música` when off); the icon changes shape, not just colour, so
-on/off survives a monochrome screenshot. The tour's last step points at it.
+música` when on, `Música` when off, `Reanudar música` when a start was refused);
+the icon changes shape, not just colour, so on/off survives a monochrome
+screenshot. The tour's last step points at it.
 
 ## Rendering rules
 
@@ -616,18 +664,21 @@ first-visit machine headlessly: advance on each step's action, `Siguiente`,
 open, and the injected versioned localStorage flag (a different stored version
 re-offers the tour, the current one does not). `audio/song.test.ts` pins the
 seeded score (determinism of notes and crackles, 90 BPM, 64/3 s, the G# dorian
-scale, the I–ii–IV–I chords bar by bar and their qualities, the 15 ms swing on
-off-beat eighths, the melody's register and the four bars it leaves empty, that
-every note belongs to the one piano voice, no note crossing the loop point);
+scale, the I–ii–IV–I chords bar by bar and their four-note qualities, the 15 ms
+swing on off-beat eighths, the measured attack rate (2,58/s) and largest gap
+(400 ms) of the flowing comping, the melody's register, its octave doubling and
+the two bars it leaves empty, that every note belongs to the one piano voice, no
+note crossing the loop point);
 `audio/engine.test.ts` drives the engine through a mocked `AudioContext` (one
 graph and no second one, the fixed bus and its filters/delays/panners, note
 start times for the seeded timeline, the piano partials and decay, a whole loop
 walked to prove there is no sawtooth, no swept oscillator and no second voice,
 the seeded vinyl buffer and crackles, the 0,8 s/1 s gain envelope, release and
-suspend on stop,
-resume, `close()` on dispose); `audio/state.test.ts` covers the preference and
-the toggle state machine (gesture gate, on-by-default, off across reloads, hide
-and show, the gesture kinds that count, and the already-interactive mount). `catalog.test.ts` proves
+suspend on stop, resume issued synchronously with an honest promise, and
+`close()` on dispose); `audio/state.test.ts` covers the preference and the
+toggle state machine (gesture gate, on-by-default, off across reloads, hide and
+show, the gesture kinds that count, the already-interactive mount, and the
+blocked-then-retry rule a phone needs). `catalog.test.ts` proves
 the eleven-entry owner list, the eleven georef projections, that no entry is
 left cross-zone, and the destino-only rail stops; `navigation.test.ts` covers the
 pointer-events of the full-viewport layers and which presses start a pan.

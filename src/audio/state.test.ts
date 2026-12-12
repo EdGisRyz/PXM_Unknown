@@ -13,6 +13,7 @@ import {
   MUSIC_GESTURE_EVENTS,
   MUSIC_OFF_LABEL,
   MUSIC_ON_LABEL,
+  MUSIC_RESUME_LABEL,
   MUSIC_STORAGE_KEY,
   browserMusicStore,
   initialMusicState,
@@ -76,10 +77,10 @@ test('the preference is written to localStorage and survives a reload', () => {
 
 test('a fresh page is enabled but silent, and the first gesture starts it', () => {
   const opened = initialMusicState({ enabled: true });
-  assert.deepEqual(opened, { enabled: true, started: false, playing: false, hidden: false });
+  assert.deepEqual(opened, { enabled: true, started: false, playing: false, hidden: false, blocked: false });
 
   const afterGesture = reduceMusic(opened, { type: 'gesture' });
-  assert.deepEqual(afterGesture, { enabled: true, started: true, playing: true, hidden: false });
+  assert.deepEqual(afterGesture, { enabled: true, started: true, playing: true, hidden: false, blocked: false });
   assert.equal(reduceMusic(afterGesture, { type: 'gesture' }), afterGesture, 'un gesto no reinicia nada');
 });
 
@@ -95,14 +96,14 @@ test('a page already interactive at mount starts the music without waiting for a
   const already = initialMusicState({ enabled: true, active: true });
   assert.deepEqual(
     already,
-    { enabled: true, started: true, playing: true, hidden: false },
+    { enabled: true, started: true, playing: true, hidden: false, blocked: false },
     'si el visitante tocó antes de montar, la música arranca ya',
   );
   assert.equal(reduceMusic(already, { type: 'gesture' }), already, 'otro gesto no la reinicia');
 
   assert.deepEqual(
     initialMusicState({ enabled: false, active: true }),
-    { enabled: false, started: false, playing: false, hidden: false },
+    { enabled: false, started: false, playing: false, hidden: false, blocked: false },
     'apagada sigue en silencio aunque la página ya estuviera activa',
   );
   assert.equal(
@@ -121,13 +122,13 @@ test('a visitor who turned it off is never started by a gesture', () => {
 test('the control starts the loop on its first activation instead of muting a silence', () => {
   const opened = initialMusicState({ enabled: true });
   const playing = reduceMusic(opened, { type: 'toggle' });
-  assert.deepEqual(playing, { enabled: true, started: true, playing: true, hidden: false }, 'el clic es el gesto');
+  assert.deepEqual(playing, { enabled: true, started: true, playing: true, hidden: false, blocked: false }, 'el clic es el gesto');
 
   const off = reduceMusic(playing, { type: 'toggle' });
-  assert.deepEqual(off, { enabled: false, started: true, playing: false, hidden: false }, 'el segundo clic silencia');
+  assert.deepEqual(off, { enabled: false, started: true, playing: false, hidden: false, blocked: false }, 'el segundo clic silencia');
 
   const onAgain = reduceMusic(off, { type: 'toggle' });
-  assert.deepEqual(onAgain, { enabled: true, started: true, playing: true, hidden: false });
+  assert.deepEqual(onAgain, { enabled: true, started: true, playing: true, hidden: false, blocked: false });
   assert.equal(musicLabel(playing), MUSIC_ON_LABEL);
   assert.equal(musicLabel(off), MUSIC_OFF_LABEL);
   assert.equal(MUSIC_ON_LABEL, 'Silenciar música');
@@ -137,11 +138,11 @@ test('the control starts the loop on its first activation instead of muting a si
 test('a hidden tab parks the engine, and showing it resumes only if it was on', () => {
   const playing = reduceMusic(initialMusicState({ enabled: true }), { type: 'gesture' });
   const hidden = reduceMusic(playing, { type: 'hide' });
-  assert.deepEqual(hidden, { enabled: true, started: true, playing: false, hidden: true });
+  assert.deepEqual(hidden, { enabled: true, started: true, playing: false, hidden: true, blocked: false });
   assert.equal(reduceMusic(hidden, { type: 'hide' }), hidden, 'ocultar dos veces no cambia nada');
 
   const shown = reduceMusic(hidden, { type: 'show' });
-  assert.deepEqual(shown, { enabled: true, started: true, playing: true, hidden: false }, 'vuelve al ser visible');
+  assert.deepEqual(shown, { enabled: true, started: true, playing: true, hidden: false, blocked: false }, 'vuelve al ser visible');
 
   const offBeforeHide = reduceMusic(playing, { type: 'toggle' });
   const hiddenOff = reduceMusic(offBeforeHide, { type: 'hide' });
@@ -149,6 +150,52 @@ test('a hidden tab parks the engine, and showing it resumes only if it was on', 
 
   const neverStarted = initialMusicState({ enabled: true });
   assert.equal(reduceMusic(neverStarted, { type: 'show' }), neverStarted, 'ver la pestaña no es un gesto');
+});
+
+test('a start the browser refused is honest, and the next gesture retries it', () => {
+  const playing = reduceMusic(initialMusicState({ enabled: true }), { type: 'gesture' });
+
+  // The context stayed suspended: the control must not claim it is playing.
+  const blocked = reduceMusic(playing, { type: 'interrupted' });
+  assert.deepEqual(
+    blocked,
+    { enabled: true, started: true, playing: false, hidden: false, blocked: true },
+    'sigue queriendo sonar, pero no suena',
+  );
+  assert.equal(musicLabel(blocked), MUSIC_RESUME_LABEL);
+  assert.equal(MUSIC_RESUME_LABEL, 'Reanudar música');
+
+  // The retry happens inside the next gesture, which is what makes resume work.
+  const retried = reduceMusic(blocked, { type: 'gesture' });
+  assert.deepEqual(retried, {
+    enabled: true,
+    started: true,
+    playing: true,
+    hidden: false,
+    blocked: false,
+  });
+  assert.equal(musicLabel(retried), MUSIC_ON_LABEL);
+
+  // The control itself is a gesture: pressing it while blocked starts, it does
+  // not mute a silence.
+  assert.equal(reduceMusic(blocked, { type: 'toggle' }).playing, true);
+
+  // A stale failure must not re-open a state the visitor already left.
+  const off = reduceMusic(playing, { type: 'toggle' });
+  assert.equal(reduceMusic(off, { type: 'interrupted' }), off, 'apagada no vuelve a bloquearse');
+  const hidden = reduceMusic(playing, { type: 'hide' });
+  assert.equal(reduceMusic(hidden, { type: 'interrupted' }), hidden, 'oculta no vuelve a bloquearse');
+
+  // Coming back to a hidden tab attempts again and clears the flag; if the
+  // browser refuses once more, the engine reports another interruption.
+  const blockedHidden = reduceMusic(blocked, { type: 'hide' });
+  assert.deepEqual(reduceMusic(blockedHidden, { type: 'show' }), {
+    enabled: true,
+    started: true,
+    playing: true,
+    hidden: false,
+    blocked: false,
+  });
 });
 
 test('the state machine never changes the preference behind the visitor', () => {
