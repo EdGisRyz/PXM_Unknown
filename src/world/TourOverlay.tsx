@@ -6,11 +6,14 @@
  *  - `explorar` rings the map (`.world-map`),
  *  - `descubrir` rings the destination chip nearest the centre of the map that
  *    is currently on screen,
- *  - `recorrer` rings the beach rail.
+ *  - `recorrer` rings the beach rail,
+ *  - `musica` rings the music control in the header (and falls back to the
+ *    control row when the browser has no `AudioContext`, so no step can ever
+ *    leave the tour invisible).
  *
  * The root is `pointer-events: none` and only the bubble opts back in, so a drag
  * that starts anywhere else still reaches the map, and the highlighted chip,
- * marker and rail stay tappable. The spotlight is decorative; the bubble is a
+ * marker, rail and music control stay tappable. The spotlight is decorative; the bubble is a
  * labelled region with real text, reachable with Tab, and Escape skips from
  * anywhere while the tour is mounted.
  */
@@ -41,6 +44,8 @@ interface Viewport {
 
 const MAP_TARGET = '[data-tour-target="map"]';
 const RAIL_TARGET = '[data-tour-target="rail"]';
+const MUSIC_TARGET = '[data-tour-target="music"]';
+const CONTROLS_TARGET = '[data-tour-target="controls"]';
 const RING_PAD = 4;
 
 const clamp = (value: number, min: number, max: number): number =>
@@ -101,6 +106,13 @@ function findTarget(step: TourStep): Element | null {
   if (step === 'descubrir') {
     const map = readBox(document.querySelector(MAP_TARGET));
     return visibleChip(map) ?? document.querySelector(MAP_TARGET);
+  }
+  if (step === 'musica') {
+    // A browser without an `AudioContext` renders no music control; the ring
+    // then falls back to the control row so the step still has a target.
+    return (
+      document.querySelector(MUSIC_TARGET) ?? document.querySelector(CONTROLS_TARGET)
+    );
   }
   return document.querySelector(step === 'explorar' ? MAP_TARGET : RAIL_TARGET);
 }
@@ -220,7 +232,7 @@ export function TourOverlay({ step, index, onNext, onSkip }: TourOverlayProps) {
     top: Math.max(0, target.y - RING_PAD),
     width: target.width + RING_PAD * 2,
     height: target.height + RING_PAD * 2,
-    borderRadius: step === 'descubrir' ? 999 : 16,
+    borderRadius: step === 'descubrir' || step === 'musica' ? 999 : 16,
   };
 
   return (

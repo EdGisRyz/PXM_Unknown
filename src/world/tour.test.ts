@@ -12,6 +12,7 @@ import test from 'node:test';
 import {
   TOUR_STORAGE_KEY,
   TOUR_STEPS,
+  TOUR_VERSION,
   browserTourStore,
   currentTourStep,
   initialTourState,
@@ -47,8 +48,8 @@ const throwingStore = {
   },
 };
 
-test('the tour has three steps, in Spanish, with the phone/desktop first wording', () => {
-  assert.deepEqual([...TOUR_STEPS], ['explorar', 'descubrir', 'recorrer']);
+test('the tour has four steps, in Spanish, with the phone/desktop first wording', () => {
+  assert.deepEqual([...TOUR_STEPS], ['explorar', 'descubrir', 'recorrer', 'musica']);
   assert.equal(tourDevice(412), 'touch');
   assert.equal(tourDevice(1440), 'desktop');
 
@@ -68,19 +69,26 @@ test('the tour has three steps, in Spanish, with the phone/desktop first wording
   });
   assert.deepEqual(tourCopy('recorrer', 'touch'), {
     title: 'Recorrer',
-    body:
-      'Con el riel de abajo recorres los 4,7 km de costa y saltas de un lugar a otro. ' +
-      'La música suena de fondo: se apaga con el botón de música de la cabecera.',
+    body: 'Con el riel de abajo recorres los 4,7 km de costa y saltas de un lugar a otro.',
   });
   assert.deepEqual(
     tourCopy('recorrer', 'desktop'),
     tourCopy('recorrer', 'touch'),
-    'el último paso es el mismo en teléfono y escritorio',
+    'el paso del riel es el mismo en teléfono y escritorio',
+  );
+  assert.deepEqual(tourCopy('musica', 'touch'), {
+    title: 'Música',
+    body: 'Suena de fondo; se apaga con el botón de la cabecera.',
+  });
+  assert.deepEqual(
+    tourCopy('musica', 'desktop'),
+    tourCopy('musica', 'touch'),
+    'el paso de la música es el mismo en teléfono y escritorio',
   );
   assert.match(
-    tourCopy('recorrer', 'touch').body,
-    /música.*cabecera/,
-    'el tour dice dónde se apaga la música',
+    tourCopy('musica', 'touch').body,
+    /se apaga con el botón de la cabecera/,
+    'el tour dice dónde se apaga la música en su propio paso',
   );
 });
 
@@ -98,6 +106,10 @@ test('each step advances when its own action happens, and the last one finishes'
   assert.equal(currentTourStep(state), 'recorrer');
 
   state = reduceTour(state, { type: 'did', step: 'recorrer' });
+  assert.deepEqual(state, { active: true, step: 3, seen: false });
+  assert.equal(currentTourStep(state), 'musica');
+
+  state = reduceTour(state, { type: 'did', step: 'musica' });
   assert.deepEqual(state, { active: false, step: 0, seen: true });
   assert.equal(currentTourStep(state), null);
 });
@@ -114,6 +126,11 @@ test('an action for another step is ignored, and one step never advances twice',
     atExplore,
     'usar el riel no salta el paso del arrastre',
   );
+  assert.equal(
+    reduceTour(atExplore, { type: 'did', step: 'musica' }),
+    atExplore,
+    'silenciar la música no salta el paso del arrastre',
+  );
 
   const atDiscover = reduceTour(atExplore, { type: 'did', step: 'explorar' });
   assert.equal(atDiscover.step, 1);
@@ -129,6 +146,8 @@ test('Siguiente advances without the action, and Saltar ends the tour as seen', 
   assert.equal(state.step, 1);
   state = reduceTour(state, { type: 'next' });
   assert.equal(state.step, 2);
+  state = reduceTour(state, { type: 'next' });
+  assert.equal(state.step, 3);
   state = reduceTour(state, { type: 'next' });
   assert.deepEqual(state, { active: false, step: 0, seen: true });
 
@@ -171,7 +190,7 @@ test('the seen flag is stored in localStorage and survives a reload', () => {
   assert.equal(readTourSeen(store), false, 'una visita nueva no ha visto el tour');
 
   assert.equal(storeTourSeen(store), true);
-  assert.equal(store.values.get(TOUR_STORAGE_KEY), '1');
+  assert.equal(store.values.get(TOUR_STORAGE_KEY), TOUR_VERSION, 'la marca guarda la versión del tour');
   assert.equal(readTourSeen(store), true);
 
   store.values.set(TOUR_STORAGE_KEY, 'sí');
@@ -182,4 +201,32 @@ test('the seen flag is stored in localStorage and survives a reload', () => {
   assert.equal(readTourSeen(null), false);
   assert.equal(storeTourSeen(null), false);
   assert.equal(browserTourStore(), null, 'en Node no hay localStorage');
+});
+
+test('the seen flag is versioned: another version re-offers the tour, this one stays quiet', () => {
+  const store = memoryStore();
+  assert.ok(TOUR_VERSION.length > 0, 'una versión corta identifica esta copia del tour');
+
+  // The flag a visitor kept from the tour that never mentioned the music.
+  store.values.set(TOUR_STORAGE_KEY, '1');
+  assert.equal(readTourSeen(store), false, 'una versión anterior del tour no cuenta como vista');
+  assert.deepEqual(
+    initialTourState({ seen: readTourSeen(store) }),
+    { active: true, step: 0, seen: false },
+    'a quien vio la versión anterior se le ofrece la nueva una vez',
+  );
+
+  store.values.set(TOUR_STORAGE_KEY, TOUR_VERSION);
+  assert.equal(readTourSeen(store), true);
+  assert.deepEqual(
+    initialTourState({ seen: readTourSeen(store) }),
+    { active: false, step: 0, seen: true },
+    'quien ya vio esta versión no la ve otra vez',
+  );
+
+  // Skipping is still seen: the same version is not offered again.
+  const skipped = reduceTour(initialTourState({ seen: false }), { type: 'skip' });
+  const afterSkip = memoryStore();
+  assert.equal(storeTourSeen(afterSkip), true);
+  assert.equal(readTourSeen(afterSkip), skipped.seen);
 });

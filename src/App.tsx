@@ -74,9 +74,10 @@ export default function App() {
   const infoSheet = useSheetDrag(() => setInfoOpen(false));
   /**
    * The first-visit tour. The state machine lives in `tour.ts`; `seen` is the
-   * localStorage flag, so finishing or `Saltar` is remembered and a reload stays
-   * quiet. Replaying does not erase the flag: an interrupted replay must not
-   * turn the next visit into a first visit.
+   * localStorage flag *for the current tour version*, so finishing or `Saltar`
+   * is remembered and a reload stays quiet, while a rewritten tour (new copy or
+   * steps) is offered once more. Replaying does not erase the flag: an
+   * interrupted replay must not turn the next visit into a first visit.
    */
   const [tour, setTour] = useState(() =>
     initialTourState({ seen: readTourSeen(browserTourStore()) }),
@@ -181,7 +182,11 @@ export default function App() {
   const sheetOpen = cardOpen || infoOpen;
 
   return (
-    <div className="app" data-sheet-open={sheetOpen ? 'true' : undefined}>
+    <div
+      className="app"
+      data-sheet-open={sheetOpen ? 'true' : undefined}
+      data-tour-step={tourStep ?? undefined}
+    >
       <header className="app__header">
         <div className="app__brand">
           <h1 className="app__title">PXM Explorer</h1>
@@ -201,7 +206,7 @@ export default function App() {
             and the `i` control. On a phone the whole row is one 32 px pill
             (`styles.css`); on a wide screen this wrapper is `display: contents`,
             so the header is laid out exactly as it always was. */}
-        <div className="app__controls">
+        <div className="app__controls" data-tour-target="controls">
           <div
             className="light-modes"
             role="group"
@@ -263,10 +268,16 @@ export default function App() {
               type="button"
               className="app__music"
               data-music-control=""
+              data-tour-target="music"
               aria-pressed={music.enabled}
               aria-label={music.label}
               title={music.label}
-              onClick={music.toggle}
+              onClick={() => {
+                music.toggle();
+                // The step's own action: using the control satisfies it. The
+                // reducer ignores the event while another step is running.
+                handleTourAction('musica');
+              }}
             >
               <svg
                 className="app__music-icon"

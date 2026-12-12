@@ -318,6 +318,16 @@ button {
   outline-offset: 2px;
 }
 
+/* The tour's music step aims the shared spotlight ring at this control; the
+   ring alone competes with the `i` pill beside it, so the target also takes the
+   sunset outline while that step is on screen. No layout changes, so it cannot
+   move the control row or the header. */
+.app[data-tour-step='musica'] .app__music {
+  border-color: var(--pxm-sunset);
+  color: var(--pxm-white);
+  box-shadow: 0 0 0 2px var(--pxm-sunset);
+}
+
 .app__music-icon {
   width: 18px;
   height: 18px;

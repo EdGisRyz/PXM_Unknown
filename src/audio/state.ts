@@ -23,6 +23,14 @@ export const MUSIC_ON_LABEL = 'Silenciar música';
 /** The `aria-label` while the music is off: the next click turns it on. */
 export const MUSIC_OFF_LABEL = 'Música';
 
+/**
+ * Every page gesture that counts as the first interaction: a tap (or click), a
+ * touch, a key press, a wheel turn and a scroll. Any of them starts the music,
+ * so a visitor who scrolls or taps before dragging the map is not left in
+ * silence; the hook listens for exactly these, capture-phase and passive.
+ */
+export const MUSIC_GESTURE_EVENTS = ['pointerdown', 'touchstart', 'keydown', 'wheel', 'scroll'] as const;
+
 /** The slice of `Storage` the preference needs. */
 export interface MusicStore {
   getItem(key: string): string | null;
@@ -88,9 +96,22 @@ export type MusicEvent =
   /** The tab came back. */
   | { type: 'show' };
 
-/** A page load: the stored preference, silent until the first gesture. */
-export function initialMusicState({ enabled }: { enabled: boolean }): MusicState {
-  return { enabled, started: false, playing: false, hidden: false };
+/**
+ * A page load: the stored preference, silent until the first gesture — unless
+ * the page is already interactive when the app mounts (`active`), which happens
+ * when the visitor tapped before hydration finished. Then the music starts at
+ * mount instead of waiting for a gesture that already happened.
+ */
+export function initialMusicState({
+  enabled,
+  active = false,
+}: {
+  enabled: boolean;
+  /** The page already has user activation: a gesture happened before mount. */
+  active?: boolean;
+}): MusicState {
+  if (!active || !enabled) return { enabled, started: false, playing: false, hidden: false };
+  return { enabled, started: true, playing: true, hidden: false };
 }
 
 /**

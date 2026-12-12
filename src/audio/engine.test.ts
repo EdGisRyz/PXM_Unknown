@@ -344,7 +344,7 @@ test('the loop repeats at exactly loopSeconds, so the seam is inaudible', () => 
   assert.ok(starts.every((start) => start >= 0));
 });
 
-test('the master gain follows the fade envelope: 2 s in, 1 s out', () => {
+test('the master gain follows the fade envelope: a short fade in, a 1 s fade out', () => {
   const { mock, engine } = setup();
   engine.start();
 
@@ -357,22 +357,40 @@ test('the master gain follows the fade envelope: 2 s in, 1 s out', () => {
       { method: 'setValueAtTime', value: 0, time: 0 },
       { method: 'linearRampToValueAtTime', value: MASTER_LEVEL, time: FADE_IN_SECONDS },
     ],
-    'entra en dos segundos, sin salto',
+    'entra en menos de un segundo, sin salto',
   );
 
   // Halfway through the fade the level is halfway, and stopping starts the fade
   // from there instead of dropping to zero.
-  mock.advance(FADE_IN_SECONDS / 2);
+  const half = FADE_IN_SECONDS / 2;
+  mock.advance(half);
   engine.stop();
   assert.deepEqual(
     master?.calls.slice(-3),
     [
-      { method: 'cancelScheduledValues', time: 1 },
-      { method: 'setValueAtTime', value: MASTER_LEVEL / 2, time: 1 },
-      { method: 'linearRampToValueAtTime', value: 0, time: 1 + FADE_OUT_SECONDS },
+      { method: 'cancelScheduledValues', time: half },
+      { method: 'setValueAtTime', value: MASTER_LEVEL / 2, time: half },
+      { method: 'linearRampToValueAtTime', value: 0, time: half + FADE_OUT_SECONDS },
     ],
     'la salida dura un segundo y empieza donde iba',
   );
+});
+
+test('the bed reaches its level in 0,8 s, so the music never arrives late', () => {
+  const { mock, engine } = setup();
+  assert.equal(FADE_IN_SECONDS, 0.8, 'el fundido de entrada dura menos de un segundo');
+  assert.equal(FADE_OUT_SECONDS, 1, 'la salida sigue durando un segundo');
+
+  // The first gesture happens with the clock already running: the ramp is one
+  // 0,8 s line from silence, whatever time the context reports.
+  mock.advance(3);
+  engine.start();
+  const master = mock.gains[0];
+  assert.deepEqual(master?.calls.slice(-3), [
+    { method: 'cancelScheduledValues', time: 3 },
+    { method: 'setValueAtTime', value: 0, time: 3 },
+    { method: 'linearRampToValueAtTime', value: MASTER_LEVEL, time: 3.8 },
+  ]);
 });
 
 test('stopping releases every voice at the end of the fade and suspends the context', async () => {

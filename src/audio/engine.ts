@@ -79,8 +79,10 @@ export interface AudioContextLike {
 /** The whole loop sits clearly under speech: the master bus is quiet by design. */
 export const MASTER_LEVEL = 0.16;
 
-/** The bed fades in over two seconds, so it is never a jolt. */
-export const FADE_IN_SECONDS = 2;
+/** The bed is at its level in 0,8 s: the first gesture must not be followed by a
+ * two-second wait for the music to arrive (the owner: "se tarda demasiado en
+ * arrancar"). Short enough to feel immediate, long enough not to click. */
+export const FADE_IN_SECONDS = 0.8;
 
 /** …and leaves over one, so switching it off is not a cut. */
 export const FADE_OUT_SECONDS = 1;

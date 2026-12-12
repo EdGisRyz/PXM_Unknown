@@ -57,7 +57,7 @@ those tags changed.
 | `faunaAnimation.ts` | Pure sprite scheduler shared by both kits: the wander point at time `t` (a bounded, stateless function of the placement — see below), the frame at `t` (still animals hold their authored pose, animated ones step once per their frame period), the world/screen pose under the camera, and an animator that paints a sprite only when its frame changed and it is on screen. A sprite that only moved costs no repaint: the layer moves its canvas with a transform. Reduced motion pins every animal to its home point, holds one frame and starts no timer. |
 | `FaunaLayer.tsx` | The world-anchored sprite canvases over the tiles (56 animals and 10 people): positioned by the map's draw loop and re-placed by one slow timer as the animals wander, repainted only on a frame change, `pointer-events: none`, `aria-hidden`. |
 | `WorldMap.tsx` | Gestures (native pointer drag, two-pointer pinch, wheel, ctrl+wheel, keyboard), viewport measurement, the world-anchored explorer, destination markers and labels, selection state, the thinking/travel timers, the light-mode grade and the rail wiring. On a phone it also owns the sheet layout: the card is rendered beside the map (not inside it), the rail parks while the sheet is open, a name chip gets its 44 px tap band, and opening a card pans the map by the smallest distance that keeps the selected marker above the sheet. It reports real actions (drag, chip tap, rail use) to the first-visit tour and tells `App` when a card opens, so the coach mark never shares the map with a card. |
-| `tour.ts` | Pure first-visit tour: the three steps, the reducer that advances on the step's own action or `Siguiente`, `Saltar`/finish marking the tour seen, the localStorage flag, replay, the phrase that keeps the tour off screen while a card or the info sheet is open, and the exact Spanish copy (phone: *arrastra*; desktop: *arrastra o usa las flechas*). |
+| `tour.ts` | Pure first-visit tour: the four steps, the reducer that advances on the step's own action or `Siguiente`, `Saltar`/finish marking this tour version seen, the versioned localStorage flag, replay, the phrase that keeps the tour off screen while a card or the info sheet is open, and the exact Spanish copy (phone: *arrastra*; desktop: *arrastra o usa las flechas*). |
 | `TourOverlay.tsx` | The coach mark: a fixed, pointer-transparent root with a dimming spotlight ring and one bubble that is the only click target. It finds the map, the visible name chip nearest the map centre, or the rail in the DOM, follows the target every animation frame (so the ring stays on a moving chip), places the bubble above/below/inside it without covering it, and skips on Escape. |
 | `panGesture.ts` | Pure pan/pinch reducer: per-pointer bookkeeping, the press/drag threshold, the origin rule, and a `pointerup`/`pointercancel` release that cannot leave a stale pointer. Drivable from a test without a DOM. |
 | `pointerListeners.ts` | The native, non-passive `pointerdown/move/up/cancel` attachment on the container, with pointer capture and a `window` fallback when capture is unavailable. |
@@ -290,7 +290,7 @@ Measured on 412×915 with Playwright (`deviceScaleFactor: 2`, `isMobile`,
 The owner gave the app to a friend as QA and the friend did not know the map
 could be dragged; the labels, the rail and the light modes were only
 discoverable to someone who already knew they existed. The app therefore opens
-with a three-step coach-mark tour, in Spanish, and remembers that it ran:
+with a four-step coach-mark tour, in Spanish, and remembers that it ran:
 
 1. **Explorar** — *Arrastra para moverte por la costa. Puedes ver animales en el
    campo y gente en la playa.* A phone says only *arrastra*; a desktop says
@@ -299,23 +299,35 @@ with a three-step coach-mark tour, in Spanish, and remembers that it ran:
    cómo llegar.* The target is the visible name chip nearest the map centre; the
    ring follows it if the map moves.
 3. **Recorrer** — *Con el riel de abajo recorres los 4,7 km de costa y saltas de
-   un lugar a otro. La música suena de fondo: se apaga con el botón de música de
-   la cabecera.* The target is the rail. The second sentence is the soundtrack's
-   one mention in the tour: the music starts with the first gesture, so the last
-   step says it exists and where to silence it.
+   un lugar a otro.* The target is the rail.
+4. **Música** — *Suena de fondo; se apaga con el botón de la cabecera.* The
+   target is the music control in the header: the same spotlight ring as the
+   map, the chip and the rail, with the bubble below it, and the control also
+   takes the sunset outline for the duration of the step. The soundtrack gets
+   its own step rather than a clause on the rail's, because the owner reported
+   the music mention as easy to miss ("no sale ningún tour que avise sobre
+   activar o desactivar la música"). Pressing the control satisfies the step, as
+   every other step's own action does.
 
 The tour is a state machine in `tour.ts`, not a carousel. Each step advances when
 the visitor performs that step's action (a real drag, a real chip tap, a real
 rail drag/tap/key) **or** presses `Siguiente`; `Saltar` ends it at any point.
 Repeating the same action cannot skip a step, and an action belonging to a later
-step is ignored until its turn. Finishing and `Saltar` both set the `localStorage`
-flag `pxm:tour-visto` (`1`), so a reload never nags. Replaying from `Acerca del
+step is ignored until its turn. Finishing and `Saltar` both write the
+`localStorage` flag `pxm:tour-visto` with the **tour version**
+(`TOUR_VERSION`, currently `v2-musica`), so a reload never nags but a rewritten
+tour is offered once more: the owner saw the pre-music tour, the flag a bare
+`1`, and a version-less flag would have kept the music step invisible to exactly
+the visitor who needed it. Bumping `TOUR_VERSION` whenever the copy or the steps
+change re-offers the tour once to everyone; a value that matches the current
+version keeps it quiet. Replaying from `Acerca del
 mapa` → `Ver el tour otra vez` starts at step 1 again but does not erase the
 flag: an interrupted replay does not turn the next visit into a first visit.
 
 The overlay is deliberately not modal. Its root is `pointer-events: none` and
 only the bubble opts back in, so a drag that starts anywhere else still pans the
-map, and the highlighted chip, marker and rail stay tappable. The spotlight is
+map, and the highlighted chip, marker, rail and music control stay tappable. The
+spotlight is
 decorative (`aria-hidden`) and its enormous box-shadow dims everything outside
 the target; the bubble is a labelled `role="region"` with real text, focusable
 with Tab, and `Escape` skips from anywhere. A card or the `i` sheet pauses the
@@ -347,18 +359,27 @@ the loop is seamless because no note starts in one cycle and ends in the next.
 
 Through `src/audio/engine.ts` the whole mix passes one 1.8 kHz lowpass and one
 0.32 s delay (wet 0.22, no feedback) before a master gain at 0.16: the bed sits
-clearly under speech. The master fades in over 2 s and out over 1 s with linear
-ramps from the level it had reached, and every note starts and ends at exactly
-zero gain, so nothing clicks. Notes are scheduled 0.3 s ahead by a 100 ms timer
+clearly under speech. The master fades in over **0,8 s** and out over 1 s with
+linear ramps from the level it had reached, and every note starts and ends at
+exactly zero gain, so nothing clicks. The old two-second fade-in made the first
+gesture feel disconnected from the music ("a la música siento que se tarda
+demasiado en arrancar"); 0,8 s is immediate without a jolt. Notes are scheduled
+0.3 s ahead by a 100 ms timer
 (`setInterval`, injectable for tests), so the graph is one master gain, one
 filter, one delay and its return — built once — plus short-lived voices.
 
 Autoplay is handled honestly: "on" is a preference, not sound. The preference
 is `pxm:musica` in `localStorage` (on unless it is exactly `0`) and the
-`AudioContext` is not even created until a real `pointerdown`, `touchstart` or
-`keydown` on the page — a press on the music control itself is excluded, because
+`AudioContext` is not even created until a real gesture on the page — any of
+`pointerdown`, `touchstart`, `keydown`, `wheel` and `scroll`, listened for in the
+capture phase and passively (`MUSIC_GESTURE_EVENTS`), so a tap, a scroll or a
+key press anywhere starts the music, not only a drag on the map. A press on the
+music control itself is excluded, because
 that press is the toggle's; if the music had never started, that click starts it
-instead of muting a silence. Turning it off writes `0` and no later gesture
+instead of muting a silence. If the page is already interactive when the app
+mounts (a tap during the first paint, `navigator.userActivation.hasBeenActive`),
+the music starts at mount instead of waiting for a second gesture. Turning it off
+writes `0` and no later gesture
 starts it, on this visit or the next. A hidden tab suspends the context and a
 visible one resumes it only if the visitor had it on. Unmounting disposes the
 engine and closes the context, so a hot reload can never stack two graphs.
@@ -366,7 +387,7 @@ engine and closes the context, so a hot reload can never stack two graphs.
 Accessibility: the control is a plain button in the tab order with
 `aria-pressed` and an `aria-label` that describes the action (`Silenciar
 música` when on, `Música` when off); the icon changes shape, not just colour, so
-on/off survives a monochrome screenshot. The tour's last step mentions it.
+on/off survives a monochrome screenshot. The tour's last step points at it.
 
 ## Rendering rules
 
@@ -541,14 +562,15 @@ it, and that a 22 px chip plus its band reaches the 44 px touch target.
 injected store, so it needs no browser storage either. `tour.test.ts` drives the
 first-visit machine headlessly: advance on each step's action, `Siguiente`,
 `Saltar`, replay reset, one step at a time, a block while a card/info sheet is
-open, and the injected localStorage flag. `audio/song.test.ts` pins the seeded
+open, and the injected versioned localStorage flag (a different stored version
+re-offers the tour, the current one does not). `audio/song.test.ts` pins the seeded
 score (determinism, 30 s loop, the first bars note by note, no note crossing the
 loop point, pentatonic-only melody); `audio/engine.test.ts` drives the engine
 through a mocked `AudioContext` (one graph and no second one, note start times
-for the seeded sequence, the 2 s/1 s gain envelope, release and suspend on stop,
+for the seeded sequence, the 0,8 s/1 s gain envelope, release and suspend on stop,
 resume, `close()` on dispose); `audio/state.test.ts` covers the preference and
 the toggle state machine (gesture gate, on-by-default, off across reloads, hide
-and show). `catalog.test.ts` proves
+and show, the gesture kinds that count, and the already-interactive mount). `catalog.test.ts` proves
 the eleven-entry owner list, the eleven georef projections, that no entry is
 left cross-zone, and the destino-only rail stops; `navigation.test.ts` covers the
 pointer-events of the full-viewport layers and which presses start a pan.

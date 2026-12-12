@@ -5,8 +5,10 @@
  * rules the browser forces on us:
  *
  *   - the music is on by default, but an `AudioContext` is only created after a
- *     real gesture (pointerdown, touchstart or keydown), so no tab ever makes a
- *     sound the visitor did not ask for;
+ *     real gesture (a tap, a scroll, a wheel turn or a key press anywhere on the
+ *     page), so no tab ever makes a sound the visitor did not ask for; a visitor
+ *     who tapped before the app mounted already gave that gesture, so it starts
+ *     at mount;
  *   - turning it off writes `pxm:musica=0` and it never starts on its own again,
  *     on this visit or the next;
  *   - a hidden tab parks the engine (suspend) and showing it resumes only when
@@ -22,6 +24,7 @@ import { createMusicEngine } from './audio/engine.ts';
 import type { AudioContextLike, MusicEngine } from './audio/engine.ts';
 import { composeSong } from './audio/song.ts';
 import {
+  MUSIC_GESTURE_EVENTS,
   browserMusicStore,
   initialMusicState,
   musicLabel,
@@ -54,6 +57,18 @@ export function audioSupported(): boolean {
 }
 
 /**
+ * Whether the page already has user activation, so a gesture happened before
+ * this component mounted (a tap during the first paint, for example). Chrome
+ * exposes it; everywhere else the answer is no and the gesture gate stands.
+ */
+function pageAlreadyActive(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const activation = (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } })
+    .userActivation;
+  return activation?.hasBeenActive === true;
+}
+
+/**
  * One `AudioContext`, or null when the browser refuses to make one (a locked-down
  * embed, a browser out of resources). The cast is the single, deliberate bridge
  * from the platform type to the narrow interface the engine is tested against.
@@ -83,13 +98,20 @@ export interface MusicControls {
 export function useExplorationMusic(): MusicControls {
   const [supported] = useState(audioSupported);
   const [state, setState] = useState<MusicState>(() =>
-    initialMusicState({ enabled: readMusicEnabled(browserMusicStore()) }),
+    initialMusicState({
+      enabled: readMusicEnabled(browserMusicStore()),
+      // A visitor who tapped while the page was still painting already gave the
+      // gesture autoplay needs; waiting for a second one made the music late.
+      active: pageAlreadyActive(),
+    }),
   );
   const engineRef = useRef<MusicEngine | null>(null);
 
   // The autoplay gate. A press on the music control is deliberately excluded:
   // that press is handled by the toggle, which would otherwise start the fade
-  // and then immediately mute it, leaving a blip.
+  // and then immediately mute it, leaving a blip. Every other first gesture on
+  // the page counts — a tap, a scroll, a wheel turn or a key press — because a
+  // visitor who never drags the map should still hear the music.
   useEffect(() => {
     if (!supported) return;
     const onGesture = (event: Event) => {
@@ -97,14 +119,13 @@ export function useExplorationMusic(): MusicControls {
       if (target instanceof Element && target.closest(MUSIC_CONTROL_SELECTOR)) return;
       setState((current) => reduceMusic(current, { type: 'gesture' }));
     };
+    // Capture phase, so a gesture consumed by the map's own listeners still
+    // counts; passive, so scrolling is never delayed by the soundtrack.
     const options: AddEventListenerOptions = { capture: true, passive: true };
-    window.addEventListener('pointerdown', onGesture, options);
-    window.addEventListener('touchstart', onGesture, options);
-    window.addEventListener('keydown', onGesture, { capture: true });
+    for (const type of MUSIC_GESTURE_EVENTS) window.addEventListener(type, onGesture, options);
     return () => {
-      window.removeEventListener('pointerdown', onGesture, options);
-      window.removeEventListener('touchstart', onGesture, options);
-      window.removeEventListener('keydown', onGesture, { capture: true });
+      for (const type of MUSIC_GESTURE_EVENTS)
+        window.removeEventListener(type, onGesture, options);
     };
   }, [supported]);
 

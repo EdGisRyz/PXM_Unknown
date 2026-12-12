@@ -1,23 +1,33 @@
 /**
- * The first-visit tour: three coach marks that teach the map by doing.
+ * The first-visit tour: four coach marks that teach the map by doing.
  *
  * The tour is a small state machine, not a carousel: it starts on a fresh visit,
  * the current step advances when its own action happens OR when the visitor
  * presses `Siguiente`, and `Saltar` ends it. Completing or skipping marks it as
- * seen, so a reload never nags; the info sheet can replay it from step 1.
+ * seen *for this version of the copy*, so a reload never nags but a rewritten
+ * tour is offered once more; the info sheet can replay it from step 1.
  *
  * Everything here is pure and DOM-free (the store is injected), so the step
  * rules and the persistence are tested outside the browser.
  */
 import { isSheetViewport } from './hero.ts';
 
-/** The three steps, in order. The ids are also the action names. */
-export const TOUR_STEPS = ['explorar', 'descubrir', 'recorrer'] as const;
+/** The four steps, in order. The ids are also the action names. */
+export const TOUR_STEPS = ['explorar', 'descubrir', 'recorrer', 'musica'] as const;
 
 export type TourStep = (typeof TOUR_STEPS)[number];
 
 /** Local-storage key of the "already seen" flag. */
 export const TOUR_STORAGE_KEY = 'pxm:tour-visto';
+
+/**
+ * The version of the tour's copy and steps. The stored flag is *this* value, not
+ * a bare `1`, so changing the tour re-offers it once to everyone who saw an
+ * older one — the owner's report: a visitor who finished the tour before the
+ * music existed never saw the step that announces it. Bump this whenever the
+ * copy or the steps change; a reload of the same version stays quiet.
+ */
+export const TOUR_VERSION = 'v2-musica';
 
 /** The slice of `Storage` the tour needs. */
 export interface TourStore {
@@ -35,21 +45,21 @@ export function browserTourStore(): TourStore | null {
   }
 }
 
-/** Whether a previous visit already finished or skipped the tour. */
+/** Whether a previous visit already finished or skipped *this* version. */
 export function readTourSeen(store: TourStore | null | undefined): boolean {
   if (!store) return false;
   try {
-    return store.getItem(TOUR_STORAGE_KEY) === '1';
+    return store.getItem(TOUR_STORAGE_KEY) === TOUR_VERSION;
   } catch {
     return false;
   }
 }
 
-/** Remember that the tour has been seen. False when the store refused it. */
+/** Remember that this version of the tour has been seen. False when the store refused it. */
 export function storeTourSeen(store: TourStore | null | undefined): boolean {
   if (!store) return false;
   try {
-    store.setItem(TOUR_STORAGE_KEY, '1');
+    store.setItem(TOUR_STORAGE_KEY, TOUR_VERSION);
     return true;
   } catch {
     return false;
@@ -61,7 +71,7 @@ export interface TourState {
   active: boolean;
   /** Zero-based index into `TOUR_STEPS` while active; 0 otherwise. */
   step: number;
-  /** The tour has been finished or skipped at least once. */
+  /** This version of the tour has been finished or skipped at least once. */
   seen: boolean;
 }
 
@@ -162,12 +172,16 @@ export function tourCopy(step: TourStep, device: TourDevice): TourCopy {
     case 'recorrer':
       return {
         title: 'Recorrer',
-        // The last step is where the soundtrack gets its one line: the music
-        // starts with the first gesture, so the tour is the honest place to say
-        // it exists and where to silence it.
-        body:
-          'Con el riel de abajo recorres los 4,7 km de costa y saltas de un lugar a otro. ' +
-          'La música suena de fondo: se apaga con el botón de música de la cabecera.',
+        body: 'Con el riel de abajo recorres los 4,7 km de costa y saltas de un lugar a otro.',
+      };
+    case 'musica':
+      return {
+        title: 'Música',
+        // The soundtrack gets its own step, not a clause on the rail's: the
+        // owner found the mention easy to miss, and the music starts with the
+        // first gesture, so the tour is the honest place to say it exists and
+        // where to silence it. The overlay rings the music control meanwhile.
+        body: 'Suena de fondo; se apaga con el botón de la cabecera.',
       };
   }
 }

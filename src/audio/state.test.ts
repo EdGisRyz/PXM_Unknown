@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  MUSIC_GESTURE_EVENTS,
   MUSIC_OFF_LABEL,
   MUSIC_ON_LABEL,
   MUSIC_STORAGE_KEY,
@@ -80,6 +81,35 @@ test('a fresh page is enabled but silent, and the first gesture starts it', () =
   const afterGesture = reduceMusic(opened, { type: 'gesture' });
   assert.deepEqual(afterGesture, { enabled: true, started: true, playing: true, hidden: false });
   assert.equal(reduceMusic(afterGesture, { type: 'gesture' }), afterGesture, 'un gesto no reinicia nada');
+});
+
+test('any first gesture counts: a tap, a scroll, a wheel turn or a key press', () => {
+  assert.deepEqual(
+    [...MUSIC_GESTURE_EVENTS],
+    ['pointerdown', 'touchstart', 'keydown', 'wheel', 'scroll'],
+    'un toque, un arrastre, la rueda, una tecla o un desplazamiento arrancan la música',
+  );
+});
+
+test('a page already interactive at mount starts the music without waiting for another gesture', () => {
+  const already = initialMusicState({ enabled: true, active: true });
+  assert.deepEqual(
+    already,
+    { enabled: true, started: true, playing: true, hidden: false },
+    'si el visitante tocó antes de montar, la música arranca ya',
+  );
+  assert.equal(reduceMusic(already, { type: 'gesture' }), already, 'otro gesto no la reinicia');
+
+  assert.deepEqual(
+    initialMusicState({ enabled: false, active: true }),
+    { enabled: false, started: false, playing: false, hidden: false },
+    'apagada sigue en silencio aunque la página ya estuviera activa',
+  );
+  assert.equal(
+    initialMusicState({ enabled: true }).started,
+    false,
+    'sin activación previa, sigue esperando el primer gesto',
+  );
 });
 
 test('a visitor who turned it off is never started by a gesture', () => {
