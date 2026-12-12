@@ -63,6 +63,10 @@ those tags changed.
 | `pointerListeners.ts` | The native, non-passive `pointerdown/move/up/cancel` attachment on the container, with pointer capture and a `window` fallback when capture is unavailable. |
 | `cameraStore.ts` | The camera in one cell that records *why* every write happened; only `init` and `resize` are render-triggered. |
 | `../buildStamp.ts` | The build stamp printed in the footer: `vite.config.ts` injects the build timestamp through `define` (`__PXM_BUILD_STAMP__`), so a screenshot always says which bundle produced it. |
+| `../music.ts` | The app's music glue: the autoplay gate (an `AudioContext` is created only after a real gesture), the visibility pause/resume, the localStorage preference, one engine for the page's lifetime and its disposal on unmount. Exports `audioSupported()`, which hides the header control when the browser has no `AudioContext`, and `MUSIC_CONTROL_SELECTOR`, which keeps a press on the toggle from counting as the enabling gesture. |
+| `../audio/song.ts` | The score, pure and deterministic: 64 BPM, eight bars of A-minor pentatonic, a two-bar pad progression (Am – Am – C – G), a very quiet low pulse and a melody derived from a mulberry32 seeded generator. Notes carry voice, offset, duration, MIDI and gain; `midiToFrequency` is equal temperament. |
+| `../audio/engine.ts` | The Web Audio graph and scheduler, typed against a narrow `AudioContextLike` and therefore testable in Node: one master gain, one lowpass, one short delay with its return, oscillator → envelope → bus voices scheduled ahead of the clock, 2 s fade-in, 1 s fade-out, suspend on stop, `close()` on dispose. |
+| `../audio/state.ts` | The toggle's rules and its preference: enabled/started/playing/hidden, the gesture gate, the hide/show pause, the localStorage key `pxm:musica` and the Spanish `aria-label` per state. Pure; the store is injected. |
 | `railSync.ts` | The along-shore readout publisher: at most one React update per animation frame, and it can never write the camera. |
 | `diagnostics.ts` | The `?depurar=1` probe: rolling pointer counts, target CSS selectors, the target's `touch-action` and the last camera write; plus the panel's text. |
 | `DebugPanel.tsx` | The fixed, inert diagnostic panel. Renders nothing and starts no timer unless the URL carries `?depurar=1`. |
@@ -161,11 +165,16 @@ had no `i` control at all. There is now one footer shape and one set of
 controls, at one size, on every viewport:
 
 - **One control size.** `--pxm-control-h` (32 px) and one pill radius are
-  declared once in `:root`: the light modes, `ES | EN`, the `i` control and the
-  slot reserved next to it for the music toggle are all one pill. The phone row
-  is the tight one — 360 px minus the header's 0.55rem padding leaves 342 px and
-  the row (reserved slot included) measures 324 px — so it never wraps and the
-  next control already has its place (`src/styles.css`, phone block).
+  declared once in `:root`: the light modes, `ES | EN`, the music toggle and
+  the `i` control are all one pill. The phone row is the tight one — 360 px
+  minus the header's 0.55rem padding leaves 342 px and the row measures 326 px
+  — so it never wraps and the next control already has its place
+  (`src/styles.css`, phone block).
+- **One music toggle.** The 32 px slot kept next to `i` is the music control:
+  same geometry as its neighbours, `aria-pressed` for the state, a note icon
+  that gains a stroke through it when the music is off, and a Spanish
+  `aria-label` that names the action (`Silenciar música` / `Música`). It is not
+  rendered at all when the browser has no `AudioContext`.
 - **One `i` control, in the same corner.** It is the only door to the
 disclaimer, the build stamp and `Ver el tour otra vez`; nothing prints them
 inline any more.
@@ -290,7 +299,10 @@ with a three-step coach-mark tour, in Spanish, and remembers that it ran:
    cómo llegar.* The target is the visible name chip nearest the map centre; the
    ring follows it if the map moves.
 3. **Recorrer** — *Con el riel de abajo recorres los 4,7 km de costa y saltas de
-   un lugar a otro.* The target is the rail.
+   un lugar a otro. La música suena de fondo: se apaga con el botón de música de
+   la cabecera.* The target is the rail. The second sentence is the soundtrack's
+   one mention in the tour: the music starts with the first gesture, so the last
+   step says it exists and where to silence it.
 
 The tour is a state machine in `tour.ts`, not a carousel. Each step advances when
 the visitor performs that step's action (a real drag, a real chip tap, a real
@@ -310,6 +322,51 @@ with Tab, and `Escape` skips from anywhere. A card or the `i` sheet pauses the
 tour instead of letting the two share the screen; closing the card brings the
 current step back. `prefers-reduced-motion` removes the pulsing ring and the
 fade, so the coach mark appears and disappears instantly.
+
+## Exploration music
+
+The owner asked for music next to the `i` control, on by default on the first
+interaction, and in the spirit of 16-bit exploration themes rather than a menu.
+It is synthesised live in the Web Audio API: **no audio file, no sample, no
+asset**. Three voices, one bus:
+
+- a **pad** (sawtooth) playing two-bar chords, Am – Am – C – G, root and fifth,
+  each note swelling over 1.1 s and releasing before the loop point;
+- a **melody** (triangle) in A minor pentatonic, one octave up, sparse — at most
+  three notes a bar and whole rest bars — with a short pluck envelope;
+- a **low pulse** (sine) on the root an octave down, on beats 1 and 3, at 0.1
+  gain: felt more than heard.
+
+The score (`src/audio/song.ts`) is 64 BPM, eight bars of four beats, exactly
+30 s, and is a pure function of a pinned seed (`MUSIC_SEED`). Each two-bar
+phrase draws a rhythm and a contour from a mulberry32 generator whose output is
+anchored to a base scale degree, so the line moves by steps instead of
+wandering and the last phrase opens and closes on the tonic. The same seed is
+the same first bars on every visit — `song.test.ts` pins them note by note — and
+the loop is seamless because no note starts in one cycle and ends in the next.
+
+Through `src/audio/engine.ts` the whole mix passes one 1.8 kHz lowpass and one
+0.32 s delay (wet 0.22, no feedback) before a master gain at 0.16: the bed sits
+clearly under speech. The master fades in over 2 s and out over 1 s with linear
+ramps from the level it had reached, and every note starts and ends at exactly
+zero gain, so nothing clicks. Notes are scheduled 0.3 s ahead by a 100 ms timer
+(`setInterval`, injectable for tests), so the graph is one master gain, one
+filter, one delay and its return — built once — plus short-lived voices.
+
+Autoplay is handled honestly: "on" is a preference, not sound. The preference
+is `pxm:musica` in `localStorage` (on unless it is exactly `0`) and the
+`AudioContext` is not even created until a real `pointerdown`, `touchstart` or
+`keydown` on the page — a press on the music control itself is excluded, because
+that press is the toggle's; if the music had never started, that click starts it
+instead of muting a silence. Turning it off writes `0` and no later gesture
+starts it, on this visit or the next. A hidden tab suspends the context and a
+visible one resumes it only if the visitor had it on. Unmounting disposes the
+engine and closes the context, so a hot reload can never stack two graphs.
+
+Accessibility: the control is a plain button in the tab order with
+`aria-pressed` and an `aria-label` that describes the action (`Silenciar
+música` when on, `Música` when off); the icon changes shape, not just colour, so
+on/off survives a monochrome screenshot. The tour's last step mentions it.
 
 ## Rendering rules
 
@@ -484,7 +541,14 @@ it, and that a 22 px chip plus its band reaches the 44 px touch target.
 injected store, so it needs no browser storage either. `tour.test.ts` drives the
 first-visit machine headlessly: advance on each step's action, `Siguiente`,
 `Saltar`, replay reset, one step at a time, a block while a card/info sheet is
-open, and the injected localStorage flag. `catalog.test.ts` proves
+open, and the injected localStorage flag. `audio/song.test.ts` pins the seeded
+score (determinism, 30 s loop, the first bars note by note, no note crossing the
+loop point, pentatonic-only melody); `audio/engine.test.ts` drives the engine
+through a mocked `AudioContext` (one graph and no second one, note start times
+for the seeded sequence, the 2 s/1 s gain envelope, release and suspend on stop,
+resume, `close()` on dispose); `audio/state.test.ts` covers the preference and
+the toggle state machine (gesture gate, on-by-default, off across reloads, hide
+and show). `catalog.test.ts` proves
 the eleven-entry owner list, the eleven georef projections, that no entry is
 left cross-zone, and the destino-only rail stops; `navigation.test.ts` covers the
 pointer-events of the full-viewport layers and which presses start a pan.

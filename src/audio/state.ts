@@ -1,0 +1,134 @@
+/**
+ * The music toggle: a preference, a gesture gate, and a small state machine.
+ *
+ * Browsers refuse audio before a user gesture, so "music on" cannot mean
+ * "sound comes out of the tab". The state therefore keeps three separate
+ * truths:
+ *
+ *   - `enabled` — the visitor's preference; persisted, on by default;
+ *   - `started` — a real gesture has happened, so audio may run at all;
+ *   - `playing` — the engine should be running right now (not muted, not
+ *     paused by a hidden tab).
+ *
+ * Everything here is pure and DOM-free (the store is injected), so the toggle
+ * logic is tested outside the browser.
+ */
+
+/** Local-storage key of the preference: `1` on, `0` off. */
+export const MUSIC_STORAGE_KEY = 'pxm:musica';
+
+/** The `aria-label` while the music is on: the next click silences it. */
+export const MUSIC_ON_LABEL = 'Silenciar música';
+
+/** The `aria-label` while the music is off: the next click turns it on. */
+export const MUSIC_OFF_LABEL = 'Música';
+
+/** The slice of `Storage` the preference needs. */
+export interface MusicStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** `localStorage` of the current browser, or null when it is unavailable. */
+export function browserMusicStore(): MusicStore | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Read the preference. Music is **on** by default (the owner's "cuando
+ * interactúas la primera vez ... que la música se active"); only an explicit
+ * `0` turns it off, and a denied store falls back to on rather than breaking.
+ */
+export function readMusicEnabled(store: MusicStore | null | undefined): boolean {
+  if (!store) return true;
+  try {
+    return store.getItem(MUSIC_STORAGE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+/** Persist the preference. False when the store refused it. */
+export function storeMusicEnabled(
+  store: MusicStore | null | undefined,
+  enabled: boolean,
+): boolean {
+  if (!store) return false;
+  try {
+    store.setItem(MUSIC_STORAGE_KEY, enabled ? '1' : '0');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface MusicState {
+  /** The visitor's preference; this is what the toggle reads and writes. */
+  enabled: boolean;
+  /** A real gesture has happened: audio is allowed to run. */
+  started: boolean;
+  /** The engine should be running right now. */
+  playing: boolean;
+  /** The tab is hidden: the engine is parked and resumes on `show`. */
+  hidden: boolean;
+}
+
+export type MusicEvent =
+  /** A real page gesture (pointerdown, touchstart or keydown). */
+  | { type: 'gesture' }
+  /** The header's music control was activated. */
+  | { type: 'toggle' }
+  /** The tab went away. */
+  | { type: 'hide' }
+  /** The tab came back. */
+  | { type: 'show' };
+
+/** A page load: the stored preference, silent until the first gesture. */
+export function initialMusicState({ enabled }: { enabled: boolean }): MusicState {
+  return { enabled, started: false, playing: false, hidden: false };
+}
+
+/**
+ * The toggle rules.
+ *
+ * - A page gesture starts the music only when the preference is on; a visitor
+ *   who turned it off never hears it start on its own.
+ * - The control is a real invitation, not just a mute: activating it while the
+ *   preference is on but nothing has played yet *starts* the loop (the click is
+ *   itself the gesture) instead of muting a silence. Once it plays, the same
+ *   control silences it, and activating it again turns it back on.
+ * - A hidden tab parks the engine; coming back resumes only if it was on.
+ */
+export function reduceMusic(state: MusicState, event: MusicEvent): MusicState {
+  switch (event.type) {
+    case 'gesture':
+      if (!state.enabled || state.started) return state;
+      return { ...state, started: true, playing: !state.hidden };
+    case 'toggle':
+      if (!state.enabled) {
+        // Turning it on: the click is the gesture, so it starts at once.
+        return { ...state, enabled: true, started: true, playing: !state.hidden };
+      }
+      if (!state.started) {
+        // First interaction is this control: play, do not mute a silence.
+        return { ...state, started: true, playing: !state.hidden };
+      }
+      return { ...state, enabled: false, playing: false };
+    case 'hide':
+      if (state.hidden) return state;
+      return { ...state, hidden: true, playing: false };
+    case 'show':
+      if (!state.hidden) return state;
+      return { ...state, hidden: false, playing: state.enabled && state.started };
+  }
+}
+
+/** The toggle's accessible name, which describes what a click will do. */
+export function musicLabel(state: Pick<MusicState, 'enabled'>): string {
+  return state.enabled ? MUSIC_ON_LABEL : MUSIC_OFF_LABEL;
+}

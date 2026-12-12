@@ -68,8 +68,20 @@ test('the tour has three steps, in Spanish, with the phone/desktop first wording
   });
   assert.deepEqual(tourCopy('recorrer', 'touch'), {
     title: 'Recorrer',
-    body: 'Con el riel de abajo recorres los 4,7 km de costa y saltas de un lugar a otro.',
+    body:
+      'Con el riel de abajo recorres los 4,7 km de costa y saltas de un lugar a otro. ' +
+      'La música suena de fondo: se apaga con el botón de música de la cabecera.',
   });
+  assert.deepEqual(
+    tourCopy('recorrer', 'desktop'),
+    tourCopy('recorrer', 'touch'),
+    'el último paso es el mismo en teléfono y escritorio',
+  );
+  assert.match(
+    tourCopy('recorrer', 'touch').body,
+    /música.*cabecera/,
+    'el tour dice dónde se apaga la música',
+  );
 });
 
 test('each step advances when its own action happens, and the last one finishes', () => {

@@ -162,7 +162,12 @@ export function tourCopy(step: TourStep, device: TourDevice): TourCopy {
     case 'recorrer':
       return {
         title: 'Recorrer',
-        body: 'Con el riel de abajo recorres los 4,7 km de costa y saltas de un lugar a otro.',
+        // The last step is where the soundtrack gets its one line: the music
+        // starts with the first gesture, so the tour is the honest place to say
+        // it exists and where to silence it.
+        body:
+          'Con el riel de abajo recorres los 4,7 km de costa y saltas de un lugar a otro. ' +
+          'La música suena de fondo: se apaga con el botón de música de la cabecera.',
       };
   }
 }

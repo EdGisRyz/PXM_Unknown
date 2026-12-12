@@ -27,6 +27,7 @@ import {
 import { loadWorldPackage } from './world/worldPackage.ts';
 import type { WorldPackage } from './world/types.ts';
 import { useSheetDrag } from './world/PoiCard.tsx';
+import { useExplorationMusic } from './music.ts';
 
 /**
  * The owner's disclaimer, printed once in two places: the desktop footer and the
@@ -82,6 +83,13 @@ export default function App() {
   );
   /** A destination card is open: it and the coach mark may not share the map. */
   const [cardOpen, setCardOpen] = useState(false);
+  /**
+   * The exploration music: on by default, silent until the first real gesture,
+   * off across reloads once the visitor says so. It lives in the reserved slot
+   * of the control row, next to `i`, and hides itself only when the browser has
+   * no `AudioContext` to give.
+   */
+  const music = useExplorationMusic();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -189,12 +197,10 @@ export default function App() {
           </p>
         </div>
 
-        {/* One control row: Día · Atardecer · Noche, ES | EN, the slot kept for
-            the music toggle another task adds, and the `i` control. On a phone
-            all four are the same 32 px pill (`styles.css`); on a wide screen
-            this wrapper is `display: contents`, so the header is laid out
-            exactly as it always was and the phone-only controls keep their
-            `display: none`. */}
+        {/* One control row: Día · Atardecer · Noche, ES | EN, the music toggle
+            and the `i` control. On a phone the whole row is one 32 px pill
+            (`styles.css`); on a wide screen this wrapper is `display: contents`,
+            so the header is laid out exactly as it always was. */}
         <div className="app__controls">
           <div
             className="light-modes"
@@ -235,10 +241,6 @@ export default function App() {
             </button>
           </div>
 
-          {/* Reserved, deliberately empty: the music toggle another task adds
-              lands here, next to the `i` control, and the row is laid out so
-              that one more control of the same size already fits — it is 32 px
-              of the row's own width at every viewport, 360 px phones included. */}
           <button
             ref={infoButton}
             type="button"
@@ -252,7 +254,50 @@ export default function App() {
             i
           </button>
 
-          <span className="app__control-slot" aria-hidden="true" />
+          {/* The reserved trailing slot is now the music toggle: same 32 px
+              geometry as `i`, and the icon (a note, or a note crossed out)
+              changes with the state, so on/off is never carried by colour
+              alone. */}
+          {music.supported ? (
+            <button
+              type="button"
+              className="app__music"
+              data-music-control=""
+              aria-pressed={music.enabled}
+              aria-label={music.label}
+              title={music.label}
+              onClick={music.toggle}
+            >
+              <svg
+                className="app__music-icon"
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <ellipse
+                  cx="4.9"
+                  cy="11.9"
+                  rx="2.4"
+                  ry="1.8"
+                  transform="rotate(-22 4.9 11.9)"
+                  fill="currentColor"
+                />
+                <rect x="6.8" y="2.8" width="1.6" height="9" rx="0.4" fill="currentColor" />
+                <path
+                  d="M8.4 2.8c2.5.7 3.7 1.8 3.7 3.3 0 .7-.2 1.4-.7 2 .3-1.3-.7-2.1-3-2.6z"
+                  fill="currentColor"
+                />
+                {music.enabled ? null : (
+                  <path
+                    d="M2.9 13.1 13.1 2.9"
+                    stroke="currentColor"
+                    strokeWidth="1.3"
+                    strokeLinecap="round"
+                  />
+                )}
+              </svg>
+            </button>
+          ) : null}
         </div>
       </header>
 

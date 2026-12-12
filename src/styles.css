@@ -15,11 +15,11 @@
   --pxm-shadow: 0 18px 40px rgb(3 12 18 / 45%);
 
   /* One control size, on every viewport: the light modes, `ES | EN`, the `i`
-     control and the empty slot reserved next to it for the music toggle are one
-     pill of this height and this radius. 32 px is the owner's "not so big" size
+     control and the music toggle next to it are one pill of this height and this
+     radius. 32 px is the owner's "not so big" size
      (`veo demasiado grande el contorno del tiempo ... junto con el de ES/EN`);
      it is stated in px and not rem because the phone row has to carry the
-     reserved control inside 360 px, and that is a fixed budget. */
+     controls inside 360 px, and that is a fixed budget. */
   --pxm-control-h: 32px;
   --pxm-control-gap: 6px;
 
@@ -81,10 +81,9 @@ button {
   backdrop-filter: blur(6px);
 }
 
-/* The control row: the light modes, the language, the `i` control and the slot
-   reserved for the music toggle. One set of controls of one size on every
-   viewport; only its position changes — the right end of a wide header, the
-   second row of a phone's. */
+/* The control row: the light modes, the language, the music toggle and the `i`
+   control. One set of controls of one size on every viewport; only its position
+   changes — the right end of a wide header, the second row of a phone's. */
 .app__controls {
   display: flex;
   align-items: center;
@@ -281,14 +280,47 @@ button {
   outline-offset: 2px;
 }
 
-/* The slot reserved for the music toggle: deliberately empty, on every viewport,
-   so one more control of the same size fits the phone row without wrapping and
-   lands next to the `i` control wherever it is painted. */
-.app__control-slot {
-  display: block;
+/* The music toggle: the 32 px control that used to be an empty reserved slot,
+   next to the `i` control on every viewport. Its icon changes shape with the
+   state (a note, or a note struck through) and it carries `aria-pressed`, so
+   on/off never depends on colour alone. */
+.app__music {
+  display: inline-grid;
+  place-items: center;
   flex: none;
   width: var(--pxm-control-h);
   height: var(--pxm-control-h);
+  padding: 0;
+  border: 1px solid rgb(241 228 203 / 28%);
+  border-radius: 999px;
+  background: rgb(23 35 51 / 60%);
+  color: var(--pxm-sand);
+  cursor: pointer;
+}
+
+.app__music:hover {
+  background: rgb(241 228 203 / 14%);
+}
+
+.app__music[aria-pressed='true'] {
+  border-color: rgb(54 184 173 / 60%);
+  color: var(--pxm-white);
+}
+
+/* Off is not only a colour change: the icon gains a stroke through it, and the
+   muted tint is a second, redundant cue. */
+.app__music[aria-pressed='false'] {
+  color: rgb(241 228 203 / 74%);
+}
+
+.app__music:focus-visible {
+  outline: 2px solid var(--pxm-turquoise);
+  outline-offset: 2px;
+}
+
+.app__music-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .app__footer kbd {
@@ -1581,11 +1613,9 @@ button {
   }
 
   /* The row: the modes on the left, then the language, the `i` control and the
-     reserved slot gathered at the right. The controls are one size everywhere
-     (`--pxm-control-h`); `nowrap` plus the reserved slot is the guarantee that
-     the next control cannot cause a wrap. 360 px minus the header's 0.55rem
-     padding leaves 342 px, and the whole row measures ~326 px including the
-     reserved slot, so one more 32 px control already fits. */
+     music toggle gathered at the right. The controls are one size everywhere
+     (`--pxm-control-h`), and the row still has 32 px of slack: 360 px minus the
+     header's 0.55rem padding leaves 342 px, and the whole row measures ~326 px. */
   .app__controls {
     grid-area: controls;
     /* The row fills the header's width, so its left edge lines up with the title
