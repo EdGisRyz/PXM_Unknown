@@ -10,7 +10,7 @@
 
 ---
 
-## Qué es
+## La idea
 
 Una guía que se recorre como un mapa de aventura. En lugar de una lista de playas con chinchetas, hay una costa dibujada en pixel art que puedes arrastrar, ampliar y recorrer, con once lugares reales esperando a que los toques.
 
