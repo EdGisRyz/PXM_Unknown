@@ -77,6 +77,7 @@ import {
   type LabelTarget,
 } from './labels.ts';
 import { PoiCard } from './PoiCard.tsx';
+import type { TourStep } from './tour.ts';
 import type { WorldPackage } from './types.ts';
 
 /** Idle time after the last wheel event before the camera snaps to the grid. */
@@ -102,9 +103,13 @@ export interface WorldMapProps {
   world: WorldPackage;
   /** Día · Atardecer · Noche: the grade over the world layer only. */
   lightMode: LightMode;
+  /** A real map action happened: the first-visit tour learns by doing. */
+  onTourAction?: (step: TourStep) => void;
+  /** A destination card opened or closed: the tour pauses while it is up. */
+  onCardOpenChange?: (open: boolean) => void;
 }
 
-export function WorldMap({ world, lightMode }: WorldMapProps) {
+export function WorldMap({ world, lightMode, onTourAction, onCardOpenChange }: WorldMapProps) {
   const { manifest, baseUrl } = world;
 
   const worldSize = useMemo<Size>(
@@ -487,6 +492,18 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
     dispatchHero({ type: 'seleccionar', id });
   }, []);
 
+  /**
+   * A tap on a name or marker, not a rail stop: the tour's `descubrir` step is
+   * about the names in the world, so only this path reports it.
+   */
+  const selectDestinationFromMap = useCallback(
+    (id: string) => {
+      onTourAction?.('descubrir');
+      selectDestination(id);
+    },
+    [onTourAction, selectDestination],
+  );
+
   const closeCard = useCallback(() => {
     dispatchHero({ type: 'cerrar' });
   }, []);
@@ -653,15 +670,18 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
           const press = panRelease(session, { pointerId: event.pointerId, kind });
           listeners.release(event.pointerId);
           if (!press.released) return;
+          // One real drag satisfies the tour's first step. Reporting on release
+          // keeps the drag frames free of React state, exactly like the camera.
+          if (kind === 'up' && press.travelled) onTourAction?.('explorar');
           if (press.selected) {
             // A press on a marker without travel still selects it.
-            selectDestination(press.selected);
+            selectDestinationFromMap(press.selected);
           } else if (kind === 'up' && !press.travelled) {
             // A tap on a name selects it too, even if the browser swallowed the
             // compatibility click after the pointer stream.
             const point = localPoint(event.clientX, event.clientY);
             const id = point ? chipAtPoint(point) : null;
-            if (id) selectDestination(id);
+            if (id) selectDestinationFromMap(id);
           }
           if (press.remaining === 0) {
             camera.write(
@@ -675,7 +695,17 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
     });
 
     return () => listeners.dispose();
-  }, [camera, chipAtPoint, coastBand, localPoint, probe, scheduleDraw, selectDestination, worldSize]);
+  }, [
+    camera,
+    chipAtPoint,
+    coastBand,
+    localPoint,
+    onTourAction,
+    probe,
+    scheduleDraw,
+    selectDestinationFromMap,
+    worldSize,
+  ]);
 
   // The layout follows the viewport: a rotated tablet gains the full desktop
   // card again, and a resized window does not keep a phone sheet on desktop.
@@ -780,13 +810,14 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
     (fraction: number) => {
       const viewport = viewportRef.current;
       if (viewport.width <= 0 || viewport.height <= 0) return;
+      onTourAction?.('recorrer');
       camera.write(
         centreOn(camera.read(), axis.pointAtFraction(fraction), worldSize, viewport),
         'rail',
       );
       drawRef.current();
     },
-    [axis, camera, worldSize],
+    [axis, camera, onTourAction, worldSize],
   );
 
   /** Rail stop: centre that destination on the pixel grid and select it. */
@@ -794,6 +825,7 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
     (id: string) => {
       const destination = destinations.find((item) => item.id === id);
       if (!destination) return;
+      onTourAction?.('recorrer');
       const viewport = viewportRef.current;
       if (viewport.width > 0 && viewport.height > 0) {
         camera.write(
@@ -809,7 +841,7 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
       }
       selectDestination(id);
     },
-    [camera, destinations, selectDestination, worldSize],
+    [camera, destinations, onTourAction, selectDestination, worldSize],
   );
 
   // A tap on a chip selects its destination. It is the compatibility-click
@@ -822,7 +854,7 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
     const point = localPoint(event.clientX, event.clientY);
     if (!point) return;
     const id = chipAtPoint(point);
-    if (id) selectDestination(id);
+    if (id) selectDestinationFromMap(id);
   };
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -861,8 +893,16 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
     }
     event.preventDefault();
     camera.write(next, 'keyboard');
+    if (event.key.startsWith('Arrow')) onTourAction?.('explorar');
     drawRef.current();
   };
+
+  // The tour pauses while a card is open: `App` owns the coach mark and this
+  // effect is its only notification, so a card can never share the screen with
+  // the bubble.
+  useEffect(() => {
+    onCardOpenChange?.(card !== null);
+  }, [card, onCardOpenChange]);
 
   /** Live state for the diagnostic panel; it never writes anything. */
   const readSnapshot = useCallback((): DebugSnapshot => {
@@ -886,6 +926,7 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
       <div
         ref={containerRef}
         className="world-map"
+        data-tour-target="map"
         data-light={lightMode}
         data-sheet={sheetLayout && card ? 'true' : undefined}
         role="region"
@@ -956,7 +997,7 @@ export function WorldMap({ world, lightMode }: WorldMapProps) {
               }}
               aria-pressed={selectedId === destination.id}
               aria-label={`${destination.name}, ${destination.typeLabel}`}
-              onClick={() => selectDestination(destination.id)}
+              onClick={() => selectDestinationFromMap(destination.id)}
             >
               <span className="poi-dot" aria-hidden="true" />
             </button>

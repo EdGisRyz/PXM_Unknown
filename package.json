@@ -13,7 +13,7 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
-    "test": "node --test src/world/camera.test.ts src/world/chunks.test.ts src/world/destinations.test.ts src/world/catalog.test.ts src/world/navigation.test.ts src/world/labels.test.ts src/world/hero.test.ts src/world/anchors.test.ts src/world/alongshore.test.ts src/world/lightMode.test.ts src/world/panGesture.test.ts src/world/pointerListeners.test.ts src/world/cameraStore.test.ts src/world/diagnostics.test.ts"
+    "test": "node --test src/world/camera.test.ts src/world/chunks.test.ts src/world/destinations.test.ts src/world/catalog.test.ts src/world/navigation.test.ts src/world/labels.test.ts src/world/hero.test.ts src/world/anchors.test.ts src/world/alongshore.test.ts src/world/lightMode.test.ts src/world/panGesture.test.ts src/world/pointerListeners.test.ts src/world/cameraStore.test.ts src/world/diagnostics.test.ts src/world/tour.test.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

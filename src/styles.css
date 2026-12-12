@@ -316,6 +316,200 @@ button {
   color: rgb(191 237 230 / 62%);
 }
 
+/* The replay row in the info sheet: the same 44 px target as the close button,
+   so a thumb never has to aim at a line of text. */
+.info-sheet__tour {
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1px solid rgb(241 228 203 / 28%);
+  border-radius: 9px;
+  background: rgb(241 228 203 / 10%);
+  color: var(--pxm-sand);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.info-sheet__tour:hover {
+  background: rgb(241 228 203 / 18%);
+}
+
+.info-sheet__tour:focus-visible {
+  outline: 2px solid var(--pxm-turquoise);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------- first-visit tour */
+
+/* The coach mark: a full-viewport fixed root that is transparent to pointers,
+   so the map keeps its drag. Only `.tour__bubble` opts back in. The spotlight
+   ring is a fixed box whose enormous shadow dims everything outside it; it is
+   decorative and `pointer-events: none`. */
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  pointer-events: none;
+}
+
+.tour__spotlight {
+  position: fixed;
+  pointer-events: none;
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 9999px rgb(3 12 18 / 48%),
+    0 0 0 2px var(--pxm-sunset);
+  transition:
+    left 120ms ease,
+    top 120ms ease,
+    width 120ms ease,
+    height 120ms ease;
+}
+
+/* The pulsing ring is the only motion; reduced motion removes it below. */
+.tour__spotlight::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--pxm-sunset);
+  border-radius: inherit;
+  animation: tour-ring 1.9s ease-out infinite;
+}
+
+@keyframes tour-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.045);
+  }
+}
+
+.tour__bubble {
+  position: fixed;
+  pointer-events: auto;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.65rem 0.75rem 0.75rem;
+  border: 1px solid rgb(241 228 203 / 35%);
+  border-radius: 12px;
+  background: rgb(23 35 51 / 98%);
+  color: var(--pxm-sand);
+  box-shadow: 0 16px 36px rgb(3 12 18 / 55%);
+  font-size: 0.82rem;
+  line-height: 1.35;
+  cursor: auto;
+  animation: tour-in 180ms ease-out;
+}
+
+.tour__bubble:focus-visible {
+  outline: 2px solid var(--pxm-turquoise);
+  outline-offset: 2px;
+}
+
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tour__eyebrow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(241 228 203 / 68%);
+}
+
+.tour__title {
+  color: var(--pxm-sunset);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.tour__body {
+  margin: 0;
+}
+
+.tour__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+}
+
+.tour__actions button {
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  border-radius: 9px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tour__skip {
+  border: 1px solid rgb(241 228 203 / 28%);
+  background: transparent;
+  color: rgb(241 228 203 / 75%);
+}
+
+.tour__skip:hover {
+  background: rgb(241 228 203 / 12%);
+}
+
+.tour__next {
+  border: 1px solid var(--pxm-sunset);
+  background: var(--pxm-sunset);
+  color: var(--pxm-ocean-deep);
+}
+
+.tour__next:hover {
+  background: #f6a077;
+}
+
+.tour__actions button:focus-visible {
+  outline: 2px solid var(--pxm-turquoise);
+  outline-offset: 2px;
+}
+
+/* The pointer is a CSS triangle under the bubble, aimed at the target. Its
+   horizontal position comes from the placement maths as a custom property. */
+.tour__pointer {
+  position: absolute;
+  left: var(--tour-pointer-x, 50%);
+  width: 0;
+  height: 0;
+  margin-left: -8px;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  pointer-events: none;
+}
+
+.tour__bubble[data-side='above'] .tour__pointer {
+  bottom: -9px;
+  border-top: 9px solid rgb(23 35 51 / 98%);
+}
+
+.tour__bubble[data-side='below'] .tour__pointer {
+  top: -9px;
+  border-bottom: 9px solid rgb(23 35 51 / 98%);
+}
+
 /* ---------------------------------------------------------------- world map */
 
 .world-map {
@@ -1211,6 +1405,15 @@ button {
 
   /* The sheet neither slides in nor springs back: it is simply there. */
   .poi-card {
+    animation: none;
+    transition: none;
+  }
+
+  /* The tour ring does not pulse and the bubble does not fade or slide: the
+     coach mark is simply there, and the ring is simply around its target. */
+  .tour__spotlight,
+  .tour__spotlight::after,
+  .tour__bubble {
     animation: none;
     transition: none;
   }

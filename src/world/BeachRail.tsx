@@ -216,7 +216,11 @@ export function BeachRail({
   const nearest = nearestStop(stops, fraction);
 
   return (
-    <section className="beach-rail" aria-label="Riel del corredor de Zicatela">
+    <section
+      className="beach-rail"
+      data-tour-target="rail"
+      aria-label="Riel del corredor de Zicatela"
+    >
       {crossZone.length > 0 ? (
         <div className="cross-zone-group" aria-label="Otra zona: bahía de Puerto Escondido">
           <span className="cross-zone-group__caption">

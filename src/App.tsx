@@ -1,8 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 import { WorldMap } from './world/WorldMap.tsx';
+import { TourOverlay } from './world/TourOverlay.tsx';
 import { buildStampLabel } from './buildStamp.ts';
+import {
+  browserTourStore,
+  currentTourStep,
+  initialTourState,
+  readTourSeen,
+  reduceTour,
+  startTour,
+  storeTourSeen,
+  tourVisible,
+  type TourStep,
+} from './world/tour.ts';
 import {
   LIGHT_MODES,
   LIGHT_MODE_LABELS,
@@ -47,6 +59,17 @@ export default function App() {
   const [infoOpen, setInfoOpen] = useState(false);
   const infoButton = useRef<HTMLButtonElement | null>(null);
   const infoClose = useRef<HTMLButtonElement | null>(null);
+  /**
+   * The first-visit tour. The state machine lives in `tour.ts`; `seen` is the
+   * localStorage flag, so finishing or `Saltar` is remembered and a reload stays
+   * quiet. Replaying does not erase the flag: an interrupted replay must not
+   * turn the next visit into a first visit.
+   */
+  const [tour, setTour] = useState(() =>
+    initialTourState({ seen: readTourSeen(browserTourStore()) }),
+  );
+  /** A destination card is open: it and the coach mark may not share the map. */
+  const [cardOpen, setCardOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -65,6 +88,31 @@ export default function App() {
   const chooseLightMode = (mode: LightMode) => {
     setLightMode(mode);
     storeLightMode(browserLightModeStore(), mode);
+  };
+
+  // Persist the tour flag as soon as it becomes true. The write is idempotent and
+  // a browser that denies storage simply sees the tour again next time.
+  useEffect(() => {
+    if (!tour.seen) return;
+    storeTourSeen(browserTourStore());
+  }, [tour.seen]);
+
+  /** A real drag, chip tap or rail interaction satisfies the current step. */
+  const handleTourAction = useCallback((step: TourStep) => {
+    setTour((state) => reduceTour(state, { type: 'did', step }));
+  }, []);
+
+  const handleCardOpenChange = useCallback((open: boolean) => setCardOpen(open), []);
+  const nextTourStep = useCallback(() => {
+    setTour((state) => reduceTour(state, { type: 'next' }));
+  }, []);
+  const skipTour = useCallback(() => {
+    setTour((state) => reduceTour(state, { type: 'skip' }));
+  }, []);
+  /** Replay from the info sheet: close it first, then start again at step 1. */
+  const replayTour = () => {
+    setInfoOpen(false);
+    setTour((state) => startTour(state));
   };
 
   // Escape closes the info sheet and focus goes back to the control that opened
@@ -95,6 +143,8 @@ export default function App() {
     chooseLightMode(next);
     lightButtons.current.get(next)?.focus();
   };
+
+  const tourStep = currentTourStep(tour);
 
   return (
     <div className="app">
@@ -167,7 +217,12 @@ export default function App() {
         ) : null}
 
         {state.status === 'ready' ? (
-          <WorldMap world={state.world} lightMode={lightMode} />
+          <WorldMap
+            world={state.world}
+            lightMode={lightMode}
+            onTourAction={handleTourAction}
+            onCardOpenChange={handleCardOpenChange}
+          />
         ) : null}
       </main>
 
@@ -229,6 +284,9 @@ export default function App() {
               </button>
             </div>
             <p className="info-sheet__text">{DISCLAIMER}</p>
+            <button type="button" className="info-sheet__tour" onClick={replayTour}>
+              Ver el tour otra vez
+            </button>
             <p
               className="info-sheet__build"
               title="Identificador de la compilación en pantalla; cambia con cada compilación o reinicio del servidor de desarrollo"
@@ -237,6 +295,17 @@ export default function App() {
             </p>
           </div>
         </div>
+      ) : null}
+
+      {state.status === 'ready' &&
+      tourStep !== null &&
+      tourVisible(tour, { blocked: infoOpen || cardOpen }) ? (
+        <TourOverlay
+          step={tourStep}
+          index={tour.step}
+          onNext={nextTourStep}
+          onSkip={skipTour}
+        />
       ) : null}
     </div>
   );

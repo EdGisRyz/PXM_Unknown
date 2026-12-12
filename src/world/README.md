@@ -51,12 +51,14 @@ those tags changed.
 | `alongshore.ts` | Pure along-shore axis: metres along the waterline ↔ world pixels over the span the caller supplies, `[minM, minM + lengthM]` (the app uses the drawn coast, `DRAWN_COAST_START_M = -1170.04` at Bahía de los Poetas to `3540` at Punta Zicatela, so the bay's negative metres are real stops; `minM` defaults to 0 for the old corridor frame). Built from the anchors' `s_m` and their pixel: exact at every stop, interpolated between, extrapolated to the two ends. Also the camera ↔ rail position mapping. |
 | `lightMode.ts` | Día · Atardecer · Noche selection: Spanish labels, session-storage read/write with a safe fallback, and the arrow/Home/End keys of the segmented control. |
 | `labels.ts` | Pure label layout: permanent destination names, screen-sized at every zoom, flipped and clamped at the viewport edges, stacked instead of overlapping, reduced to the nearest few on a narrow viewport. Also the chip hit test a tap uses. |
-| `BeachRail.tsx` | The along-shore rail: one tick per destino (hitos are not stops), the camera's position, the km from the north-west end, the two bay cross-zone links, and its pointer/keyboard behaviour. |
+| `BeachRail.tsx` | The along-shore rail: one tick per destino (hitos are not stops), the camera's position, the km from the north-west end, the two bay cross-zone links, and its pointer/keyboard behaviour. It is the target of the tour's third step. |
 | `hero.ts` | Pure explorer layer: the 32×48 canvas sprite (colour and pixel layout of the board-01 `paintHero`), its four poses (esperar, caminar, pensar, leer), the state machine that drives them, the travel curve, and the speech bubble: the copy per state and the placement ladder that keeps it on screen and clear of the destination chip. It also carries the app's other DOM-free screen-space rules for a phone: the destination card as a bottom sheet (`sheetMaxHeight`, `sheetDismissDistance`, `dismissesSheet`, `sheetDragOffset`, `markerClearShift`) and the 44 px touch target (`TOUCH_TARGET`, `touchBandPadding`). |
 | `fauna.ts` | **Generated, committed.** Every animal of the world: for the fauna kit the inlined atlas data URI, one kind per animal (frame size, frames, frame-local anchor, and its own `frameMs` when the kit gives it one) and all 56 world-anchored placements — 28 coastal and 28 inland — each with its home point, its authored pose, its frame period and a slow wander plan (`radius`, `orbitMs`, `driftMs`, `swayMs` and two phases). Then the same block for the people kit (`PEOPLE_ATLAS`, `PEOPLE_KINDS`, `PEOPLE_ANIMATED`, `PEOPLE_FRAME_MS`), its own atlas and its own slower period; people carry no wander. Written by `design/zicatela-world/.build/bake.py` from the two kits' `*.json` + `*-placements.json`, projected through the board-01 frame; never hand-edited. |
 | `faunaAnimation.ts` | Pure sprite scheduler shared by both kits: the wander point at time `t` (a bounded, stateless function of the placement — see below), the frame at `t` (still animals hold their authored pose, animated ones step once per their frame period), the world/screen pose under the camera, and an animator that paints a sprite only when its frame changed and it is on screen. A sprite that only moved costs no repaint: the layer moves its canvas with a transform. Reduced motion pins every animal to its home point, holds one frame and starts no timer. |
 | `FaunaLayer.tsx` | The world-anchored sprite canvases over the tiles (56 animals and 10 people): positioned by the map's draw loop and re-placed by one slow timer as the animals wander, repainted only on a frame change, `pointer-events: none`, `aria-hidden`. |
-| `WorldMap.tsx` | Gestures (native pointer drag, two-pointer pinch, wheel, ctrl+wheel, keyboard), viewport measurement, the world-anchored explorer, destination markers and labels, selection state, the thinking/travel timers, the light-mode grade and the rail wiring. On a phone it also owns the sheet layout: the card is rendered beside the map (not inside it), the rail parks while the sheet is open, a name chip gets its 44 px tap band, and opening a card pans the map by the smallest distance that keeps the selected marker above the sheet. |
+| `WorldMap.tsx` | Gestures (native pointer drag, two-pointer pinch, wheel, ctrl+wheel, keyboard), viewport measurement, the world-anchored explorer, destination markers and labels, selection state, the thinking/travel timers, the light-mode grade and the rail wiring. On a phone it also owns the sheet layout: the card is rendered beside the map (not inside it), the rail parks while the sheet is open, a name chip gets its 44 px tap band, and opening a card pans the map by the smallest distance that keeps the selected marker above the sheet. It reports real actions (drag, chip tap, rail use) to the first-visit tour and tells `App` when a card opens, so the coach mark never shares the map with a card. |
+| `tour.ts` | Pure first-visit tour: the three steps, the reducer that advances on the step's own action or `Siguiente`, `Saltar`/finish marking the tour seen, the localStorage flag, replay, the phrase that keeps the tour off screen while a card or the info sheet is open, and the exact Spanish copy (phone: *arrastra*; desktop: *arrastra o usa las flechas*). |
+| `TourOverlay.tsx` | The coach mark: a fixed, pointer-transparent root with a dimming spotlight ring and one bubble that is the only click target. It finds the map, the visible name chip nearest the map centre, or the rail in the DOM, follows the target every animation frame (so the ring stays on a moving chip), places the bubble above/below/inside it without covering it, and skips on Escape. |
 | `panGesture.ts` | Pure pan/pinch reducer: per-pointer bookkeeping, the press/drag threshold, the origin rule, and a `pointerup`/`pointercancel` release that cannot leave a stale pointer. Drivable from a test without a DOM. |
 | `pointerListeners.ts` | The native, non-passive `pointerdown/move/up/cancel` attachment on the container, with pointer capture and a `window` fallback when capture is unavailable. |
 | `cameraStore.ts` | The camera in one cell that records *why* every write happened; only `init` and `resize` are render-triggered. |
@@ -219,6 +221,41 @@ Measured on 412×915 with Playwright (`deviceScaleFactor: 2`, `isMobile`,
   child of its `touch-action`) with its own scrolling panel, a 44×44 close
   button, Escape to close and focus returned to the `i` control.
 - `prefers-reduced-motion` removes the sheet's slide-in and its spring-back.
+
+## First-visit tour
+
+The owner gave the app to a friend as QA and the friend did not know the map
+could be dragged; the labels, the rail and the light modes were only
+discoverable to someone who already knew they existed. The app therefore opens
+with a three-step coach-mark tour, in Spanish, and remembers that it ran:
+
+1. **Explorar** — *Arrastra para moverte por la costa. Puedes ver animales en el
+   campo y gente en la playa.* A phone says only *arrastra*; a desktop says
+   *arrastra o usa las flechas*. The map is the target.
+2. **Descubrir** — *Toca un nombre para conocer el lugar: qué es, cuándo ir y
+   cómo llegar.* The target is the visible name chip nearest the map centre; the
+   ring follows it if the map moves.
+3. **Recorrer** — *Con el riel de abajo recorres los 4,7 km de costa y saltas de
+   un lugar a otro.* The target is the rail.
+
+The tour is a state machine in `tour.ts`, not a carousel. Each step advances when
+the visitor performs that step's action (a real drag, a real chip tap, a real
+rail drag/tap/key) **or** presses `Siguiente`; `Saltar` ends it at any point.
+Repeating the same action cannot skip a step, and an action belonging to a later
+step is ignored until its turn. Finishing and `Saltar` both set the `localStorage`
+flag `pxm:tour-visto` (`1`), so a reload never nags. Replaying from `Acerca del
+mapa` → `Ver el tour otra vez` starts at step 1 again but does not erase the
+flag: an interrupted replay does not turn the next visit into a first visit.
+
+The overlay is deliberately not modal. Its root is `pointer-events: none` and
+only the bubble opts back in, so a drag that starts anywhere else still pans the
+map, and the highlighted chip, marker and rail stay tappable. The spotlight is
+decorative (`aria-hidden`) and its enormous box-shadow dims everything outside
+the target; the bubble is a labelled `role="region"` with real text, focusable
+with Tab, and `Escape` skips from anywhere. A card or the `i` sheet pauses the
+tour instead of letting the two share the screen; closing the card brings the
+current step back. `prefers-reduced-motion` removes the pulsing ring and the
+fade, so the coach mark appears and disappears instantly.
 
 ## Rendering rules
 
@@ -390,7 +427,10 @@ which viewports get the sheet, that it never takes more than 60% (and at least
 never moves it, the smallest pan that keeps the selected marker visible above
 it, and that a 22 px chip plus its band reaches the 44 px touch target.
 `lightMode.test.ts` covers the session persistence and the keyboard keys with an
-injected store, so it needs no browser storage either. `catalog.test.ts` proves
+injected store, so it needs no browser storage either. `tour.test.ts` drives the
+first-visit machine headlessly: advance on each step's action, `Siguiente`,
+`Saltar`, replay reset, one step at a time, a block while a card/info sheet is
+open, and the injected localStorage flag. `catalog.test.ts` proves
 the eleven-entry owner list, the eleven georef projections, that no entry is
 left cross-zone, and the destino-only rail stops; `navigation.test.ts` covers the
 pointer-events of the full-viewport layers and which presses start a pan.
