@@ -45,7 +45,13 @@ const ATARDECER = {
     rgb(242 166 90 / 20%) 60%,
     rgb(23 35 51 / 18%) 100%
   )`,
-  glow: 'radial-gradient(65% 55% at 20% 78%, rgb(246 200 119 / 32%), transparent 70%)',
+  // The sea-side band the app uses now: a vertical ramp that dissolves upward
+  // plus a bloom too large to trace. The old radial drew a visible disc over
+  // open water, so the card must not carry it either.
+  glow: [
+    'radial-gradient(152% 116% at 27% 116%, rgb(244 178 106 / 4%), rgb(245 186 112 / 3.2%) 22%, rgb(245 193 117 / 2.2%) 42%, rgb(246 199 121 / 1.1%) 62%, rgb(246 205 127 / 0%) 84%)',
+    'linear-gradient(to top, rgb(237 128 70 / 12%), rgb(239 143 82 / 15%) 8%, rgb(241 152 90 / 17%) 16%, rgb(242 163 99 / 14%) 26%, rgb(243 174 106 / 10.5%) 36%, rgb(244 184 112 / 7%) 46%, rgb(245 193 117 / 4%) 56%, rgb(246 200 122 / 2%) 66%, rgb(246 205 127 / 0.7%) 78%, rgb(246 210 133 / 0%) 88%)',
+  ].join(', '),
 };
 
 const worldDataUri = `data:image/png;base64,${(await readFile(WORLD)).toString('base64')}`;

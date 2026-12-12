@@ -1504,183 +1504,131 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
     if(b<=0) return d+w;                 /* corridor: bit for bit unchanged */
     return b*(d*BAY_DSCALE+w*BAY_WSCALE)+(1-b)*(d+w);
   }
-  /* A ramp of four flat tones can only hand over in a step, and a step walked
-     along a contour is a line. So the step itself is dithered: a fine, hashed
-     nudge on the depth (about a tile wide) decides which side of the contour
-     the point falls on, which turns the hand-over into a stipple band that
-     follows the contour instead of a ruled edge. The nudge is hashed on the
-     pixel grid, so no two neighbours share a column. In the bay the nudge is
-     smaller: the contour band below repaints the hand-over at pixel scale, so
-     the quilt only has to stay close to the contour it is covering. */
+  /* A step walked along a contour is a line, so the step itself is dithered:
+     a hashed nudge on the depth (about a tile wide) decides which side of the
+     contour the point falls on, and a slow wobble bends the contour instead of
+     letting it follow the depth function's own smooth curve. The nudge is
+     hashed on a 6 px cell, so neighbouring cells draw opposite sides of the
+     contour and the hand-over becomes a stipple, not a ruled edge; the wobble
+     is smooth on ~64 px, so the stipple band itself wanders. In the bay the
+     nudge is smaller, because its depth is compressed and its contours sit
+     closer together. */
   function depthDither(cx,cy,s){
-    /* hashed on a 6 px cell, so neighbouring fragments draw opposite sides of
-       the contour and the hand-over becomes a stipple, not a staircase */
     var hx=Math.floor(cx/6), hy=Math.floor(cy/6);
     var b=bayShare(s), f=1-0.65*b;
     return (((hash(hx,hy,451)-0.5)*22+(hash(hx,hy,452)-0.5)*8))*f;
   }
   function waterStepAt(s,d,cx,cy){
-    var du=depthAt(s,d,cx,cy)+depthDither(cx,cy,s), k=0;
+    var wob=(vn(cx,cy,64,453)-0.5)*16;
+    var du=depthAt(s,d,cx,cy)+depthDither(cx,cy,s)+wob, k=0;
     while(k<WATER_EDGES.length&&du>WATER_EDGES[k]) k++;
     return k;
   }
-  /* The variant is chosen per quilt slot, not per depth. A slow density field
-     gathers the glints into slicks and the ripples into patches, while the
-     slot hash still changes the variant fragment by fragment, so one depth
-     never repeats one identical tile over a wide area. The bay gets about a
-     tenth of the corridor's glint rate: it is the calm sea, and the corridor
-     is the one with the sun on it. */
-  function waterId(s,d,cx,cy,tx,ty){
-    var k=waterStepAt(s,d,cx,cy);
-    var b=bayShare(s), h=hash(tx,ty,475);
-    var gl=vn(cx,cy,168,471)+(vn(cx,cy,47,472)-0.5)*0.55;
-    var rp=vn(cx,cy,92,473)+(vn(cx,cy,26,474)-0.5)*0.55;
-    var pg=(0.05+0.15*gl)*(1-0.88*b)*(0.75+0.5*k/9);
-    var pr=(0.36+0.30*rp)*(1-0.30*b);
-    return WATER_STEPS[k][h<pg?2:(h<pg+pr?1:0)];
+  /* The sea is a tone field, not a quilt. It used to be laid in 11 px slots,
+     each holding a 15-21 px fragment of a ramp tile; the fragments were bigger
+     than the slots so no hole showed, but every fragment brought its own
+     texture and its own dither phase, and that mosaic is the quilt the eye
+     found. The tone here is one global ordered dither instead: every 8 px cell
+     takes the depth step at its centre and is filled from a phase-locked 8x8
+     crop of that step's calm tile, so the blue-noise threshold under the whole
+     sea is one field, continuous across cells and across steps. Neighbouring
+     steps share that threshold and differ only in their two palette tones, so
+     a hand-over is a change of dither density, never a patch of other texture.
+     Cells are filled edge to edge, so the base tone cannot show through, and
+     the step can only change on 8 px: at half a palette entry per step and a
+     shared threshold, that reads as grain, not as a staircase. */
+  var SEA_CELL=8, SEA_PHASE=32;
+  function seaBlit(dx,dy,size){
+    var cx=dx+size/2, cy=dy+size/2;
+    var g=inv(cx,cy);
+    if(g.d>=0) return -1;
+    var k=waterStepAt(g.s,g.d,cx,cy);
+    var t=ATLAS_INDEX[WATER_STEPS[k][0]];
+    ctx.drawImage(img,t[0]+(dx&(SEA_PHASE-1)),t[1]+(dy&(SEA_PHASE-1)),
+                  size,size,dx+FX,dy,size,size);
+    return k;
   }
-  /* The warped contour of the k-th step, solved for the depth at s. The warp
-     is evaluated at the point it moves, so three fixed-point turns are plenty
-     (it is smooth and small against the ramp). */
-  function contourD(k,s){
-    var dc=WATER_EDGES[k],it,p,w,b;
-    b=bayShare(s);
-    /* depthAt() is affine in d, so its k-th contour is solved in closed form:
-       depth = b*(d*BAY_DSCALE + w*BAY_WSCALE) + (1-b)*(d + w) = WATER_EDGES[k]
-       =>  d = (edge - w*(b*BAY_WSCALE + 1-b)) / (b*BAY_DSCALE + 1-b) */
-    for(it=0;it<3;it++){
-      p=at(s,dc);
-      w=depthWarp(p[0],p[1]);
-      dc=(WATER_EDGES[k]-w*(b*BAY_WSCALE+1-b))/(b*BAY_DSCALE+1-b);
+  /* A phase-locked water fragment: its source offset is the destination's own
+     32 px phase, so its blue-noise base is the same field the tone layer laid
+     and disappears into it; only the marks painted on the variant tile (the
+     ripple dashes, the glint specks) show. The destination comes from a
+     hashed slot, so those marks are scattered rather than tied to a grid. */
+  function fragWater(id,dx,dy,fw,fh){
+    var t=ATLAS_INDEX[id], sx=dx&(SEA_PHASE-1), sy=dy&(SEA_PHASE-1);
+    if(!t) throw new Error("paintWorld: unknown tile '"+id+"'");
+    if(sx+fw>TILE||sy+fh>TILE) return;   /* the phase window leaves the tile */
+    if(dx+fw<X0P||dy+fh<0||dx>=X1P||dy>=H) return;
+    ctx.drawImage(img,t[0]+sx,t[1]+sy,fw,fh,dx+FX,dy,fw,fh);
+  }
+  function paintSeaTone(){
+    var gx0=Math.floor(X0P/SEA_CELL), gx1=Math.ceil(X1P/SEA_CELL);
+    var gy1=Math.ceil(H/SEA_CELL), gx,gy,nx=gx1-gx0,dx,dy,k,i,j,a,b,n;
+    var steps=new Array(nx*gy1);
+    for(gy=0;gy<gy1;gy++){
+      for(gx=gx0;gx<gx1;gx++){
+        dx=gx*SEA_CELL; dy=gy*SEA_CELL;
+        steps[gy*nx+(gx-gx0)]=seaBlit(dx,dy,SEA_CELL);
+      }
     }
-    return dc;
-  }
-  /* A contour is not stippled in flat tones any more: both sides carry the
-     same ordered dither inside their own tiles, so a hand-over has to be made
-     of those tiles. Each mark is a 2–4 px crop of the step's own tile, dropped
-     at a hashed spot across the contour, and the chance of taking the
-     shallower side climbs from 0 to 1 across the band. The transition is then
-     the sea's own grain at grain scale, and it follows the contour instead of
-     walking the quilt's 11 px slots. */
-  function contourFrag(step,x,y,size,saltA){
-    var v=hash(x,y,saltA)>0.74?1:0;
-    frag(WATER_STEPS[step<0?0:(step>9?9:step)][v],x,y,
-         size+((hash(x,y,saltA+1)*size)|0),
-         size+((hash(x,y,saltA+2)*size)|0),saltA+3);
-  }
-  /* Where two depth steps meet there is no drawn edge at all. The quilt can
-     only hand over on an 11 px slot, which is a fine staircase, so each
-     contour is repainted in a band on either side of it. */
-  function paintRampContour(){
-    var k,m,j,s,dc,p,off,band,u,side;
-    for(k=0;k<WATER_EDGES.length;k++){
-      for(s=S0;s<S1;s+=2.8){
-        if(s<BAY1) continue;                              /* the bay is calm */
-        j=Math.round(s*5);
-        dc=contourD(k,s);
-        for(m=0;m<2;m++){
-          /* band half-width in metres: about 16 px, wide enough to bury the
-             quilt's slot edge without turning the ramp into a fog */
-          band=9;
-          off=(hash(j,k,434+m)-0.5)*2*band;
-          u=0.5+off/(2*band)+(hash(j,k,438+m)-0.5)*0.30;
-          p=at(s+(hash(j,k,436+m)-0.5)*3.0,dc+off);
-          if(p[0]<-8||p[0]>W+8||p[1]<-8||p[1]>H+8) continue;
-          side=(hash(j,k,442+m)<u)?k+1:k;
-          contourFrag(side,p[0]-2,p[1]-2,2,j*2+k*7+m);
+    /* A cell whose neighbour holds a different step sits on a contour. Those
+       cells are redrawn in 2 px sub-cells, because an 8 px cell can only hand
+       over on an 8 px staircase: the flagged band becomes a 2 px stipple that
+       follows the contour's own wobble, and the cells on both sides of every
+       hand-over are flagged, so no 8 px edge survives between them. */
+    for(gy=0;gy<gy1;gy++){
+      for(gx=gx0;gx<gx1;gx++){
+        k=steps[gy*nx+(gx-gx0)];
+        if(k<0) continue;
+        n=0;
+        if(gx>gx0){a=steps[gy*nx+(gx-1-gx0)];if(a>=0&&a!==k)n=1;}
+        if(!n&&gx<gx1-1){a=steps[gy*nx+(gx+1-gx0)];if(a>=0&&a!==k)n=1;}
+        if(!n&&gy>0){a=steps[(gy-1)*nx+(gx-gx0)];if(a>=0&&a!==k)n=1;}
+        if(!n&&gy<gy1-1){a=steps[(gy+1)*nx+(gx-gx0)];if(a>=0&&a!==k)n=1;}
+        if(!n) continue;
+        for(j=0;j<SEA_CELL;j+=2){
+          for(i=0;i<SEA_CELL;i+=2){
+            seaBlit(gx*SEA_CELL+i,gy*SEA_CELL+j,2);
+          }
         }
       }
     }
   }
-  /* ---- the bay's hand-over: the same dithered band, narrower ----
-     The bay has no surf to hide a hand-over, so its contours are covered with
-     the same tile-grain band as the corridor's, but narrower: ten steps put
-     its contours about 24 compressed metres apart, so a band that used to be
-     half a contour wide would now smear three steps together. The band runs
-     across the junction itself, because the depth contours sweep through that
-     zone as the two ramp compressions hand over, and it thins out at random
-     east of it so the corridor takes the contour back without a texture edge. */
-  var BAY_BAND=8;       /* half-width of the band, in cross-shore metres */
-  var BAY_FADE=260;     /* the band thins out east of the junction by here */
-  function paintBayContour(){
-    var k,m,j,s,dc,p,q,off,u,side,it,g0,b,sc,dq,edge,M=7,fade;
-    for(k=0;k<WATER_EDGES.length;k++){
-      edge=WATER_EDGES[k];
-      for(s=BAYW-4;s<BAY_FADE;s+=1.6){
-        j=Math.round(s*7);
-        fade=1;
-        if(s>BAY_MIX1){
-          fade=(BAY_FADE-s)/(BAY_FADE-BAY_MIX1);
-        }
-        /* The contour is solved in the same frame the quilt uses. at() and
-           inv() are only approximate inverses on the north-up boards (their
-           inv() projects onto the nearest 4 m coast sample), so a band placed
-           by at() alone would slide off the tone edge it has to dissolve;
-           three turns of the fixed point put it back on the contour. */
-        dc=contourD(k,s);
-        for(it=0;it<3;it++){
-          p=at(s,dc);
-          g0=inv(p[0],p[1]);
-          b=bayShare(g0.s);
-          sc=b*BAY_DSCALE+1-b;
-          dq=depthAt(g0.s,g0.d,p[0],p[1]);
-          dc+=(edge-dq)/sc;
-        }
-        for(m=0;m<M;m++){
-          /* stratified across the band and jittered on both axes, so the
-             samples tile it without ever sharing a row or a column */
-          off=(m+0.5)/M*2*BAY_BAND-BAY_BAND+(hash(j,k,458+m*3)-0.5)*2.4;
-          if(fade<1&&hash(j,k,459+m*3)>fade) continue;
-          q=at(s+(hash(j,k,461+m*3)-0.5)*2.9,dc+off);
-          if(bayCull(q,8)) continue;
-          /* the mark's own tone follows its own depth, measured through the
-             same inv() the quilt used, so a mark can never contradict the
-             quilt where the two frames disagree; a mark that lands outside
-             the band is dropped, because there the quilt already agrees. */
-          g0=inv(q[0],q[1]);
-          if(g0.d>=0) continue;
-          b=bayShare(g0.s);
-          sc=b*BAY_DSCALE+1-b;
-          dq=depthAt(g0.s,g0.d,q[0],q[1]);
-          u=0.5+(dq-edge)/(2*sc*BAY_BAND)+(hash(j,k,460+m*3)-0.5)*0.22;
-          if(u<-0.04||u>1.04) continue;
-          side=(hash(j,k,462+m*3)<u)?k+1:k;
-          contourFrag(side,q[0]-1,q[1]-1,1,j*2+k*5+m);
-        }
-      }
-    }
-  }
-
-  /* The sea is laid in 11 px slots. That is small enough that a tone hand-over
-     can only be a 11 px step, and the fragment that lands in each slot is drawn
-     from a hashed spot on both axes, so no two rows ever share a column edge
-     and the step cannot line up into a seam. The pieces stay bigger than the
-     slot, so the atlas ripple course is continuous and the quilt has no holes.
-     A brief-every-130-px sampling column is exactly what this cannot do.
-
-     "No holes" is a rule here, not a hope. A fragment used to be dropped
-     anywhere inside its slot, so the largest drop plus the smallest fragment
-     left a 1–3 px sliver between two neighbours; the base pass is one flat mid
-     tone, a ramp step or two below the tone the quilt lays, so every sliver
-     read as a dark speck floating in lighter water — the dirty marks in the
-     open sea. A fragment now starts at most SEA_LEAD px seaward of its own
-     slot's corner and is never narrower than the slot plus SEA_LEAD, so the
-     union of the slots is the whole sea and the base can never show through
-     in open water. */
-  var SEA=11, SEA_LEAD=4;
-  function paintSeaQuilt(){
-    var gx0=Math.floor(X0P/SEA)-1, gx1=Math.ceil(X1P/SEA)+1, gy1=Math.ceil(H/SEA)+1;
-    for(var sy=-1;sy<gy1;sy++){
-      for(var sx=gx0;sx<gx1;sx++){
-        var dx=sx*SEA-SEA_LEAD+Math.floor(hash(sx,sy,461)*SEA_LEAD);
-        var dy=sy*SEA-SEA_LEAD+Math.floor(hash(sx,sy,462)*SEA_LEAD);
-        var cx=dx+SEA/2, cy=dy+SEA/2;
+  /* Texture without a quilt. The calm tiles carry the tone, so the ripple and
+     glint variants are dropped on top as small fragments of the same step: a
+     phase-shifted crop of the same dither has the same density and reads as
+     more grain, never as a lighter square, so what shows is only the marks. A
+     slow field decides where ripples gather and where the light catches, and
+     the bay gets about a seventh of the corridor's glints: the two seas stay
+     different. */
+  function paintSeaTexture(){
+    var SP=14, gx0=Math.floor(X0P/SP)-1, gx1=Math.ceil(X1P/SP)+1;
+    var gy1=Math.ceil(H/SP)+1, gx,gy,dx,dy,cx,cy,g,k,b,rp,gl,h,id;
+    for(gy=-1;gy<gy1;gy++){
+      for(gx=gx0;gx<gx1;gx++){
+        dx=gx*SP+Math.floor(hash(gx,gy,481)*SP);
+        dy=gy*SP+Math.floor(hash(gx,gy,482)*SP);
+        cx=dx+SP/2; cy=dy+SP/2;
         if(cy<0||cy>H) continue;
-        var g=inv(cx,cy);
+        g=inv(cx,cy);
         if(g.d>=0) continue;
-        frag(waterId(g.s,g.d,cx,cy,sx,sy),dx,dy,
-             SEA+SEA_LEAD+Math.floor(hash(sx,sy,465)*6),
-             SEA+SEA_LEAD+Math.floor(hash(sx,sy,468)*6),sy+470);
+        h=hash(gx,gy,483);
+        b=bayShare(g.s);
+        rp=vn(cx,cy,124,484)+(vn(cx,cy,38,485)-0.5)*0.6;
+        gl=vn(cx,cy,196,486)+(vn(cx,cy,54,487)-0.5)*0.6;
+        /* the fragment must carry the SAME step as the tone cell beneath it,
+           or its base dither reads as a lighter square; take the step at the
+           tone cell's centre, through the same rule the field used */
+        var ccx=Math.floor(cx/SEA_CELL)*SEA_CELL+SEA_CELL/2;
+        var ccy=Math.floor(cy/SEA_CELL)*SEA_CELL+SEA_CELL/2;
+        var cg=inv(ccx,ccy);
+        if(cg.d>=0) continue;
+        k=waterStepAt(cg.s,cg.d,ccx,ccy);
+        if(h<0.12+0.30*rp) id=WATER_STEPS[k][1];
+        else if(h>0.94-0.14*gl*(1-0.85*b)*(0.7+0.5*k/9)) id=WATER_STEPS[k][2];
+        else continue;
+        fragWater(id,dx-2,dy-2,
+                  4+Math.floor(hash(gx,gy,488)*4),
+                  4+Math.floor(hash(gx,gy,489)*4));
       }
     }
   }
@@ -1917,9 +1865,8 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
     return landId(g.s,g.d,cx,cy,tx,ty);
   }
   tileBox(X0P,0,X1P,H,baseId,BASE_SLIDE);
-  paintSeaQuilt();
-  paintRampContour();
-  paintBayContour();
+  paintSeaTone();
+  paintSeaTexture();
   paintShimmer();
   paintLandQuilt();
   paintInlandFields();

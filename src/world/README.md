@@ -273,14 +273,27 @@ bake refuses a people set whose sprite rects overlap on the beach).
   press it caused.
 - Light modes (Día · Atardecer · Noche) are two blended layers over the world
   layer only: a `multiply` tint (sunset orange into gold, or night blue over
-  ocean teal) and a `screen` glow near the north-west horizon. They sit above
-  the chunk tiles and below the explorer, the chips, the rail and the card, so
-  those keep their own colours and contrast in every mode; `.world-map` is
+  ocean teal) and a `screen` light on the sea side. They sit above the chunk
+  tiles and below the explorer, the chips, the rail and the card, so those keep
+  their own colours and contrast in every mode; `.world-map` is
   `isolation: isolate`, so the grade never touches the header or the page. No
   filter is involved, so `image-rendering: pixelated` is unaffected. Modes
   cross-fade on opacity, and `prefers-reduced-motion` removes the cross-fade. The
   choice is a session preference in `sessionStorage`, with Día as the safe
   fallback when storage is denied.
+  The light is directional, not a lamp: the grade layers are anchored to the
+  frame, the world is drawn with the sea across its lower third, so "seaward" is
+  the bottom of the frame at every camera position. The old glow was a single
+  `radial-gradient`, and over flat open water the edge of its falloff was
+  legible as a glowing ring (`si me voy al mar, se puede observar un aro de
+  luz`). Both modes now use a band anchored to the sea side that dissolves
+  upward on a multi-stop eased ramp (ten stops in Atardecer, nine in Noche, peak
+  in the lower fifth and exact zero inside the top fifth) plus a bloom so large
+  and so faint that its curvature cannot be traced. A vertical ramp has no
+  interior contour at all, so there is nothing to see as a ring or a line over
+  water, and the pixel art underneath keeps its contrast. `scripts/og-card.mjs`
+  still carries a copy of the old radial for the share card: re-run it after
+  updating that copy.
 
 ## Tests
 

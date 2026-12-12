@@ -288,10 +288,12 @@ button {
 /* Two blended layers per mode, directly under `.world-map` (a blended element
    must not be wrapped in its own stacking context, or it would have nothing to
    blend with). The tint multiplies warmth or night over the tiles; the glow
-   screens a soft light near the north-west horizon. Opacity cross-fades instead
-   of transitioning a gradient (gradients do not interpolate reliably), and
-   `prefers-reduced-motion` removes the cross-fade. No filter is used, so
-   `image-rendering: pixelated` stays intact. */
+   screens the low light of the sea side, which is the bottom of the frame (the
+   world draws the coastline across its lower third, sand above the water and
+   the sea below it, so "seaward" is always downwards however the camera pans).
+   Opacity cross-fades instead of transitioning a gradient (gradients do not
+   interpolate reliably), and `prefers-reduced-motion` removes the cross-fade.
+   No filter is used, so `image-rendering: pixelated` stays intact. */
 .world-grade {
   position: absolute;
   inset: 0;
@@ -314,9 +316,8 @@ button {
   mix-blend-mode: screen;
 }
 
-/* Atardecer: sunset orange into warm gold, with the gold glow low on the
-   north-west horizon (the north end of the beach is the left of the corridor
-   and the sea is at the bottom). */
+/* Atardecer: sunset orange into warm gold over the land, and a sunset over the
+   sea below it. */
 .world-grade--tint.world-grade--atardecer {
   background: linear-gradient(
     180deg,
@@ -326,17 +327,76 @@ button {
   );
 }
 
+/* A sunset over the sea is a direction, not a lamp. The old single radial read
+   as a glowing disc: over the flat, low-contrast water the edge of its falloff
+   was legible as a ring ("si me voy al mar, se puede observar un aro de luz").
+   So the light is now a band anchored to the sea side of the frame that dissolves
+   upward: ten stops on an eased ramp that peaks at 16% of the height, is already
+   at 4% by 56% and reaches exact zero by 88%, so over water no contour can be
+   located anywhere — the frame's own border is the only straight line left. The
+   colour walks from deep sunset orange low to pale gold high, so it stays a
+   gradient of light and never a flat orange wash. The second layer is only a
+   bloom: an ellipse far larger than the frame whose centre sits below the bottom
+   edge, topping out at 4% alpha in five eased stops, so its curvature cannot be
+   traced at all. Both layers are `screen`-blended gradients above the tint: no
+   `filter`, so the pixel art stays crisp. */
 .world-grade--glow.world-grade--atardecer {
-  background: radial-gradient(65% 55% at 20% 78%, rgb(246 200 119 / 32%), transparent 70%);
+  background:
+    radial-gradient(
+      152% 116% at 27% 116%,
+      rgb(244 178 106 / 4%) 0%,
+      rgb(245 186 112 / 3.2%) 22%,
+      rgb(245 193 117 / 2.2%) 42%,
+      rgb(246 199 121 / 1.1%) 62%,
+      rgb(246 205 127 / 0%) 84%
+    ),
+    linear-gradient(
+      to top,
+      rgb(237 128 70 / 12%) 0%,
+      rgb(239 143 82 / 15%) 8%,
+      rgb(241 152 90 / 17%) 16%,
+      rgb(242 163 99 / 14%) 26%,
+      rgb(243 174 106 / 10.5%) 36%,
+      rgb(244 184 112 / 7%) 46%,
+      rgb(245 193 117 / 4%) 56%,
+      rgb(246 200 122 / 2%) 66%,
+      rgb(246 205 127 / 0.7%) 78%,
+      rgb(246 210 133 / 0%) 88%
+    );
 }
 
-/* Noche: deep night blue over ocean teal, plus a faint moonlit glow. */
+/* Noche: deep night blue over ocean teal, plus the moon's path on the water.
+   Same defect and same fix as Atardecer: the old radial was a moonlit disc whose
+   rim was legible over open water, so the moonlight is now a band along the sea
+   side that dissolves upward (peak 10% of alpha at 17% of the height, zero by
+   82%), with an even fainter five-stop bloom behind it. Cooler and dimmer than
+   the sunset, as the night is. */
 .world-grade--tint.world-grade--noche {
   background: linear-gradient(180deg, rgb(23 35 51 / 72%) 0%, rgb(18 59 74 / 62%) 100%);
 }
 
 .world-grade--glow.world-grade--noche {
-  background: radial-gradient(45% 38% at 24% 74%, rgb(191 237 230 / 14%), transparent 70%);
+  background:
+    radial-gradient(
+      142% 110% at 31% 112%,
+      rgb(194 230 236 / 3%) 0%,
+      rgb(196 234 240 / 2.4%) 24%,
+      rgb(197 236 242 / 1.6%) 46%,
+      rgb(198 238 244 / 0.8%) 66%,
+      rgb(198 240 246 / 0%) 86%
+    ),
+    linear-gradient(
+      to top,
+      rgb(170 216 222 / 6.5%) 0%,
+      rgb(176 221 227 / 9%) 9%,
+      rgb(181 226 232 / 10%) 17%,
+      rgb(186 229 235 / 8%) 27%,
+      rgb(189 231 237 / 6%) 38%,
+      rgb(192 234 240 / 4%) 50%,
+      rgb(194 236 242 / 2.2%) 62%,
+      rgb(196 238 244 / 0.8%) 74%,
+      rgb(198 240 246 / 0%) 84%
+    );
 }
 
 /* The animated beach fauna: world-anchored canvases above the tiles, under the
