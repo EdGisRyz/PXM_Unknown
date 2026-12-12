@@ -1,0 +1,518 @@
+{
+ "frameMs": 900,
+ "placements": [
+  {
+   "id": "people.orilla",
+   "place": "",
+   "s": 580,
+   "d": 7,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.banista",
+   "place": "",
+   "s": 622,
+   "d": -15,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.vendedor",
+   "place": "",
+   "s": 986,
+   "d": 30,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "object.nevera",
+   "place": "",
+   "s": 1014,
+   "d": 44,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.pareja",
+   "place": "",
+   "s": 880,
+   "d": 14,
+   "frame": 0,
+   "phase": 0.4765,
+   "animated": true
+  },
+  {
+   "id": "people.orilla",
+   "place": "",
+   "s": 1180,
+   "d": 7,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.tumbado",
+   "place": "",
+   "s": 1172,
+   "d": 36,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "object.toalla",
+   "place": "",
+   "s": 1206,
+   "d": 54,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.ninos",
+   "place": "",
+   "s": 1216,
+   "d": 33,
+   "frame": 0,
+   "phase": 0.6351,
+   "animated": true
+  },
+  {
+   "id": "object.cubo",
+   "place": "",
+   "s": 1250,
+   "d": 44,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.sentado",
+   "place": "",
+   "s": 1172,
+   "d": 124,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.sentado",
+   "place": "",
+   "s": 1194,
+   "d": 127,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.tablista",
+   "place": "",
+   "s": 1476,
+   "d": 21,
+   "frame": 0,
+   "phase": 0.4259,
+   "animated": true
+  },
+  {
+   "id": "people.orilla",
+   "place": "",
+   "s": 1560,
+   "d": 6,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.banista",
+   "place": "",
+   "s": 1512,
+   "d": -15,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "object.tabla",
+   "place": "",
+   "s": 1440,
+   "d": 30,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "object.nevera",
+   "place": "",
+   "s": 1462,
+   "d": 34,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.tumbado",
+   "place": "",
+   "s": 1706,
+   "d": 40,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "object.toalla",
+   "place": "",
+   "s": 1740,
+   "d": 54,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.orilla",
+   "place": "",
+   "s": 2280,
+   "d": 6,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.banista",
+   "place": "",
+   "s": 2252,
+   "d": -16,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.pareja",
+   "place": "",
+   "s": 2420,
+   "d": 13,
+   "frame": 0,
+   "phase": 0.8497,
+   "animated": true
+  },
+  {
+   "id": "object.lancha",
+   "place": "",
+   "s": 2360,
+   "d": 27,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.orilla",
+   "place": "",
+   "s": 3100,
+   "d": 7,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.tablista",
+   "place": "",
+   "s": 3308,
+   "d": 18,
+   "frame": 0,
+   "phase": 0.1935,
+   "animated": true
+  },
+  {
+   "id": "object.tabla",
+   "place": "",
+   "s": 3330,
+   "d": 26,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.orilla",
+   "place": "marinero",
+   "s": 18,
+   "d": 7,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.orilla",
+   "place": "marinero",
+   "s": -16,
+   "d": 7,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.orilla",
+   "place": "marinero",
+   "s": 50,
+   "d": 6,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.banista",
+   "place": "marinero",
+   "s": 20,
+   "d": -16,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.banista",
+   "place": "marinero",
+   "s": -40,
+   "d": -15,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.pareja",
+   "place": "marinero",
+   "s": -64,
+   "d": 14,
+   "frame": 0,
+   "phase": 0.9047,
+   "animated": true
+  },
+  {
+   "id": "people.tumbado",
+   "place": "marinero",
+   "s": -20,
+   "d": 32,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "object.toalla",
+   "place": "marinero",
+   "s": 8,
+   "d": 50,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.ninos",
+   "place": "marinero",
+   "s": -58,
+   "d": 33,
+   "frame": 0,
+   "phase": 0.7867,
+   "animated": true
+  },
+  {
+   "id": "object.cubo",
+   "place": "marinero",
+   "s": -96,
+   "d": 46,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.vendedor",
+   "place": "marinero",
+   "s": 34,
+   "d": 29,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "object.nevera",
+   "place": "marinero",
+   "s": 62,
+   "d": 42,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.sentado",
+   "place": "marinero",
+   "s": 34,
+   "d": 90,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.sentado",
+   "place": "marinero",
+   "s": 18,
+   "d": 92,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.tablista",
+   "place": "marinero",
+   "s": -96,
+   "d": 20,
+   "frame": 0,
+   "phase": 0.3732,
+   "animated": true
+  },
+  {
+   "id": "object.tabla",
+   "place": "marinero",
+   "s": -78,
+   "d": 32,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.orilla",
+   "place": "principal",
+   "s": 20,
+   "d": 7,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.orilla",
+   "place": "principal",
+   "s": -14,
+   "d": 7,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.orilla",
+   "place": "principal",
+   "s": 52,
+   "d": 6,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.banista",
+   "place": "principal",
+   "s": 24,
+   "d": -16,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.pareja",
+   "place": "principal",
+   "s": 82,
+   "d": 14,
+   "frame": 0,
+   "phase": 0.9825,
+   "animated": true
+  },
+  {
+   "id": "people.tumbado",
+   "place": "principal",
+   "s": 72,
+   "d": 36,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "object.toalla",
+   "place": "principal",
+   "s": 104,
+   "d": 50,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.ninos",
+   "place": "principal",
+   "s": -20,
+   "d": 33,
+   "frame": 0,
+   "phase": 0.8041,
+   "animated": true
+  },
+  {
+   "id": "people.vendedor",
+   "place": "principal",
+   "s": -50,
+   "d": 29,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "object.nevera",
+   "place": "principal",
+   "s": -78,
+   "d": 42,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.sentado",
+   "place": "principal",
+   "s": -28,
+   "d": 92,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.sentado",
+   "place": "principal",
+   "s": -44,
+   "d": 94,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "people.tumbado",
+   "place": "angelito",
+   "s": 2,
+   "d": 26,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "object.cubo",
+   "place": "angelito",
+   "s": -26,
+   "d": 42,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "object.tabla",
+   "place": "carrizalillo",
+   "s": 4,
+   "d": 28,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  }
+ ]
+}

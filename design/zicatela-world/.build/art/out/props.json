@@ -1,0 +1,371 @@
+{
+ "props": [
+  {
+   "id": "palm.tall",
+   "x": 5,
+   "y": 0,
+   "w": 38,
+   "h": 56,
+   "anchorX": 14,
+   "anchorY": 55,
+   "tags": [
+    "vegetation",
+    "palm",
+    "tall",
+    "canopy"
+   ]
+  },
+  {
+   "id": "palm.short",
+   "x": 57,
+   "y": 18,
+   "w": 32,
+   "h": 38,
+   "anchorX": 65,
+   "anchorY": 55,
+   "tags": [
+    "vegetation",
+    "palm",
+    "short"
+   ]
+  },
+  {
+   "id": "shrub.round",
+   "x": 112,
+   "y": 38,
+   "w": 20,
+   "h": 18,
+   "anchorX": 122,
+   "anchorY": 55,
+   "tags": [
+    "vegetation",
+    "shrub",
+    "round"
+   ]
+  },
+  {
+   "id": "shrub.spiky",
+   "x": 158,
+   "y": 34,
+   "w": 26,
+   "h": 22,
+   "anchorX": 171,
+   "anchorY": 55,
+   "tags": [
+    "vegetation",
+    "agave",
+    "spiky"
+   ]
+  },
+  {
+   "id": "bush.dense",
+   "x": 206,
+   "y": 34,
+   "w": 28,
+   "h": 22,
+   "anchorX": 220,
+   "anchorY": 55,
+   "tags": [
+    "vegetation",
+    "bush",
+    "canopy"
+   ]
+  },
+  {
+   "id": "rock.small",
+   "x": 262,
+   "y": 44,
+   "w": 13,
+   "h": 12,
+   "anchorX": 268,
+   "anchorY": 55,
+   "tags": [
+    "rock",
+    "shore"
+   ]
+  },
+  {
+   "id": "rock.medium",
+   "x": 14,
+   "y": 98,
+   "w": 19,
+   "h": 15,
+   "anchorX": 23,
+   "anchorY": 112,
+   "tags": [
+    "rock",
+    "shore"
+   ]
+  },
+  {
+   "id": "rock.outcrop",
+   "x": 57,
+   "y": 91,
+   "w": 32,
+   "h": 22,
+   "anchorX": 73,
+   "anchorY": 112,
+   "tags": [
+    "rock",
+    "shore",
+    "cluster"
+   ]
+  },
+  {
+   "id": "driftwood.log",
+   "x": 108,
+   "y": 102,
+   "w": 28,
+   "h": 11,
+   "anchorX": 122,
+   "anchorY": 107,
+   "tags": [
+    "rock",
+    "shore",
+    "wood",
+    "flat"
+   ]
+  },
+  {
+   "id": "shell.group",
+   "x": 159,
+   "y": 99,
+   "w": 24,
+   "h": 14,
+   "anchorX": 171,
+   "anchorY": 106,
+   "tags": [
+    "shore",
+    "flat",
+    "detail"
+   ]
+  },
+  {
+   "id": "house.small",
+   "x": 207,
+   "y": 87,
+   "w": 26,
+   "h": 26,
+   "anchorX": 220,
+   "anchorY": 112,
+   "tags": [
+    "building",
+    "house",
+    "tile-roof"
+   ]
+  },
+  {
+   "id": "house.mid",
+   "x": 250,
+   "y": 81,
+   "w": 38,
+   "h": 32,
+   "anchorX": 269,
+   "anchorY": 112,
+   "tags": [
+    "building",
+    "house",
+    "tile-roof",
+    "lamina"
+   ]
+  },
+  {
+   "id": "shop.front",
+   "x": 2,
+   "y": 142,
+   "w": 44,
+   "h": 28,
+   "anchorX": 24,
+   "anchorY": 169,
+   "tags": [
+    "building",
+    "shop",
+    "awning"
+   ]
+  },
+  {
+   "id": "palapa.roof",
+   "x": 53,
+   "y": 131,
+   "w": 40,
+   "h": 39,
+   "anchorX": 72,
+   "anchorY": 167,
+   "tags": [
+    "building",
+    "palapa",
+    "thatch",
+    "open"
+   ]
+  },
+  {
+   "id": "restaurant.terrace",
+   "x": 98,
+   "y": 134,
+   "w": 48,
+   "h": 36,
+   "anchorX": 122,
+   "anchorY": 168,
+   "tags": [
+    "building",
+    "restaurant",
+    "deck"
+   ]
+  },
+  {
+   "id": "roof.lamina",
+   "x": 158,
+   "y": 154,
+   "w": 26,
+   "h": 16,
+   "anchorX": 171,
+   "anchorY": 169,
+   "tags": [
+    "building",
+    "roof",
+    "piece"
+   ]
+  },
+  {
+   "id": "wall.brick",
+   "x": 207,
+   "y": 165,
+   "w": 26,
+   "h": 5,
+   "anchorX": 220,
+   "anchorY": 169,
+   "tags": [
+    "building",
+    "wall",
+    "piece"
+   ]
+  },
+  {
+   "id": "fence.wood",
+   "x": 253,
+   "y": 161,
+   "w": 32,
+   "h": 9,
+   "anchorX": 269,
+   "anchorY": 169,
+   "tags": [
+    "building",
+    "fence",
+    "piece"
+   ]
+  },
+  {
+   "id": "car.parked",
+   "x": 16,
+   "y": 204,
+   "w": 16,
+   "h": 23,
+   "anchorX": 24,
+   "anchorY": 226,
+   "tags": [
+    "street",
+    "vehicle",
+    "parked"
+   ]
+  },
+  {
+   "id": "moto.parked",
+   "x": 67,
+   "y": 204,
+   "w": 12,
+   "h": 23,
+   "anchorX": 72,
+   "anchorY": 226,
+   "tags": [
+    "street",
+    "vehicle",
+    "parked"
+   ]
+  },
+  {
+   "id": "surfboard.rack",
+   "x": 110,
+   "y": 207,
+   "w": 24,
+   "h": 20,
+   "anchorX": 122,
+   "anchorY": 226,
+   "tags": [
+    "street",
+    "surf",
+    "rack"
+   ]
+  },
+  {
+   "id": "umbrella.beach",
+   "x": 157,
+   "y": 203,
+   "w": 28,
+   "h": 24,
+   "anchorX": 170,
+   "anchorY": 226,
+   "tags": [
+    "street",
+    "beach",
+    "overhead"
+   ]
+  },
+  {
+   "id": "chair.beach",
+   "x": 209,
+   "y": 212,
+   "w": 21,
+   "h": 15,
+   "anchorX": 219,
+   "anchorY": 226,
+   "tags": [
+    "street",
+    "beach",
+    "pair",
+    "flat"
+   ]
+  },
+  {
+   "id": "lifeguard.tower",
+   "x": 259,
+   "y": 197,
+   "w": 20,
+   "h": 30,
+   "anchorX": 269,
+   "anchorY": 226,
+   "tags": [
+    "street",
+    "tower",
+    "wood"
+   ]
+  },
+  {
+   "id": "bin.street",
+   "x": 19,
+   "y": 270,
+   "w": 10,
+   "h": 14,
+   "anchorX": 23,
+   "anchorY": 283,
+   "tags": [
+    "street",
+    "bin",
+    "small"
+   ]
+  },
+  {
+   "id": "sign.surf",
+   "x": 65,
+   "y": 263,
+   "w": 16,
+   "h": 21,
+   "anchorX": 72,
+   "anchorY": 283,
+   "tags": [
+    "street",
+    "sign",
+    "wood"
+   ]
+  }
+ ]
+}

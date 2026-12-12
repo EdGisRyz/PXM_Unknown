@@ -1,0 +1,837 @@
+{
+ "tileSize": 32,
+ "padding": 1,
+ "tiles": [
+  {
+   "id": "water.s00.calm",
+   "x": 0,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step00",
+    "deep",
+    "calm"
+   ]
+  },
+  {
+   "id": "water.s00.ripple",
+   "x": 33,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step00",
+    "deep",
+    "ripple"
+   ]
+  },
+  {
+   "id": "water.s00.glint",
+   "x": 66,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step00",
+    "deep",
+    "glint"
+   ]
+  },
+  {
+   "id": "water.s01.calm",
+   "x": 99,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step01",
+    "deep",
+    "calm"
+   ]
+  },
+  {
+   "id": "water.s01.ripple",
+   "x": 132,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step01",
+    "deep",
+    "ripple"
+   ]
+  },
+  {
+   "id": "water.s01.glint",
+   "x": 165,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step01",
+    "deep",
+    "glint"
+   ]
+  },
+  {
+   "id": "water.s02.calm",
+   "x": 198,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step02",
+    "deep",
+    "calm"
+   ]
+  },
+  {
+   "id": "water.s02.ripple",
+   "x": 231,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step02",
+    "deep",
+    "ripple"
+   ]
+  },
+  {
+   "id": "water.s02.glint",
+   "x": 0,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step02",
+    "deep",
+    "glint"
+   ]
+  },
+  {
+   "id": "water.s03.calm",
+   "x": 33,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step03",
+    "mid",
+    "calm"
+   ]
+  },
+  {
+   "id": "water.s03.ripple",
+   "x": 66,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step03",
+    "mid",
+    "ripple"
+   ]
+  },
+  {
+   "id": "water.s03.glint",
+   "x": 99,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step03",
+    "mid",
+    "glint"
+   ]
+  },
+  {
+   "id": "water.s04.calm",
+   "x": 132,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step04",
+    "mid",
+    "calm"
+   ]
+  },
+  {
+   "id": "water.s04.ripple",
+   "x": 165,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step04",
+    "mid",
+    "ripple"
+   ]
+  },
+  {
+   "id": "water.s04.glint",
+   "x": 198,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step04",
+    "mid",
+    "glint"
+   ]
+  },
+  {
+   "id": "water.s05.calm",
+   "x": 231,
+   "y": 33,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step05",
+    "mid",
+    "calm"
+   ]
+  },
+  {
+   "id": "water.s05.ripple",
+   "x": 0,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step05",
+    "mid",
+    "ripple"
+   ]
+  },
+  {
+   "id": "water.s05.glint",
+   "x": 33,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step05",
+    "mid",
+    "glint"
+   ]
+  },
+  {
+   "id": "water.s06.calm",
+   "x": 66,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step06",
+    "mid",
+    "calm"
+   ]
+  },
+  {
+   "id": "water.s06.ripple",
+   "x": 99,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step06",
+    "mid",
+    "ripple"
+   ]
+  },
+  {
+   "id": "water.s06.glint",
+   "x": 132,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step06",
+    "mid",
+    "glint"
+   ]
+  },
+  {
+   "id": "water.s07.calm",
+   "x": 165,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step07",
+    "shallow",
+    "calm"
+   ]
+  },
+  {
+   "id": "water.s07.ripple",
+   "x": 198,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step07",
+    "shallow",
+    "ripple"
+   ]
+  },
+  {
+   "id": "water.s07.glint",
+   "x": 231,
+   "y": 66,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step07",
+    "shallow",
+    "glint"
+   ]
+  },
+  {
+   "id": "water.s08.calm",
+   "x": 0,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step08",
+    "shallow",
+    "calm"
+   ]
+  },
+  {
+   "id": "water.s08.ripple",
+   "x": 33,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step08",
+    "shallow",
+    "ripple"
+   ]
+  },
+  {
+   "id": "water.s08.glint",
+   "x": 66,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step08",
+    "shallow",
+    "glint"
+   ]
+  },
+  {
+   "id": "water.s09.calm",
+   "x": 99,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step09",
+    "shallow",
+    "calm"
+   ]
+  },
+  {
+   "id": "water.s09.ripple",
+   "x": 132,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step09",
+    "shallow",
+    "ripple"
+   ]
+  },
+  {
+   "id": "water.s09.glint",
+   "x": 165,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "water",
+    "ramp",
+    "seamless",
+    "opaque",
+    "step09",
+    "shallow",
+    "glint"
+   ]
+  },
+  {
+   "id": "surf.foamThin",
+   "x": 198,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "surf",
+    "seamless",
+    "opaque",
+    "foam",
+    "thin"
+   ]
+  },
+  {
+   "id": "surf.foamThick",
+   "x": 231,
+   "y": 99,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "surf",
+    "seamless",
+    "opaque",
+    "foam",
+    "thick"
+   ]
+  },
+  {
+   "id": "surf.whitewater",
+   "x": 0,
+   "y": 132,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "surf",
+    "seamless",
+    "opaque",
+    "foam",
+    "break"
+   ]
+  },
+  {
+   "id": "surf.crest",
+   "x": 33,
+   "y": 132,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "surf",
+    "seamless",
+    "opaque",
+    "foam",
+    "lip"
+   ]
+  },
+  {
+   "id": "surf.spray",
+   "x": 66,
+   "y": 132,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "surf",
+    "seamless",
+    "opaque",
+    "spray"
+   ]
+  },
+  {
+   "id": "surf.trail",
+   "x": 99,
+   "y": 132,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "surf",
+    "seamless",
+    "opaque",
+    "foam",
+    "trail"
+   ]
+  },
+  {
+   "id": "sand.dry",
+   "x": 132,
+   "y": 132,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "sand",
+    "seamless",
+    "opaque",
+    "dry"
+   ]
+  },
+  {
+   "id": "sand.dryRipple",
+   "x": 165,
+   "y": 132,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "sand",
+    "seamless",
+    "opaque",
+    "dry",
+    "ripple"
+   ]
+  },
+  {
+   "id": "sand.drySpeck",
+   "x": 198,
+   "y": 132,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "sand",
+    "seamless",
+    "opaque",
+    "dry",
+    "grit"
+   ]
+  },
+  {
+   "id": "sand.wet",
+   "x": 231,
+   "y": 132,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "sand",
+    "seamless",
+    "opaque",
+    "wet"
+   ]
+  },
+  {
+   "id": "sand.wetDark",
+   "x": 0,
+   "y": 165,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "sand",
+    "seamless",
+    "opaque",
+    "wet"
+   ]
+  },
+  {
+   "id": "sand.tideline",
+   "x": 33,
+   "y": 165,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "sand",
+    "seamless",
+    "opaque",
+    "wet",
+    "swash"
+   ]
+  },
+  {
+   "id": "rock.top",
+   "x": 66,
+   "y": 165,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "rock",
+    "seamless",
+    "opaque",
+    "top"
+   ]
+  },
+  {
+   "id": "rock.topMoss",
+   "x": 99,
+   "y": 165,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "rock",
+    "seamless",
+    "opaque",
+    "top",
+    "moss"
+   ]
+  },
+  {
+   "id": "rock.face",
+   "x": 132,
+   "y": 165,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "rock",
+    "seamless",
+    "opaque",
+    "face"
+   ]
+  },
+  {
+   "id": "rock.faceDark",
+   "x": 165,
+   "y": 165,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "rock",
+    "seamless",
+    "opaque",
+    "face"
+   ]
+  },
+  {
+   "id": "rock.edge",
+   "x": 198,
+   "y": 165,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "rock",
+    "seamless",
+    "opaque",
+    "edge",
+    "lit"
+   ]
+  },
+  {
+   "id": "rock.boulder",
+   "x": 231,
+   "y": 165,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "rock",
+    "seamless",
+    "opaque",
+    "boulder"
+   ]
+  },
+  {
+   "id": "ground.grassA",
+   "x": 0,
+   "y": 198,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "ground",
+    "seamless",
+    "opaque",
+    "grass"
+   ]
+  },
+  {
+   "id": "ground.grassB",
+   "x": 33,
+   "y": 198,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "ground",
+    "seamless",
+    "opaque",
+    "grass"
+   ]
+  },
+  {
+   "id": "ground.grassC",
+   "x": 66,
+   "y": 198,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "ground",
+    "seamless",
+    "opaque",
+    "grass",
+    "tall"
+   ]
+  },
+  {
+   "id": "ground.earth",
+   "x": 99,
+   "y": 198,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "ground",
+    "seamless",
+    "opaque",
+    "earth"
+   ]
+  },
+  {
+   "id": "ground.plot",
+   "x": 132,
+   "y": 198,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "ground",
+    "seamless",
+    "opaque",
+    "plot",
+    "crop"
+   ]
+  },
+  {
+   "id": "path.dirt",
+   "x": 165,
+   "y": 198,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "path",
+    "seamless",
+    "opaque",
+    "dirt"
+   ]
+  },
+  {
+   "id": "path.road",
+   "x": 198,
+   "y": 198,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "path",
+    "seamless",
+    "opaque",
+    "road"
+   ]
+  },
+  {
+   "id": "path.roadEdge",
+   "x": 231,
+   "y": 198,
+   "w": 32,
+   "h": 32,
+   "tags": [
+    "path",
+    "seamless",
+    "opaque",
+    "road",
+    "verge"
+   ]
+  }
+ ]
+}

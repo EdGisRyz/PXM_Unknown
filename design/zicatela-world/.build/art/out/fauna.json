@@ -1,0 +1,262 @@
+{
+ "props": [
+  {
+   "id": "fauna.pelicano.posado",
+   "x": 32,
+   "y": 0,
+   "w": 16,
+   "h": 22,
+   "anchorX": 40,
+   "anchorY": 12,
+   "tags": [
+    "fauna",
+    "bird",
+    "pelican",
+    "perched"
+   ],
+   "frames": 2,
+   "animated": false
+  },
+  {
+   "id": "fauna.pelicano.vuelo",
+   "x": 97,
+   "y": 1,
+   "w": 32,
+   "h": 20,
+   "anchorX": 113,
+   "anchorY": 11,
+   "tags": [
+    "fauna",
+    "bird",
+    "pelican",
+    "flying",
+    "water"
+   ],
+   "frames": 3,
+   "animated": true
+  },
+  {
+   "id": "fauna.gaviota.posada",
+   "x": 235,
+   "y": 4,
+   "w": 14,
+   "h": 14,
+   "anchorX": 242,
+   "anchorY": 12,
+   "tags": [
+    "fauna",
+    "bird",
+    "gull",
+    "perched"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "fauna.gaviota.vuelo",
+   "x": 21,
+   "y": 28,
+   "w": 18,
+   "h": 12,
+   "anchorX": 30,
+   "anchorY": 34,
+   "tags": [
+    "fauna",
+    "bird",
+    "gull",
+    "flying",
+    "shorebreak"
+   ],
+   "frames": 3,
+   "animated": true
+  },
+  {
+   "id": "fauna.iguana.roca",
+   "x": 134,
+   "y": 28,
+   "w": 22,
+   "h": 12,
+   "anchorX": 145,
+   "anchorY": 34,
+   "tags": [
+    "fauna",
+    "reptile",
+    "iguana",
+    "rock"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "fauna.cangrejo",
+   "x": 230,
+   "y": 29,
+   "w": 12,
+   "h": 10,
+   "anchorX": 236,
+   "anchorY": 34,
+   "tags": [
+    "fauna",
+    "crab",
+    "tideline"
+   ],
+   "frames": 2,
+   "animated": true
+  },
+  {
+   "id": "fauna.perro.pie",
+   "x": 40,
+   "y": 49,
+   "w": 16,
+   "h": 16,
+   "anchorX": 48,
+   "anchorY": 57,
+   "tags": [
+    "fauna",
+    "dog",
+    "standing",
+    "sand"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "fauna.perro.echado",
+   "x": 136,
+   "y": 52,
+   "w": 18,
+   "h": 10,
+   "anchorX": 145,
+   "anchorY": 57,
+   "tags": [
+    "fauna",
+    "dog",
+    "lying",
+    "shade"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "fauna.tortuga",
+   "x": 232,
+   "y": 49,
+   "w": 20,
+   "h": 16,
+   "anchorX": 242,
+   "anchorY": 57,
+   "tags": [
+    "fauna",
+    "turtle",
+    "upper-beach"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "x": 22,
+   "y": 72,
+   "w": 26,
+   "h": 16,
+   "anchorX": 33,
+   "anchorY": 79,
+   "tags": [
+    "inland",
+    "cattle",
+    "cow",
+    "pasture",
+    "farm"
+   ],
+   "frames": 2,
+   "animated": false
+  },
+  {
+   "id": "inland.caballo",
+   "x": 121,
+   "y": 73,
+   "w": 24,
+   "h": 14,
+   "anchorX": 131,
+   "anchorY": 80,
+   "tags": [
+    "inland",
+    "horse",
+    "pasture",
+    "farm"
+   ],
+   "frames": 2,
+   "animated": false
+  },
+  {
+   "id": "inland.chivo",
+   "x": 234,
+   "y": 74,
+   "w": 16,
+   "h": 12,
+   "anchorX": 240,
+   "anchorY": 80,
+   "tags": [
+    "inland",
+    "goat",
+    "scrub",
+    "farm"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "inland.burro",
+   "x": 39,
+   "y": 97,
+   "w": 18,
+   "h": 12,
+   "anchorX": 47,
+   "anchorY": 103,
+   "tags": [
+    "inland",
+    "donkey",
+    "track",
+    "farm"
+   ],
+   "frames": 1,
+   "animated": false
+  },
+  {
+   "id": "inland.gallina",
+   "x": 130,
+   "y": 98,
+   "w": 10,
+   "h": 10,
+   "anchorX": 135,
+   "anchorY": 103,
+   "tags": [
+    "inland",
+    "hen",
+    "yard",
+    "farm",
+    "animated"
+   ],
+   "frames": 3,
+   "animated": true
+  },
+  {
+   "id": "inland.perro",
+   "x": 235,
+   "y": 97,
+   "w": 14,
+   "h": 12,
+   "anchorX": 241,
+   "anchorY": 105,
+   "tags": [
+    "inland",
+    "dog",
+    "ranch",
+    "wall",
+    "shed"
+   ],
+   "frames": 1,
+   "animated": false
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "01-corredor-costero.html",
+  "handoffs": {
+    "01-corredor-costero.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-11T02:37:27.212Z",
+      "startedAt": "2026-12-11T02:37:27.248Z",
+      "implementedAt": "2026-12-11T03:07:33.689Z",
+      "note": "Corredor costero implementado: mapa navegable, etiquetas permanentes, personaje con 4 estados, anclas georreferenciadas, modos de luz, riel de playa y chip de otra zona. 48 tests en verde.",
+      "previewUrl": "http://localhost:5173/"
+    }
+  }
+}

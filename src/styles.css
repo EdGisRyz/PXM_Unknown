@@ -1,0 +1,1112 @@
+/* PXM Explorer — base shell and illustrated-map styles.
+   Palette from the product specification: deep ocean, turquoise, sand,
+   sunset, night, warm white. No external fonts or stylesheets. */
+
+:root {
+  --pxm-ocean: #123b4a;
+  --pxm-ocean-deep: #0a2530;
+  --pxm-night: #172333;
+  --pxm-turquoise: #36b8ad;
+  --pxm-sand: #f1e4cb;
+  --pxm-sunset: #f28c59;
+  --pxm-white: #faf8f2;
+
+  --pxm-radius: 14px;
+  --pxm-shadow: 0 18px 40px rgb(3 12 18 / 45%);
+
+  color-scheme: dark;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    sans-serif;
+  line-height: 1.45;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--pxm-ocean-deep);
+  color: var(--pxm-white);
+  overscroll-behavior: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---------------------------------------------------------------- app shell */
+
+.app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 100%;
+  background:
+    radial-gradient(circle at 15% 0%, rgb(54 184 173 / 18%), transparent 55%),
+    radial-gradient(circle at 90% 10%, rgb(242 140 89 / 16%), transparent 45%),
+    var(--pxm-ocean-deep);
+}
+
+.app__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 1.15rem;
+  border-bottom: 1px solid rgb(241 228 203 / 12%);
+  background: rgb(10 37 48 / 82%);
+  backdrop-filter: blur(6px);
+}
+
+.app__brand {
+  min-width: 0;
+}
+
+.app__title {
+  margin: 0;
+  font-size: clamp(1.1rem, 2.4vw, 1.45rem);
+  letter-spacing: 0.02em;
+  color: var(--pxm-sand);
+}
+
+.app__tagline {
+  margin: 0.1rem 0 0;
+  font-size: 0.82rem;
+  color: rgb(241 228 203 / 72%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.2rem;
+  border: 1px solid rgb(241 228 203 / 22%);
+  border-radius: 999px;
+  background: rgb(23 35 51 / 55%);
+  flex: none;
+}
+
+.lang__option {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.25rem 0.6rem;
+  background: transparent;
+  color: rgb(241 228 203 / 62%);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.lang__option--active {
+  background: var(--pxm-turquoise);
+  color: var(--pxm-ocean-deep);
+}
+
+.lang__option:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* ------------------------------------------------------------- light modes */
+
+/* Día · Atardecer · Noche: a segmented control on the right of the header. It
+   only changes the grade over the world layer (`.world-grade--*` below); the
+   header, the chips, the rail and the card keep their own colours. */
+.light-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.2rem;
+  border: 1px solid rgb(241 228 203 / 22%);
+  border-radius: 999px;
+  background: rgb(23 35 51 / 55%);
+  flex: none;
+}
+
+.light-modes__option {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.25rem 0.6rem;
+  background: transparent;
+  color: rgb(241 228 203 / 62%);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.light-modes__option:hover {
+  color: var(--pxm-sand);
+}
+
+.light-modes__option[aria-pressed='true'] {
+  background: var(--pxm-sand);
+  color: var(--pxm-ocean-deep);
+}
+
+.light-modes__option:focus-visible {
+  outline: 2px solid var(--pxm-turquoise);
+  outline-offset: 2px;
+}
+
+.app__stage {
+  position: relative;
+  min-height: 0;
+  padding: 0.75rem;
+}
+
+.app__status {
+  position: absolute;
+  inset: 0.75rem;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  border: 1px dashed rgb(241 228 203 / 25%);
+  border-radius: var(--pxm-radius);
+  color: rgb(241 228 203 / 78%);
+  text-align: center;
+  padding: 2rem;
+}
+
+.app__status--error {
+  border-color: rgb(242 140 89 / 55%);
+  color: var(--pxm-sand);
+}
+
+.app__footer {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.55rem 1.15rem 0.7rem;
+  border-top: 1px solid rgb(241 228 203 / 10%);
+  font-size: 0.76rem;
+  color: rgb(241 228 203 / 62%);
+}
+
+.app__footer p {
+  margin: 0;
+}
+
+/* The build stamp: unobtrusive, but always readable enough to answer "which
+   bundle is this screenshot from?". Monospace so digits line up between shots. */
+.app__build {
+  margin-top: 0.1rem;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: rgb(191 237 230 / 62%);
+}
+
+.app__hint {
+  color: rgb(241 228 203 / 82%);
+}
+
+.app__footer kbd {
+  border: 1px solid rgb(241 228 203 / 35%);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 0.25rem;
+  font: inherit;
+  font-size: 0.72rem;
+}
+
+/* ---------------------------------------------------------------- world map */
+
+.world-map {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid rgb(241 228 203 / 16%);
+  border-radius: var(--pxm-radius);
+  background: var(--pxm-ocean-deep);
+  box-shadow: var(--pxm-shadow);
+  cursor: grab;
+  /* The map owns the gesture on every input: no browser panning, no rubber-band
+     scrolling of the page under the finger, no long-press callout. `touch-action`
+     is NOT inherited, which is why every full-size layer below repeats it next to
+     its own `pointer-events: none`. */
+  touch-action: none;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  /* The light modes blend inside the map only: the header, the rail, the card
+     and the chips are painted above the grade and never take its colour. */
+  isolation: isolate;
+}
+
+.world-map:active {
+  cursor: grabbing;
+}
+
+.world-map:focus-visible {
+  outline: 3px solid var(--pxm-turquoise);
+  outline-offset: 2px;
+}
+
+.world-chunks {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  /* A full-size layer that can become the event target would hand the touch
+     gesture to the browser and cancel the pointer stream: it must never be a
+     target, and it must not claim the gesture either. */
+  pointer-events: none;
+  touch-action: none;
+}
+
+/* The art is an integer pixel grid: nearest-neighbour or nothing. */
+.world-chunk {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  max-width: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* ------------------------------------------------------------ light modes */
+
+/* Two blended layers per mode, directly under `.world-map` (a blended element
+   must not be wrapped in its own stacking context, or it would have nothing to
+   blend with). The tint multiplies warmth or night over the tiles; the glow
+   screens the low light of the sea side, which is the bottom of the frame (the
+   world draws the coastline across its lower third, sand above the water and
+   the sea below it, so "seaward" is always downwards however the camera pans).
+   Opacity cross-fades instead of transitioning a gradient (gradients do not
+   interpolate reliably), and `prefers-reduced-motion` removes the cross-fade.
+   No filter is used, so `image-rendering: pixelated` stays intact. */
+.world-grade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity 350ms ease;
+}
+
+.world-grade[data-active='true'] {
+  opacity: 1;
+}
+
+.world-grade--tint {
+  mix-blend-mode: multiply;
+}
+
+.world-grade--glow {
+  mix-blend-mode: screen;
+}
+
+/* Atardecer: sunset orange into warm gold over the land, and a sunset over the
+   sea below it. */
+.world-grade--tint.world-grade--atardecer {
+  background: linear-gradient(
+    180deg,
+    rgb(242 140 89 / 42%) 0%,
+    rgb(242 166 90 / 20%) 60%,
+    rgb(23 35 51 / 18%) 100%
+  );
+}
+
+/* A sunset over the sea is a direction, not a lamp. The old single radial read
+   as a glowing disc: over the flat, low-contrast water the edge of its falloff
+   was legible as a ring ("si me voy al mar, se puede observar un aro de luz").
+   So the light is now a band anchored to the sea side of the frame that dissolves
+   upward: ten stops on an eased ramp that peaks at 16% of the height, is already
+   at 4% by 56% and reaches exact zero by 88%, so over water no contour can be
+   located anywhere — the frame's own border is the only straight line left. The
+   colour walks from deep sunset orange low to pale gold high, so it stays a
+   gradient of light and never a flat orange wash. The second layer is only a
+   bloom: an ellipse far larger than the frame whose centre sits below the bottom
+   edge, topping out at 4% alpha in five eased stops, so its curvature cannot be
+   traced at all. Both layers are `screen`-blended gradients above the tint: no
+   `filter`, so the pixel art stays crisp. */
+.world-grade--glow.world-grade--atardecer {
+  background:
+    radial-gradient(
+      152% 116% at 27% 116%,
+      rgb(244 178 106 / 4%) 0%,
+      rgb(245 186 112 / 3.2%) 22%,
+      rgb(245 193 117 / 2.2%) 42%,
+      rgb(246 199 121 / 1.1%) 62%,
+      rgb(246 205 127 / 0%) 84%
+    ),
+    linear-gradient(
+      to top,
+      rgb(237 128 70 / 12%) 0%,
+      rgb(239 143 82 / 15%) 8%,
+      rgb(241 152 90 / 17%) 16%,
+      rgb(242 163 99 / 14%) 26%,
+      rgb(243 174 106 / 10.5%) 36%,
+      rgb(244 184 112 / 7%) 46%,
+      rgb(245 193 117 / 4%) 56%,
+      rgb(246 200 122 / 2%) 66%,
+      rgb(246 205 127 / 0.7%) 78%,
+      rgb(246 210 133 / 0%) 88%
+    );
+}
+
+/* Noche: deep night blue over ocean teal, plus the moon's path on the water.
+   Same defect and same fix as Atardecer: the old radial was a moonlit disc whose
+   rim was legible over open water, so the moonlight is now a band along the sea
+   side that dissolves upward (peak 10% of alpha at 17% of the height, zero by
+   82%), with an even fainter five-stop bloom behind it. Cooler and dimmer than
+   the sunset, as the night is. */
+.world-grade--tint.world-grade--noche {
+  background: linear-gradient(180deg, rgb(23 35 51 / 72%) 0%, rgb(18 59 74 / 62%) 100%);
+}
+
+.world-grade--glow.world-grade--noche {
+  background:
+    radial-gradient(
+      142% 110% at 31% 112%,
+      rgb(194 230 236 / 3%) 0%,
+      rgb(196 234 240 / 2.4%) 24%,
+      rgb(197 236 242 / 1.6%) 46%,
+      rgb(198 238 244 / 0.8%) 66%,
+      rgb(198 240 246 / 0%) 86%
+    ),
+    linear-gradient(
+      to top,
+      rgb(170 216 222 / 6.5%) 0%,
+      rgb(176 221 227 / 9%) 9%,
+      rgb(181 226 232 / 10%) 17%,
+      rgb(186 229 235 / 8%) 27%,
+      rgb(189 231 237 / 6%) 38%,
+      rgb(192 234 240 / 4%) 50%,
+      rgb(194 236 242 / 2.2%) 62%,
+      rgb(196 238 244 / 0.8%) 74%,
+      rgb(198 240 246 / 0%) 84%
+    );
+}
+
+/* The animated beach fauna: world-anchored canvases above the tiles, under the
+   explorer and the labels. Inert by construction: the layer and every canvas
+   are `pointer-events: none`, and each sprite is only repainted while it is on
+   screen. No filter, no shadow, no transition: the only cost is the canvas the
+   frame changed on. */
+.world-fauna {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  touch-action: none;
+}
+
+.world-fauna canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  visibility: hidden;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  will-change: transform;
+}
+
+/* The explorer: a world-anchored pixel sprite above the tiles and under the
+   labels. It never intercepts pointer events. */
+.world-hero {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 32px;
+  height: 48px;
+  pointer-events: none;
+  touch-action: none;
+  will-change: transform;
+  filter: drop-shadow(0 3px 0 rgb(6 16 22 / 45%));
+}
+
+.world-hero canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* The explorer's speech bubble: what the character is doing, in its own voice.
+   Cream surface and dark ink, as on the board-01 artboard, with a small tail
+   pointing down at the character. It is screen-sized (never scaled with the
+   world's zoom, and never `image-rendering: pixelated`, so the copy stays
+   crisp). The draw loop writes the transform, the width, the side and the tail
+   offset. Nothing here may take a pointer event, and `aria-hidden` keeps it out
+   of the accessibility tree because the card already says the same thing. */
+.hero-bubble {
+  --pxm-bubble-tail: 50%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: var(--pxm-sand);
+  color: var(--pxm-ocean-deep);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: 0.01em;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 1px rgb(23 35 51 / 16%),
+    0 3px 8px rgb(3 12 18 / 38%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    opacity 140ms ease,
+    visibility 0s linear 140ms;
+  will-change: transform;
+}
+
+/* The tail is a border triangle on the edge facing the character: below the
+   bubble while it sits above the sprite, above it once it has flipped under. */
+.hero-bubble::after {
+  content: '';
+  position: absolute;
+  left: var(--pxm-bubble-tail);
+  margin-left: -5px;
+  width: 0;
+  height: 0;
+  border: 5px solid transparent;
+}
+
+.hero-bubble[data-side='above']::after {
+  top: 100%;
+  border-bottom-width: 0;
+  border-top-color: var(--pxm-sand);
+}
+
+.hero-bubble[data-side='below']::after {
+  bottom: 100%;
+  border-top-width: 0;
+  border-bottom-color: var(--pxm-sand);
+}
+
+.hero-bubble[data-visible='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 140ms ease;
+}
+
+/* --------------------------------------------------------------- depurar=1 */
+
+/* The diagnostic panel: only rendered when the URL carries `?depurar=1`. It is
+   fixed to the viewport, painted above everything, and completely inert: no
+   pointer events, no touch action, no focus, nothing to hit. It exists so the
+   owner can read the gesture back to us when there is no browser to reproduce
+   in. */
+.world-debug {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 9999;
+  max-width: min(30rem, calc(100vw - 1rem));
+  margin: 0;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid rgb(54 184 173 / 55%);
+  border-radius: 8px;
+  background: rgb(5 16 22 / 92%);
+  box-shadow: 0 8px 20px rgb(3 12 18 / 55%);
+  color: rgb(191 237 230 / 92%);
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.world-debug__body {
+  margin: 0;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.62rem;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* -------------------------------------------------------------------- POIs */
+
+/* One destination: a diamond marker plus a permanently visible name chip.
+   `display: contents` keeps the two children in the map's own absolute layout
+   while `.poi[data-selected]` can still style the chip. */
+.poi {
+  display: contents;
+}
+
+.poi-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+  will-change: transform;
+  /* Hidden until the first camera draw places it; avoids a flash at (0, 0). */
+  visibility: hidden;
+}
+
+.poi-dot {
+  width: 12px;
+  height: 12px;
+  background: var(--pxm-sunset);
+  transform: rotate(45deg);
+  box-shadow: 0 0 0 2px var(--pxm-ocean-deep), 0 0 0 4px rgb(250 248 242 / 85%);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+/* A hito is a lighter landmark: same hit area and keyboard behaviour, a
+   smaller, sand-coloured diamond instead of the destino marker. */
+.poi-marker[data-kind='hito'] .poi-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--pxm-sand);
+  box-shadow: 0 0 0 2px rgb(23 35 51 / 78%), 0 0 0 3px rgb(250 248 242 / 72%);
+}
+
+.poi-marker[data-kind='hito']:hover .poi-dot,
+.poi-marker[data-kind='hito']:focus-visible .poi-dot {
+  background: var(--pxm-white);
+}
+
+.poi-marker[data-kind='hito'][aria-pressed='true'] .poi-dot {
+  background: var(--pxm-white);
+  box-shadow: 0 0 0 2px var(--pxm-turquoise), 0 0 0 4px rgb(23 35 51 / 65%);
+}
+
+.poi-marker:hover .poi-dot,
+.poi-marker:focus-visible .poi-dot {
+  transform: rotate(45deg) scale(1.25);
+  background: var(--pxm-sand);
+}
+
+.poi-marker[aria-pressed='true'] .poi-dot {
+  transform: rotate(45deg) scale(1.35);
+  background: var(--pxm-white);
+  box-shadow: 0 0 0 2px var(--pxm-sunset), 0 0 0 4px rgb(23 35 51 / 65%);
+}
+
+.poi-marker:focus-visible {
+  outline: 2px solid var(--pxm-white);
+  outline-offset: 0;
+}
+
+/* The chip is dark on purpose: the name has to read on pale sand and on the
+   deep ocean alike. Screen-sized, so it never scales with the world zoom.
+   `pointer-events: none` means a drag that starts on a name still pans. */
+/* The bubble names the place while its card is open; the chip steps aside. */
+.poi-label[data-suppressed='true'] {
+  display: none;
+}
+
+.poi-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid rgb(250 248 242 / 32%);
+  border-radius: 999px;
+  background: rgb(23 35 51 / 92%);
+  color: var(--pxm-white);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(3 12 18 / 55%);
+  pointer-events: none;
+  touch-action: none;
+  visibility: hidden;
+  will-change: transform;
+}
+
+.poi[data-selected='true'] .poi-label {
+  background: var(--pxm-sand);
+  border-color: var(--pxm-ocean-deep);
+  color: var(--pxm-ocean-deep);
+  box-shadow: 0 0 0 2px rgb(242 140 89 / 55%), 0 2px 8px rgb(3 12 18 / 55%);
+}
+
+.poi-marker:hover + .poi-label,
+.poi-marker:focus-visible + .poi-label {
+  border-color: rgb(250 248 242 / 78%);
+}
+
+/* The chip keeps its own colours in every light mode (it is painted above the
+   grade), but the map behind it changes: warm sand under Atardecer and a deep
+   night under Noche both need a slightly stronger chip edge to stay crisp.
+   Contrast of the name itself is unchanged: #faf8f2 on #172333 at 92% is 13:1. */
+.world-map[data-light='atardecer'] .poi-label {
+  border-color: rgb(250 248 242 / 44%);
+}
+
+.world-map[data-light='noche'] .poi-label {
+  border-color: rgb(250 248 242 / 52%);
+  box-shadow: 0 0 0 1px rgb(23 35 51 / 55%), 0 2px 8px rgb(3 12 18 / 65%);
+}
+
+/* -------------------------------------------------------------- POI card */
+
+.poi-card {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 4;
+  width: min(21rem, calc(100% - 1.5rem));
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.85rem 0.95rem 0.95rem;
+  border: 1px solid rgb(241 228 203 / 25%);
+  border-radius: var(--pxm-radius);
+  background: rgb(23 35 51 / 95%);
+  box-shadow: var(--pxm-shadow);
+  cursor: auto;
+}
+
+.poi-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* The type reads at a glance: small caps above the name. */
+.poi-card__type {
+  margin: 0;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pxm-turquoise);
+}
+
+.poi-card__close {
+  border: 0;
+  border-radius: 6px;
+  width: 1.6rem;
+  height: 1.6rem;
+  background: rgb(241 228 203 / 12%);
+  color: var(--pxm-sand);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.poi-card__close:hover {
+  background: rgb(241 228 203 / 22%);
+}
+
+.poi-card__title {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.2;
+  color: var(--pxm-sand);
+}
+
+/* The readable body: the owner's facts as prose, nothing else. */
+.poi-card__description {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: rgb(241 228 203 / 92%);
+}
+
+.poi-card__badge {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  background: rgb(242 140 89 / 18%);
+  color: var(--pxm-sunset);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Its own block, never inline with the description: a rule, a warm wash and a
+   warning mark make the caution read as a different kind of sentence. */
+.poi-card__caution {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+  border-left: 3px solid var(--pxm-sunset);
+  border-radius: 0 6px 6px 0;
+  background: rgb(242 140 89 / 14%);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--pxm-sand);
+}
+
+.poi-card__caution-mark {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+  background: var(--pxm-sunset);
+  color: var(--pxm-ocean-deep);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.05rem;
+  text-align: center;
+}
+
+/* The practical line: a small label and the route, nothing editorial. */
+.poi-card__access {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: rgb(241 228 203 / 86%);
+}
+
+.poi-card__access-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pxm-turquoise);
+}
+
+/* The technical footnote: smallest type, separated from the editorial voice,
+   and the last element of the card. */
+.poi-card__footnote {
+  display: grid;
+  gap: 0.2rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid rgb(241 228 203 / 16%);
+}
+
+.poi-card__position {
+  margin: 0;
+  font-size: 0.66rem;
+  line-height: 1.35;
+  color: rgb(241 228 203 / 58%);
+}
+
+.poi-card--compact {
+  width: min(18rem, calc(100% - 1.5rem));
+  gap: 0.3rem;
+}
+
+.poi-card__coords {
+  margin: 0;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.64rem;
+  color: rgb(241 228 203 / 58%);
+}
+
+.poi-card__link {
+  justify-self: start;
+  margin-top: 0.2rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  background: var(--pxm-turquoise);
+  color: var(--pxm-ocean-deep);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.poi-card__link:hover {
+  background: var(--pxm-sand);
+}
+
+.poi-card__link:focus-visible {
+  outline: 3px solid var(--pxm-sand);
+  outline-offset: 2px;
+}
+
+/* -------------------------------------------------------------- beach rail */
+
+/* The along-shore rail: the full 3.5 km axis at the bottom of the stage, with
+   one tick per destination, the camera's position and the distance from the
+   north-west end. Its geometry comes from `alongshore.ts`: fractions are
+   percentages of the real axis, never of a pixel span. */
+.beach-rail {
+  position: absolute;
+  left: 50%;
+  bottom: 0.7rem;
+  transform: translateX(-50%);
+  z-index: 5;
+  width: min(38rem, calc(100% - 1.5rem));
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.55rem 0.85rem 0.5rem;
+  border: 1px solid rgb(241 228 203 / 18%);
+  border-radius: var(--pxm-radius);
+  background: rgb(23 35 51 / 90%);
+  box-shadow: 0 10px 24px rgb(3 12 18 / 45%);
+  backdrop-filter: blur(6px);
+  cursor: default;
+}
+
+.beach-rail__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.02em;
+  color: rgb(241 228 203 / 58%);
+}
+
+.beach-rail__head strong {
+  font-size: 0.72rem;
+  color: var(--pxm-sand);
+}
+
+.beach-rail__track {
+  position: relative;
+  height: 1.35rem;
+  cursor: pointer;
+  touch-action: none;
+  border-radius: 6px;
+}
+
+.beach-rail__track::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: rgb(250 248 242 / 16%);
+}
+
+.beach-rail__track:focus-visible {
+  outline: 2px solid var(--pxm-turquoise);
+  outline-offset: 4px;
+}
+
+.beach-rail__fill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--pxm-turquoise), var(--pxm-sunset));
+}
+
+.beach-rail__stops {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  touch-action: none;
+}
+
+/* Every destination is a tick; the selected one is taller and sunset-coloured.
+   The stops are decorative (aria-hidden): the slider announces the nearest
+   destination and Enter selects it, so screen readers never meet a stray list. */
+.beach-rail__stop {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  background: rgb(250 248 242 / 38%);
+}
+
+.beach-rail__stop[data-selected='true'] {
+  height: 12px;
+  width: 3px;
+  background: var(--pxm-sunset);
+  box-shadow: 0 0 0 1px rgb(23 35 51 / 60%);
+}
+
+.beach-rail__cursor {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  background: var(--pxm-white);
+  box-shadow: 0 0 0 2px rgb(10 37 48 / 90%);
+}
+
+.beach-rail__foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.62rem;
+  color: rgb(241 228 203 / 50%);
+}
+
+.beach-rail__distance b {
+  color: var(--pxm-sand);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------ cross-zone */
+
+/* Another zone, never a stop of this corridor: dashed border, lower contrast,
+   no marker and no number. The band is a normal grid row *inside* the rail's own
+   box, above its header, separated by a dashed rule: it cannot float over the
+   world and it cannot shift the ticks. (It used to be absolutely positioned
+   above the rail, which put two pills out in the open sea.) Each entry opens
+   Google Maps in a new tab. */
+.cross-zone-group {
+  display: grid;
+  gap: 0.3rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px dashed rgb(250 248 242 / 16%);
+}
+
+.cross-zone-group__caption {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(250 248 242 / 46%);
+}
+
+.cross-zone-group__items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.3rem 0.5rem;
+}
+
+.cross-zone {
+  display: inline-flex;
+  max-width: 100%;
+  text-decoration: none;
+  cursor: pointer;
+  opacity: 0.82;
+  transition: opacity 160ms ease;
+}
+
+.cross-zone__main {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px dashed rgb(250 248 242 / 45%);
+  border-radius: 999px;
+  background: rgb(23 35 51 / 70%);
+  color: rgb(250 248 242 / 76%);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.cross-zone:hover {
+  opacity: 1;
+}
+
+.cross-zone:hover .cross-zone__main {
+  border-color: var(--pxm-turquoise);
+  color: var(--pxm-white);
+}
+
+.cross-zone:focus-visible {
+  outline: none;
+}
+
+.cross-zone:focus-visible .cross-zone__main {
+  outline: 2px solid var(--pxm-turquoise);
+  outline-offset: 2px;
+}
+
+/* Below this width the rail (and its cross-zone chip) shares a column with
+   the destination card: lift the card above the rail instead of overlapping. */
+@media (max-width: 1320px) {
+  .poi-card {
+    bottom: 9.2rem;
+  }
+}
+
+/* Narrow screens: a shorter rail with the same axis, ticks still inside the
+   40 px tap radius, and no label beside a tick to collide with. */
+@media (max-width: 720px) {
+  .beach-rail {
+    width: calc(100% - 1rem);
+    bottom: 0.4rem;
+    gap: 0.35rem;
+    padding: 0.45rem 0.65rem 0.4rem;
+  }
+
+  .beach-rail__head span {
+    display: none;
+  }
+
+  .beach-rail__foot {
+    font-size: 0.56rem;
+  }
+
+  .cross-zone__main {
+    font-size: 0.66rem;
+  }
+}
+
+@media (max-width: 620px) {
+  .app__tagline {
+    white-space: normal;
+  }
+
+  .app__stage {
+    padding: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poi-dot {
+    transition: none;
+  }
+
+  /* No cross-fade between Día, Atardecer and Noche. */
+  .world-grade,
+  .cross-zone {
+    transition: none;
+  }
+
+  /* The explorer's bubble appears and disappears instantly. */
+  .hero-bubble {
+    transition: none;
+  }
+}

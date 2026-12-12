@@ -1,0 +1,27 @@
+{
+  "title": "PXM Adventure World — Zicatela",
+  "brief": "Three visual directions for the master map of Zicatela in PXM Explorer: 16-bit coastal pixel adventure, top-down, high density, hybrid real geography, with an independent character layer over the 2D map. Art is procedural blockout only; the point is composition, camera and UI strategy, not final pixel art.",
+  "artboards": [
+    {
+      "file": "01-corredor-costero.html",
+      "title": "Corredor costero",
+      "tradeoff": "Máxima lectura geográfica y cero desorientación: la playa es un eje único con franjas estables y un riel de progreso. Poca exploración lateral y menos sensación de mundo abierto.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-diorama-abierto.html",
+      "title": "Diorama abierto",
+      "tradeoff": "Máxima sensación de exploración: desplazamiento libre en dos ejes, norte arriba y descubrimiento por proximidad. Consume más arte por pantalla y el minimapa pasa de extra a obligatorio.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-cartografia-viva.html",
+      "title": "Cartografía viva",
+      "tradeoff": "Máxima orientación y sensación de atlas: placas con zoom escalonado, marco de lámina, leyenda numerada y etiquetas siempre visibles. Menos sensación de caminar y más superficie de UI ocupada en móvil.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

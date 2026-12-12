@@ -1,0 +1,512 @@
+{
+ "frameMs": 280,
+ "kindFrameMs": {
+  "inland.gallina": 600
+ },
+ "placements": [
+  {
+   "id": "fauna.pelicano.posado",
+   "place": "",
+   "s": 3496,
+   "d": 9,
+   "frame": 1,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.pelicano.posado",
+   "place": "",
+   "s": 3556,
+   "d": 12,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.pelicano.posado",
+   "place": "",
+   "s": 1066,
+   "d": 8,
+   "frame": 1,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.pelicano.vuelo",
+   "place": "",
+   "s": 2864,
+   "d": -51,
+   "frame": 0,
+   "phase": 0.3189,
+   "animated": true
+  },
+  {
+   "id": "fauna.pelicano.vuelo",
+   "place": "",
+   "s": 3652,
+   "d": -85,
+   "frame": 0,
+   "phase": 0.5507,
+   "animated": true
+  },
+  {
+   "id": "fauna.gaviota.posada",
+   "place": "",
+   "s": 742,
+   "d": 36,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.gaviota.posada",
+   "place": "",
+   "s": 1518,
+   "d": 58,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.gaviota.posada",
+   "place": "",
+   "s": 2436,
+   "d": 44,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.gaviota.posada",
+   "place": "",
+   "s": 3258,
+   "d": 30,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.gaviota.posada",
+   "place": "",
+   "s": 940,
+   "d": 42,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.gaviota.posada",
+   "place": "",
+   "s": 3552,
+   "d": 22,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.gaviota.vuelo",
+   "place": "",
+   "s": 408,
+   "d": -28,
+   "frame": 0,
+   "phase": 0.6736,
+   "animated": true
+  },
+  {
+   "id": "fauna.gaviota.vuelo",
+   "place": "",
+   "s": 1244,
+   "d": -42,
+   "frame": 0,
+   "phase": 0.2931,
+   "animated": true
+  },
+  {
+   "id": "fauna.gaviota.vuelo",
+   "place": "",
+   "s": 2976,
+   "d": -32,
+   "frame": 0,
+   "phase": 0.6583,
+   "animated": true
+  },
+  {
+   "id": "fauna.iguana.roca",
+   "place": "",
+   "s": 1042,
+   "d": 54,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.iguana.roca",
+   "place": "",
+   "s": 3436,
+   "d": 32,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.iguana.roca",
+   "place": "",
+   "s": 3496,
+   "d": 30,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.cangrejo",
+   "place": "",
+   "s": 486,
+   "d": 9,
+   "frame": 0,
+   "phase": 0.6071,
+   "animated": true
+  },
+  {
+   "id": "fauna.cangrejo",
+   "place": "",
+   "s": 1348,
+   "d": 7,
+   "frame": 0,
+   "phase": 0.3137,
+   "animated": true
+  },
+  {
+   "id": "fauna.cangrejo",
+   "place": "",
+   "s": 2094,
+   "d": 11,
+   "frame": 0,
+   "phase": 0.2455,
+   "animated": true
+  },
+  {
+   "id": "fauna.cangrejo",
+   "place": "",
+   "s": 2926,
+   "d": 8,
+   "frame": 0,
+   "phase": 0.8473,
+   "animated": true
+  },
+  {
+   "id": "fauna.cangrejo",
+   "place": "",
+   "s": 3484,
+   "d": 10,
+   "frame": 0,
+   "phase": 0.2869,
+   "animated": true
+  },
+  {
+   "id": "fauna.perro.pie",
+   "place": "",
+   "s": 842,
+   "d": 42,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.perro.pie",
+   "place": "",
+   "s": 1602,
+   "d": 266,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.perro.echado",
+   "place": "",
+   "s": 1168,
+   "d": 113,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.perro.echado",
+   "place": "",
+   "s": 2004,
+   "d": 63,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.tortuga",
+   "place": "",
+   "s": 1396,
+   "d": 68,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "fauna.tortuga",
+   "place": "",
+   "s": 2788,
+   "d": 62,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 392,
+   "d": 734,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 466,
+   "d": 776,
+   "frame": 1,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 420,
+   "d": 806,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.caballo",
+   "place": "",
+   "s": 1076,
+   "d": 970,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.caballo",
+   "place": "",
+   "s": 1164,
+   "d": 1030,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 1104,
+   "d": 1066,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.perro",
+   "place": "",
+   "s": 1146,
+   "d": 1000,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 1152,
+   "d": 978,
+   "frame": 0,
+   "phase": 0.7569,
+   "animated": true
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 1166,
+   "d": 990,
+   "frame": 0,
+   "phase": 0.0924,
+   "animated": true
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 1668,
+   "d": 842,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 1752,
+   "d": 916,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.caballo",
+   "place": "",
+   "s": 1690,
+   "d": 934,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 2342,
+   "d": 686,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 2420,
+   "d": 752,
+   "frame": 1,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 2396,
+   "d": 700,
+   "frame": 0,
+   "phase": 0.7794,
+   "animated": true
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 2408,
+   "d": 712,
+   "frame": 0,
+   "phase": 0.8816,
+   "animated": true
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 2386,
+   "d": 714,
+   "frame": 0,
+   "phase": 0.7703,
+   "animated": true
+  },
+  {
+   "id": "inland.caballo",
+   "place": "",
+   "s": 2960,
+   "d": 1060,
+   "frame": 1,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.caballo",
+   "place": "",
+   "s": 2850,
+   "d": 1050,
+   "frame": 1,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 2905,
+   "d": 1122,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.vaca",
+   "place": "",
+   "s": 3352,
+   "d": 826,
+   "frame": 1,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.caballo",
+   "place": "",
+   "s": 3426,
+   "d": 892,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.chivo",
+   "place": "",
+   "s": 860,
+   "d": 1152,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.chivo",
+   "place": "",
+   "s": 1276,
+   "d": 1188,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.burro",
+   "place": "",
+   "s": 1356,
+   "d": 880,
+   "frame": 0,
+   "phase": 0.0,
+   "animated": false
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 1180,
+   "d": 456,
+   "frame": 0,
+   "phase": 0.6284,
+   "animated": true
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 1204,
+   "d": 466,
+   "frame": 0,
+   "phase": 0.2848,
+   "animated": true
+  },
+  {
+   "id": "inland.gallina",
+   "place": "",
+   "s": 1162,
+   "d": 474,
+   "frame": 0,
+   "phase": 0.7529,
+   "animated": true
+  }
+ ]
+}

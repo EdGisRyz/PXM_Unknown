@@ -1,0 +1,322 @@
+# `src/world` — illustrated map runtime
+
+The map is drawn from the baked package in
+`design/zicatela-world/.build/world/` (read-only input). Nothing under
+`design/` is imported by the app bundle.
+
+## Asset pipeline (single source of truth)
+
+`sync-map-package.mjs` copies `manifest.json` plus the palette-compressed
+`*-p8.png` chunks (1.19 MiB for all three LODs, against 2.87 MiB for the
+truecolour PNGs) into `public/world/`, which `.gitignore` keeps out of version
+control. The copy is therefore never duplicated by hand into the repository.
+
+It runs automatically before the dev server and before a build:
+
+```
+npm run dev     # predev  → sync-map-package.mjs
+npm run build   # prebuild → sync-map-package.mjs
+npm run sync:world   # explicit re-sync
+```
+
+`vite.config.ts` sets `base` to `/PXM_Unknown/` for builds and for
+`vite preview`, and keeps `/` for `npm run dev`. Chunk URLs are resolved from
+`import.meta.env.BASE_URL`, so the built app never points outside its base.
+
+## Share card
+
+`public/og.jpg` — the 1200×630 card WhatsApp, Facebook, LinkedIn and X show for
+the site — is not sliced from the chunks and not hand-made: `scripts/og-card.mjs`
+(`npm run og:card`) reads the baked `world-01.png`, takes a 1:1 crop of Punta
+Zicatela (3408,950 → the world's east edge), lays the same Atardecer grade as
+`.world-grade--atardecer` in `src/styles.css` and the header's type treatment over
+it, and screenshots that throwaway page with Playwright (the HTML only ever
+lives in the browser, never in the repo). Re-run it when the world is re-baked
+and commit the new `public/og.jpg`. `index.html` points `og:image` and
+`twitter:image` at the absolute GitHub Pages URL, so a different host also needs
+those tags changed.
+
+## Modules
+
+| Module | Responsibility |
+|---|---|
+| `types.ts` | Types for the package manifest (`pxm-world-package/1`). |
+| `worldPackage.ts` | Fetches and validates `world/manifest.json`; exposes the package base URL. |
+| `camera.ts` | Pure `world ↔ screen` transform: pan, anchored zoom (1..3), bounds clamping, a fixed CSS-pixel zoom ladder (0.5 steps) at rest, whole-art-pixel offsets, keyboard zoom steps, LOD choice and the zoom-out coast guard. |
+| `chunks.ts` | Pure chunk selection: visible chunks plus a one-chunk preload ring, eviction ring, byte accounting. |
+| `renderer.ts` | Streams chunk `<img>`s into a layer, positions them from the camera, caches decoded images and evicts them far outside the viewport. |
+| `catalog.ts` | The owner's definitive eleven locations: exact names, one field per job (`typeLabel`, `description`, optional `caution` and `access`) and byte-identical Google Maps links; surveyed lat/lon projected through the manifest georef. The world draws the bay now, so all eleven points fall inside it and become map destinations; the cross-zone list stays for a package that does not cover a place yet. |
+| `destinations.ts` | Destination shape and the fallback editorial layer over the manifest anchors, plus the shoreline point the explorer stands on. |
+| `gestures.ts` | Which pointer presses start a pan: the map, a name, an overlay and a marker do; links, the card and the rail keep their own pointer semantics. |
+| `alongshore.ts` | Pure along-shore axis: metres along the waterline ↔ world pixels over the span the caller supplies, `[minM, minM + lengthM]` (the app uses the drawn coast, `DRAWN_COAST_START_M = -1170.04` at Bahía de los Poetas to `3540` at Punta Zicatela, so the bay's negative metres are real stops; `minM` defaults to 0 for the old corridor frame). Built from the anchors' `s_m` and their pixel: exact at every stop, interpolated between, extrapolated to the two ends. Also the camera ↔ rail position mapping. |
+| `lightMode.ts` | Día · Atardecer · Noche selection: Spanish labels, session-storage read/write with a safe fallback, and the arrow/Home/End keys of the segmented control. |
+| `labels.ts` | Pure label layout: permanent destination names, screen-sized at every zoom, flipped and clamped at the viewport edges, stacked instead of overlapping, reduced to the nearest few on a narrow viewport. Also the chip hit test a tap uses. |
+| `BeachRail.tsx` | The along-shore rail: one tick per destino (hitos are not stops), the camera's position, the km from the north-west end, the two bay cross-zone links, and its pointer/keyboard behaviour. |
+| `hero.ts` | Pure explorer layer: the 32×48 canvas sprite (colour and pixel layout of the board-01 `paintHero`), its four poses (esperar, caminar, pensar, leer), the state machine that drives them, the travel curve, and the speech bubble: the copy per state and the placement ladder that keeps it on screen and clear of the destination chip. |
+| `fauna.ts` | **Generated, committed.** Every animal of the world: for the fauna kit the inlined atlas data URI, one kind per animal (frame size, frames, frame-local anchor, and its own `frameMs` when the kit gives it one) and all 56 world-anchored placements — 28 coastal and 28 inland — each with its home point, its authored pose, its frame period and a slow wander plan (`radius`, `orbitMs`, `driftMs`, `swayMs` and two phases). Then the same block for the people kit (`PEOPLE_ATLAS`, `PEOPLE_KINDS`, `PEOPLE_ANIMATED`, `PEOPLE_FRAME_MS`), its own atlas and its own slower period; people carry no wander. Written by `design/zicatela-world/.build/bake.py` from the two kits' `*.json` + `*-placements.json`, projected through the board-01 frame; never hand-edited. |
+| `faunaAnimation.ts` | Pure sprite scheduler shared by both kits: the wander point at time `t` (a bounded, stateless function of the placement — see below), the frame at `t` (still animals hold their authored pose, animated ones step once per their frame period), the world/screen pose under the camera, and an animator that paints a sprite only when its frame changed and it is on screen. A sprite that only moved costs no repaint: the layer moves its canvas with a transform. Reduced motion pins every animal to its home point, holds one frame and starts no timer. |
+| `FaunaLayer.tsx` | The world-anchored sprite canvases over the tiles (56 animals and 10 people): positioned by the map's draw loop and re-placed by one slow timer as the animals wander, repainted only on a frame change, `pointer-events: none`, `aria-hidden`. |
+| `WorldMap.tsx` | Gestures (native pointer drag, two-pointer pinch, wheel, ctrl+wheel, keyboard), viewport measurement, the world-anchored explorer, destination markers and labels, selection state, the thinking/travel timers, the light-mode grade and the rail wiring. |
+| `panGesture.ts` | Pure pan/pinch reducer: per-pointer bookkeeping, the press/drag threshold, the origin rule, and a `pointerup`/`pointercancel` release that cannot leave a stale pointer. Drivable from a test without a DOM. |
+| `pointerListeners.ts` | The native, non-passive `pointerdown/move/up/cancel` attachment on the container, with pointer capture and a `window` fallback when capture is unavailable. |
+| `cameraStore.ts` | The camera in one cell that records *why* every write happened; only `init` and `resize` are render-triggered. |
+| `../buildStamp.ts` | The build stamp printed in the footer: `vite.config.ts` injects the build timestamp through `define` (`__PXM_BUILD_STAMP__`), so a screenshot always says which bundle produced it. |
+| `railSync.ts` | The along-shore readout publisher: at most one React update per animation frame, and it can never write the camera. |
+| `diagnostics.ts` | The `?depurar=1` probe: rolling pointer counts, target CSS selectors, the target's `touch-action` and the last camera write; plus the panel's text. |
+| `DebugPanel.tsx` | The fixed, inert diagnostic panel. Renders nothing and starts no timer unless the URL carries `?depurar=1`. |
+| `PoiCard.tsx` | Destination card: small-caps type, name, prose description, its own caution block, an access line, the external link and the position note as the last, smallest element; hitos use a compact card with no rail stop. |
+
+## Fauna and people
+
+The nine beach animals and the six inland farm animals live in
+`design/zicatela-world/.build/art/fauna.py`
+and the eight figures plus five beach objects live in
+`design/zicatela-world/.build/art/people.py` (one top-down atlas each,
+`.build/art/out/fauna.png` and `.build/art/out/people.png`, both built by the
+same atlas/preview/check pipeline). Bay placements are pinned to a named bay
+anchor, because each board lays the bay out in its own along-shore frame; the
+painter resolves them through `GEO.bay` and `bake.py` through `BAY_S`.
+
+**The painter bakes no animal at all.** It used to bake the 38 still ones, and
+they were invisible: a 26 px cow among 4,600 px of fields is ~30 m long at this
+scale and reads as part of the ground. They cannot be made bigger, so the fix is
+motion: every one of the 56 placements is drawn by `FaunaLayer` over the baked
+world and every one of them wanders slowly around its home point. The baked
+chunks keep the people, the objects and the props exactly as they were (the
+boards no longer even carry the fauna atlas).
+
+The animated families (pelican in flight, gull in flight, crab, the pecking
+hen; the couple walking the shore, the surfer carrying a board, the children
+playing) ride the same layer:
+
+- home points, poses, frame periods and wander plans come from `fauna.ts`,
+  which `bake.py` emits from the same placement table the painter uses;
+- both kits run on one scheduler; a sprite only adds its atlas and its frame
+  period (animals 280 ms, people 900 ms, the inland hen 600 ms), so the people
+  loop slowly and a feeding hen does not flicker;
+- a placement and its kind may override the atlas period (the hen carries
+  `frameMs: 600`), so no per-sprite special case lives in a component;
+- a still animal holds its authored pose; only the few animated kinds cycle
+  frames;
+- the sprite is anchored on its own ground point and scaled with the camera
+  (`image-rendering: pixelated`), exactly like the explorer;
+- one timer re-places every sprite at a quarter of a frame, so the animals keep
+grazing while the camera is still; a visible sprite repaints only when its
+  frame changed (the wander is a CSS transform on the same canvas), and an
+  off-screen one is skipped and forgotten;
+- `prefers-reduced-motion` pins every animal to its home point, paints one
+  frame and starts no timer at all.
+
+### The wander
+
+`faunaGroundPoint(placement, nowMs, reducedMotion)` is a pure function of time:
+no mutable state, no accumulated drift, so the same instant always gives the
+same point (resumable across reloads, camera moves and tab switches) and two
+animals of one herd never share a path. There are no home coordinates other
+than the placement's own `x`/`y`; the offset is
+
+```
+reach = R * (0.5 + 0.35 sin(2πt/drift + pB) + 0.15 sin(2πt/sway + pA))
+angle = 2πt/orbit + pA + 0.8 sin(2πt/sway + pB)
+```
+
+The two sines inside `reach` sum to at most 0.5, so `reach` lies in `[0, R]` and
+`|offset| ≤ R` by construction — the animal can reach its home point (a pause
+to graze) but never leaves its disc. The three periods are tens of seconds and
+pairwise incommensurate (`orbit > drift > sway`), so the loop precesses instead
+of marching, and `bake.py` jitters each period per placement and derives both
+phases from a stable hash of the animal's kind and home point.
+
+Radii per kind, in LOD-0 art px (≈1.16 m each):
+
+| kind | radius | why |
+| --- | --- | --- |
+| cattle, horses (`inland.vaca`, `inland.caballo`) | 14 / 16 | wide fields, the widest animal |
+| goats, donkey (`inland.chivo`, `inland.burro`) | 11 / 10 | scrub and the dirt track |
+| dogs (`inland.perro`, `fauna.perro.*`) | 4–6 | a yard, a shade |
+| hens (`inland.gallina`) | 3 | most of the motion is the pecking frames |
+| beach birds, iguana, turtle | 3–9 | the sand is narrow; flying birds get the widest |
+| crab | 3 | it lives on the tide line and must not cross it |
+
+`bake.py` refuses a placement whose disc leaves the world or reaches the drawn
+waterline (`d = 0`), so no animal can be seen crossing the waterline, and the
+radius is small enough that none crosses a field fence or a track either.
+
+Regenerating the kits is the design pipeline, not a hand edit:
+`python3 design/zicatela-world/.build/art/fauna.py` and
+`python3 design/zicatela-world/.build/art/people.py`, then
+`python3 design/zicatela-world/.build/build.py --write`, then the board-01
+render and `python3 design/zicatela-world/.build/bake.py` (which rewrites
+`fauna.ts`; `bake.py --verify` fails if the committed table is stale, and the
+bake refuses a people set whose sprite rects overlap on the beach).
+
+## Rendering rules
+
+- `image-rendering: pixelated`, one art pixel per CSS pixel at zoom 1; the
+  artwork is never resampled with smoothing.
+- Zoom is continuous during a gesture and snapped when it settles to a fixed
+  CSS-pixel ladder (1, 1.5, 2, 2.5, 3), independent of the device pixel ratio.
+  This is what keeps 1 and 3 reachable on fractional dpr screens; snapping to
+  integral device pixels used to remove 1 at dpr 1.25/1.5 and made zoom-out look
+  dead. Pan offsets remain whole art pixels, and the scale is an integer number
+  of device pixels whenever the dpr makes that possible.
+- The camera keeps the point under the cursor, the pinch midpoint or the
+  viewport centre anchored while zooming. The one deliberate exception is
+  `keepCoastInView`: when a zoom-out would leave the whole coast band off
+  screen (for example from a deep inland point), the camera moves the shortest
+  distance that brings the coast back into view.
+- LOD is chosen from the display scale (`selectLod`: the coarsest level whose
+  pixel is not finer than one CSS pixel). With the current 1..3 zoom range this
+  is always `lod0`; `lod1`/`lod2` become useful once the camera can zoom out
+  past 1:1.
+- The first camera centres on the destination closest to the corridor's centre
+  (`centralDestination`), not on the arithmetic mean of the anchors: at zoom 1 a
+  phone shows only ~390 world pixels, and the mean falls on empty sand, so the
+  map would open with no name in sight.
+- One animation frame drives every imperative write (chunks, markers, chips, the
+  explorer and the rail cursor). `scheduleDraw` coalesces, and the unmount
+  cleanup both cancels the pending frame **and** forgets its id: a cancelled id
+  left in `frameRef` made the ref look "already scheduled" for ever, so React's
+  StrictMode mount/unmount/remount froze the whole map after the first paint.
+- Every destination carries a permanently visible name chip. The chip is
+  screen-sized (its text never scales with the world) and positioned from the
+  camera projection, so it is readable at zoom 1..3. `labels.ts` keeps it at one
+  fixed gap (`CHIP_OFFSET`) from its marker on a side chosen per destination,
+  never covers another chip or any marker (its own included), stacks it above
+  or below the marker at the same gap when neither side fits, and on a narrow
+  viewport keeps only the nearest few (the selected one always keeps its name).
+  It is never clamped, so the gap cannot grow: a chip that fits nowhere falls
+  back to marker-only. A chip is `pointer-events: none`, so a drag that starts on
+  a name still pans the map; a tap on a name is hit-tested with `labelAtPoint`
+  and opens the same card as its marker.
+- The explorer is a world-anchored 32×48 pixel sprite drawn at native art scale
+  (`image-rendering: pixelated`), above the tiles and below the labels, and it
+  never receives pointer events. It starts standing on the same destination the
+  first camera centres on (`startDestination` + `initialHero`), not on
+  `destinations[0]`: anchored to the first anchor in manifest order it stood
+  far west of the initial viewport, so the character was drawn but never on
+  screen, which the owner reported as "no character". Its poses come from real UI events: `pensar`
+  between the click and the card opening, `caminar` while walking to another
+  destination (a short fixed duration along a curve), `leer` while a card is
+  open and `esperar` otherwise. `prefers-reduced-motion` keeps the poses but
+  removes the bobbing, the stepping leg and the walk animation.
+- The explorer speaks through one speech bubble, not a panel. Board 01 drew both
+  a cream bubble above the character and a four-button "Estado del personaje"
+  panel; the owner's verdict is that the panel is design scaffolding and must not
+  ship, so the product has no state switcher and the bubble carries the state on
+  its own. It says `¿Qué zona?` while `pensar`, the destination's own name while
+  `leer` (warmer and more useful than "Leyendo"), and nothing while `caminar` or
+  `esperar`, because the motion says it. It is screen-sized (it never scales with
+  the world's zoom and is never `image-rendering: pixelated`), placed from the
+  same camera projection of the sprite's feet, `pointer-events: none` so it never
+  blocks a drag, and `aria-hidden` because the card is the one accessible source
+  of the same information. `placeHeroBubble` picks the slot from a fixed ladder:
+  above the sprite, above the selected chip (pushed past it, as long as that slot
+  also clears the sprite), under the sprite (the top-edge flip, with the tail
+  pointing up), under the chip; the first slot that is fully inside the viewport
+  and clear of the chip wins, so the choice is deterministic and the two boxes
+  never touch. `BUBBLE_CLEARANCE` is wider than `BUBBLE_TAIL`, so the tail cannot
+  reach the chip either. The bubble fades in and out over 140 ms, and appears and
+  disappears instantly under `prefers-reduced-motion`.
+- Anchors are the georef projection of the recorded latitude/longitude
+  (`anchors.points[].x/y`), and `anchors.points[].shore` is the drawn waterline
+  at the same along-shore position. No art offset is applied: the drawn
+  position is the honest projection of the surveyed coordinate.
+- The beach rail is the along-shore axis itself, not a fixed pixel span: it is
+  built from the anchors' `s_m` (metres from the north-west end) and their world
+  pixels, so it is exact at every stop and grows with the destination list. A
+  stop becomes a camera with `centreOn` (exact, then snapped to the art grid at
+  rest); the camera's position on the rail is the nearest point of that axis
+  under the viewport centre. The rail is a `role="slider"` with a visible focus
+  ring: arrows step 100 m, Home/End jump to the ends, Enter/Space select the
+  nearest destination, and it swallows its own keys so the map does not pan too.
+  Each destination is a tick with no separate label, so nothing can collide on a
+  narrow screen. The km readout and the two end labels are relative to the
+  axis' own west end, which is the bay, not `s = 0`. A place the drawn world does
+  not cover would go to the cross-zone band: a normal grid row *inside* the
+  rail's own box, above its header, so it can never float over the world or
+  shift the ticks; it would share one caption, be marked as zona de bahía, open
+  the owner's exact Maps URL in a new tab, and be styled as secondary (dashed
+  border, lower contrast, no marker or number). The current package covers every
+  place, so that band renders nothing.
+- The drag does not ride on React's synthetic pointer events. `WorldMap` attaches
+  `pointerdown`, `pointermove`, `pointerup` and `pointercancel` to the container
+  with `addEventListener` (`{ passive: false }`), attempts `setPointerCapture`
+  only *after* the press is registered, keeps going through `window` listeners if
+  capture fails, and treats `pointercancel` exactly like `pointerup`: a touch
+  browser that claims the gesture must not leave a stale pointer behind.
+  `pointerdown`/`pointermove` call `preventDefault()`, so the page cannot scroll
+  under the finger, and `.world-map` carries `touch-action: none` plus
+  `overscroll-behavior: contain`. `touch-action` is not inherited, so every
+  full-size decorative layer repeats `pointer-events: none` **and**
+  `touch-action: none`: a full-size layer that could become the hit target would
+  hand the touch gesture to the browser and cancel the pointer stream, which is
+  invisible in the console. `navigation.test.ts` pins that invariant.
+- The gesture is a pure reducer (`panGesture.ts`): one pointer pans by the screen
+  delta divided by the zoom, two pinch and translate with their midpoint, the
+  press/drag threshold decides whether a release selects its marker, and both
+  release kinds end the gesture. It is exercised headlessly with pointer
+  sequences at zoom 1, 2 and 3, including presses on markers and on names, on
+  both axes and to the four edges of the world.
+- Drag frames do not touch React state: the camera is written straight into
+  `cameraStore`, the repaint is one `requestAnimationFrame`, and the along-shore
+  readout is published by `railSync.ts` at most once per frame. Nothing a render
+  does can write the camera except the initial viewport measurement (`init`) and
+  a resize (`resize`); `cameraStore.test.ts` pins that, and it also pins that
+  publishing the readout never writes the camera at all.
+- `?depurar=1` turns on a fixed, inert panel that shows the pointer events of the
+  last second (down/move/up/cancel), whether the press travelled, the camera
+  `x/y/zoom`, the viewport, the last three press targets as CSS selectors, the
+  `touch-action` computed on the last target and the reason of the last camera
+  write. Without the query parameter the probe stores nothing, no timer runs and
+  nothing is rendered. It is `pointer-events: none`, so it can never observe a
+  press it caused.
+- Light modes (Día · Atardecer · Noche) are two blended layers over the world
+  layer only: a `multiply` tint (sunset orange into gold, or night blue over
+  ocean teal) and a `screen` light on the sea side. They sit above the chunk
+  tiles and below the explorer, the chips, the rail and the card, so those keep
+  their own colours and contrast in every mode; `.world-map` is
+  `isolation: isolate`, so the grade never touches the header or the page. No
+  filter is involved, so `image-rendering: pixelated` is unaffected. Modes
+  cross-fade on opacity, and `prefers-reduced-motion` removes the cross-fade. The
+  choice is a session preference in `sessionStorage`, with Día as the safe
+  fallback when storage is denied.
+  The light is directional, not a lamp: the grade layers are anchored to the
+  frame, the world is drawn with the sea across its lower third, so "seaward" is
+  the bottom of the frame at every camera position. The old glow was a single
+  `radial-gradient`, and over flat open water the edge of its falloff was
+  legible as a glowing ring (`si me voy al mar, se puede observar un aro de
+  luz`). Both modes now use a band anchored to the sea side that dissolves
+  upward on a multi-stop eased ramp (ten stops in Atardecer, nine in Noche, peak
+  in the lower fifth and exact zero inside the top fifth) plus a bloom so large
+  and so faint that its curvature cannot be traced. A vertical ramp has no
+  interior contour at all, so there is nothing to see as a ring or a line over
+  water, and the pixel art underneath keeps its contrast. `scripts/og-card.mjs`
+  still carries a copy of the old radial for the share card: re-run it after
+  updating that copy.
+
+## Tests
+
+Pure modules are covered by Node's test runner (no browser required):
+
+```
+npm test
+```
+
+`labels.test.ts`, `hero.test.ts` and `alongshore.test.ts` read the baked
+manifest, so the label positions, the explorer's projection, the anchor
+round-trip and the rail's along-shore mapping are asserted against the real
+package geometry rather than a fixture; no browser is needed to prove the
+labels stay on screen or that a rail stop centres its destination.
+`hero.test.ts` also sweeps the real catalogue at zoom 1, 2 and 3 over two
+viewports (desktop and a 412 px phone), with the character standing on its own
+destination and with the chip belonging to a destination it just clicked, and
+asserts for every position that the bubble keeps its Spanish copy, stays fully
+inside the viewport, never covers the sprite and never touches the chip —
+including the positions where the plain slot would have hit the chip and the
+bubble has to be pushed past it.
+`lightMode.test.ts` covers the session persistence and the keyboard keys with an
+injected store, so it needs no browser storage either. `catalog.test.ts` proves
+the eleven-entry owner list, the eleven georef projections, that no entry is
+left cross-zone, and the destino-only rail stops; `navigation.test.ts` covers the
+pointer-events of the full-viewport layers and which presses start a pan.
