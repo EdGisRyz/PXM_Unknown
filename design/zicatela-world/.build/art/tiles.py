@@ -176,60 +176,134 @@ def warp_wave(x, amp, period, phase):
 
 
 # ------------------------------------------------------------------ water --
-# id, base, light, dark, swell lines, short dashes, mottle strength
-WATER_LAT = lattice(0x5EED, 8)   # one mottle for the whole depth ramp
+# Ten depth steps across the six palette tones the old six-tile ramp spanned.
+# The palette has no entry between two adjacent tones, so a step halfway
+# between them is an ordered-dither mix of the two: each tile's base is a
+# Bayer-thresholded mix, never a flat colour, and the ten steps sit at the
+# quarter points of the five palette intervals (0.25 / 0.75). Consecutive
+# steps therefore differ by half a palette entry, and a hand-over between
+# them is a change of dither density rather than a whole-tone jump. A smooth
+# two-octave mottle pushes the mix fraction a little either way, so the base
+# of one tile already drifts towards its neighbours and no area is flat.
+#
+# Every step ships three variants: calm (the dithered base alone), ripple
+# (short wind dashes, no full-width swell line anywhere) and glint (a few
+# specular marks: many faint, one or two bright). The painter mixes the three
+# by area, so a depth never repeats one identical tile across a wide sea.
+WATER_ANCHORS = ("deep", "oc", "ocMid", "ocHi", "ocSh", "shal")
+WATER_STEPS = 10
+WATER_VARIANTS = ("calm", "ripple", "glint")
+WATER_MOTTLE = lattice(0x5EED, 4)        # broad tonal drift, ~8 px cells
+WATER_GRAIN = lattice(0x5EEF, 8)         # fine grain, ~4 px cells
 
-WATER_RAMP = [
-    ("water.deep",    "oc",    "ocMid", "deep",   1, 2, 0.0),
-    ("water.deeper",  "deep",  "oc",     None,     1, 1, 0.0),
-    ("water.mid",     "ocMid", "ocHi",   "oc",     2, 3, 0.5),
-    ("water.mid2",    "ocHi",  "ocSh",   "ocMid",  2, 4, 0.7),
-    ("water.shallow", "ocSh",  "shal",   "ocHi",   2, 5, 0.9),
-    ("water.shoal",   "shal",  "turq",   "ocSh",   3, 6, 1.2),
-]
+
+def water_mix(level):
+    """(dark, light, fraction) for a depth step, level 0..9.
+
+    Steps sit at the midpoint of each palette interval, so no tile is a flat
+    palette entry: step 0 mixes one quarter of `oc` into `deep`, step 9 mixes
+    three quarters of `shal` into `ocSh`. The average tone therefore advances
+    by half a palette entry per step, across exactly the old ramp's range."""
+    p = (level + 0.5) * (len(WATER_ANCHORS) - 1) / WATER_STEPS
+    i = int(p)
+    if i >= len(WATER_ANCHORS) - 1:
+        i = len(WATER_ANCHORS) - 2
+    return WATER_ANCHORS[i], WATER_ANCHORS[i + 1], p - i
 
 
-def paint_water(seed, base, light, dark, swells, dashes, texture):
-    """Flat sea colour + long low-contrast swell lines + a few short marks.
+def water_tone(level):
+    """The palette entry a step reads as at a glance (its majority tone)."""
+    dark, light, f = water_mix(level)
+    return light if f >= 0.5 else dark
 
-    Swell lines are nearly straight (one shallow bend per tile) and stay clear
-    of y=0/31; short marks stay clear of x=0/31. Two different depth tiles
-    therefore always meet on undisturbed base colour. The broad surface
-    mottle uses one shared lattice for the whole ramp, so neighbouring depths
-    never show a density step at the seam."""
-    t = Tile(base)
+
+def water_crest(level, up):
+    """A palette tone `up` entries lighter than the step, clamped."""
+    dark, light, f = water_mix(level)
+    i = WATER_ANCHORS.index(light if f >= 0.5 else dark)
+    return WATER_ANCHORS[min(len(WATER_ANCHORS) - 1, i + up)]
+
+
+def paint_water_base(t, level):
+    """Ordered-dither the step across the tile, with a smooth mottle.
+
+    The mix fraction is nudged by a shared two-octave lattice, so the dither
+    density itself drifts: the sea gains texture without any long swell line
+    to repeat, and two ramp neighbours overlap in tone instead of meeting on
+    a flat field. The fraction is clamped just short of 0/1 so even the most
+    extreme patch keeps a few pixels of its neighbour, which is what stops a
+    straight flat run in open water."""
+    for x, y in each_px():
+        m = ((sample(WATER_MOTTLE, x, y) - 0.5) * 0.52
+             + (sample(WATER_GRAIN, x, y) - 0.5) * 0.20)
+        dark, light, f = water_mix(level + m)
+        f = min(0.97, max(0.03, f))
+        t.set(x, y, light if bay8(x, y) < f else dark)
+
+
+def paint_water_ripple(t, seed, level):
+    """Short wind dashes on a jittered 8 px sub-grid, wrapped.
+
+    A dash is three to six pixels long and one pixel high, with a lit head and
+    an occasional shaded trough. Nothing spans the tile, so no ripple course
+    can be followed across the sea; the jitter and the seeded placement keep
+    them off any fixed lattice."""
     r = Rand(seed)
-    for x, y in each_px():                  # shared mottle across the ramp
-        v = sample(WATER_LAT, x, y)
-        if v > 0.60 and bay8(x, y) < (v - 0.60) * texture:
-            t.set(x, y, light)
-        elif v < 0.22 and bay8(x, y) < (0.22 - v) * texture * 0.8:
-            t.set(x, y, dark or light)
-    spots = []
-    start = r.below(3)
-    for k in range(swells):
-        spots.append((8, 16, 24)[(start + k) % 3])
-    spots.sort()
-    for k, y0 in enumerate(spots):
-        ph = r.rand() * 6.283
-        pres = 0.82 - k * 0.12
-        for x in range(TILE):
-            y = y0 + round(warp_wave(x, 1.0, 32.0, ph))
-            if bay8(x, 0) < pres:        # gaps depend on x only: no diagonals
-                t.set(x, y, light)
-            if bay8(x + 3, 0) < pres * 0.45:
-                t.set(x, y + 1, dark or light)
-    for _ in range(dashes):              # short marks on the 4 px sub-grid
-        x0 = 4 * (1 + r.below(6)) + r.below(3) - 1
-        y0 = 4 * (1 + r.below(6)) + r.below(3) - 1
-        n = 3 + r.below(3)
-        light_dash = r.below(3) != 0
-        for i in range(n):
-            if i == n - 1 and r.below(2):
-                continue
-            t.set(x0 + i, y0, light if light_dash else (dark or light))
-        if light_dash and r.below(2):
-            t.set(x0 + n - 1, y0 + 1, dark or light)
+    base = water_tone(level)
+    lit = water_crest(level, 1)
+    crest = water_crest(level, 2)
+    trough = water_crest(level, -1)
+    n = 4 + (level * 3) // (WATER_STEPS - 1)      # shallower water is busier
+    for _ in range(n):
+        x0 = 4 * r.below(8) + r.below(4) - 1
+        y0 = 4 * r.below(8) + r.below(4) - 1
+        ln = 3 + r.below(4)
+        for i in range(ln):
+            c = lit
+            if i == 0 or (i == ln - 1 and r.below(2)):
+                c = crest
+            t.set(x0 + i, y0, c)
+        if r.below(3) == 0:
+            t.set(x0 + r.below(ln), y0 + 1, trough)
+        elif r.below(4) == 0:
+            t.set(x0 + r.below(ln), y0 - 1, "foam" if level >= 8 else lit)
+    return base
+
+
+def paint_water_glint(t, seed, level):
+    """Scattered specular marks: many faint, one or two bright.
+
+    Positions come from the seeded stream, so there is no lattice to read.
+    Faint marks are a step or two above the water; the bright ones are foam
+    (and, in the shallows, white). The deep sea keeps its glints sparse and
+    dimmer than the shelf, which is where most of the light catches."""
+    r = Rand(seed)
+    faint = water_crest(level, 3 if level < 6 else 2)
+    bright = "foam" if level < 6 else "white"
+    nf = 5 + r.below(4) + (level // 3)         # more faint specks on the shelf
+    for _ in range(nf):
+        x, y = r.below(TILE), r.below(TILE)
+        t.set(x, y, faint)
+        if r.below(5) == 0:
+            t.set(x + 1, y, faint)
+        if r.below(9) == 0:
+            t.set(x, y + 1, faint)
+    for _ in range(1 + (r.below(4) == 0)):     # a couple of brighter ones
+        x, y = r.below(TILE), r.below(TILE)
+        t.set(x, y, bright)
+        if r.below(3) == 0:
+            t.set(x + 1, y, bright)
+    return faint
+
+
+def paint_water(seed, level, variant):
+    """One water tile: a dithered depth step plus its calm/ripple/glint marks."""
+    t = Tile(water_tone(level))
+    paint_water_base(t, level)
+    if variant == "ripple":
+        paint_water_ripple(t, seed, level)
+    elif variant == "glint":
+        paint_water_glint(t, seed, level)
     return t
 
 
@@ -783,10 +857,6 @@ def paint_road_edge():
 
 
 # ------------------------------------------------------------------ table --
-def _w(i):
-    return lambda: paint_water(0xB0 + i, *WATER_RAMP[i][1:])
-
-
 FAMILY = {
     "water": ("water", "ramp", "seamless", "opaque"),
     "surf": ("surf", "seamless", "opaque"),
@@ -796,13 +866,19 @@ FAMILY = {
     "path": ("path", "seamless", "opaque"),
 }
 
-TILE_SPECS = [
-    ("water.deep", FAMILY["water"] + ("deep",), _w(0)),
-    ("water.deeper", FAMILY["water"] + ("deepest",), _w(1)),
-    ("water.mid", FAMILY["water"] + ("mid",), _w(2)),
-    ("water.mid2", FAMILY["water"] + ("mid",), _w(3)),
-    ("water.shallow", FAMILY["water"] + ("shallow",), _w(4)),
-    ("water.shoal", FAMILY["water"] + ("shallow", "shoal"), _w(5)),
+
+def _water_spec(k, v):
+    tag = "deep" if k <= 2 else ("mid" if k <= 6 else "shallow")
+    seed = 0x2A00 + k * 0x11 + WATER_VARIANTS.index(v)
+    return (f"water.s{k:02d}.{v}",
+            FAMILY["water"] + (f"step{k:02d}", tag, v),
+            (lambda kk=k, vv=v, ss=seed: paint_water(ss, kk, vv)))
+
+
+WATER_SPECS = [_water_spec(k, v) for k in range(WATER_STEPS)
+               for v in WATER_VARIANTS]
+
+TILE_SPECS = WATER_SPECS + [
     ("surf.foamThin", FAMILY["surf"] + ("foam", "thin"), paint_foam_thin),
     ("surf.foamThick", FAMILY["surf"] + ("foam", "thick"), paint_foam_thick),
     ("surf.whitewater", FAMILY["surf"] + ("foam", "break"), paint_whitewater),
@@ -833,8 +909,8 @@ TILE_SPECS = [
 ]
 
 # depth order for the preview ramp strip (atlas order keeps the brief's ids)
-WATER_DEPTH = ["water.deeper", "water.deep", "water.mid", "water.mid2",
-               "water.shallow", "water.shoal"]
+WATER_DEPTH = [f"water.s{k:02d}.calm" for k in range(WATER_STEPS)]
+WATER_VARIANT_STRIP = [f"water.s05.{v}" for v in WATER_VARIANTS]
 
 
 def build_tiles():
@@ -929,6 +1005,7 @@ def build_preview(tiles):
     c_scale, c_gap = 2, 8
     strips = [
         WATER_DEPTH,
+        WATER_VARIANT_STRIP,
         ["sand.dry", "sand.dryRipple", "sand.drySpeck", "sand.wet", "sand.wetDark",
          "sand.tideline"],
         ["surf.foamThin", "surf.foamThick", "surf.whitewater", "surf.crest",
@@ -1008,12 +1085,14 @@ def seam_report(tiles):
                 worst_mean = (r_mean, name)
 
     # ramp seams: measured boundary step vs the palette step of the two bases
-    ramp = [("water.mid", "water.mid2", "ocMid", "ocHi"),
-            ("water.deep", "water.mid", "oc", "ocMid"),
-            ("water.mid2", "water.shallow", "ocHi", "ocSh"),
-            ("water.shallow", "water.shoal", "ocSh", "shal"),
-            ("sand.dry", "sand.wet", "sand", "sandMid"),
-            ("sand.wet", "sand.wetDark", "sandMid", "sandWet")]
+    ramp = []
+    for k in range(WATER_STEPS - 1):
+        ca, cb = water_tone(k), water_tone(k + 1)
+        if ca != cb:            # only the interval hand-overs move the mean
+            ramp.append((f"water.s{k:02d}.calm", f"water.s{k + 1:02d}.calm",
+                         ca, cb))
+    ramp += [("sand.dry", "sand.wet", "sand", "sandMid"),
+             ("sand.wet", "sand.wetDark", "sandMid", "sandWet")]
     by_id = {tid: t for tid, _, t in tiles}
     ratios = []
     for a, b, ca, cb in ramp:

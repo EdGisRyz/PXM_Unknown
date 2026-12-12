@@ -6,6 +6,7 @@
   "description": "PXM Explorer: guía costera interactiva de Puerto Escondido, Oaxaca.",
   "scripts": {
     "sync:world": "node src/world/sync-map-package.mjs",
+    "og:card": "node scripts/og-card.mjs",
     "predev": "node src/world/sync-map-package.mjs",
     "dev": "vite",
     "prebuild": "node src/world/sync-map-package.mjs",

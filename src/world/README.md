@@ -23,6 +23,19 @@ npm run sync:world   # explicit re-sync
 `vite preview`, and keeps `/` for `npm run dev`. Chunk URLs are resolved from
 `import.meta.env.BASE_URL`, so the built app never points outside its base.
 
+## Share card
+
+`public/og.jpg` — the 1200×630 card WhatsApp, Facebook, LinkedIn and X show for
+the site — is not sliced from the chunks and not hand-made: `scripts/og-card.mjs`
+(`npm run og:card`) reads the baked `world-01.png`, takes a 1:1 crop of Punta
+Zicatela (3408,950 → the world's east edge), lays the same Atardecer grade as
+`.world-grade--atardecer` in `src/styles.css` and the header's type treatment over
+it, and screenshots that throwaway page with Playwright (the HTML only ever
+lives in the browser, never in the repo). Re-run it when the world is re-baked
+and commit the new `public/og.jpg`. `index.html` points `og:image` and
+`twitter:image` at the absolute GitHub Pages URL, so a different host also needs
+those tags changed.
+
 ## Modules
 
 | Module | Responsibility |

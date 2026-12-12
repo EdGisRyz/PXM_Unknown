@@ -355,9 +355,9 @@
 "use strict";
 
 /* ---- approved terrain atlas, inlined by .build/build.py ----
-   art/out/tiles.png · 7x3 tiles of 32 px, base64 PNG ---- */
-var ATLAS_URI="data:image/png;base64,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";
-var ATLAS_INDEX={"ground.earth":[99,99],"ground.grassA":[0,99],"ground.grassB":[33,99],"ground.grassC":[66,99],"ground.plot":[132,99],"path.dirt":[165,99],"path.road":[198,99],"path.roadEdge":[231,99],"rock.boulder":[231,66],"rock.edge":[198,66],"rock.face":[132,66],"rock.faceDark":[165,66],"rock.top":[66,66],"rock.topMoss":[99,66],"sand.dry":[132,33],"sand.dryRipple":[165,33],"sand.drySpeck":[198,33],"sand.tideline":[33,66],"sand.wet":[231,33],"sand.wetDark":[0,66],"surf.crest":[33,33],"surf.foamThick":[231,0],"surf.foamThin":[198,0],"surf.spray":[66,33],"surf.trail":[99,33],"surf.whitewater":[0,33],"water.deep":[0,0],"water.deeper":[33,0],"water.mid":[66,0],"water.mid2":[99,0],"water.shallow":[132,0],"water.shoal":[165,0]};
+   art/out/tiles.png · 7x6 tiles of 32 px, base64 PNG ---- */
+var ATLAS_URI="data:image/png;base64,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";
+var ATLAS_INDEX={"ground.earth":[99,198],"ground.grassA":[0,198],"ground.grassB":[33,198],"ground.grassC":[66,198],"ground.plot":[132,198],"path.dirt":[165,198],"path.road":[198,198],"path.roadEdge":[231,198],"rock.boulder":[231,165],"rock.edge":[198,165],"rock.face":[132,165],"rock.faceDark":[165,165],"rock.top":[66,165],"rock.topMoss":[99,165],"sand.dry":[132,132],"sand.dryRipple":[165,132],"sand.drySpeck":[198,132],"sand.tideline":[33,165],"sand.wet":[231,132],"sand.wetDark":[0,165],"surf.crest":[33,132],"surf.foamThick":[231,99],"surf.foamThin":[198,99],"surf.spray":[66,132],"surf.trail":[99,132],"surf.whitewater":[0,132],"water.s00.calm":[0,0],"water.s00.glint":[66,0],"water.s00.ripple":[33,0],"water.s01.calm":[99,0],"water.s01.glint":[165,0],"water.s01.ripple":[132,0],"water.s02.calm":[198,0],"water.s02.glint":[0,33],"water.s02.ripple":[231,0],"water.s03.calm":[33,33],"water.s03.glint":[99,33],"water.s03.ripple":[66,33],"water.s04.calm":[132,33],"water.s04.glint":[198,33],"water.s04.ripple":[165,33],"water.s05.calm":[231,33],"water.s05.glint":[33,66],"water.s05.ripple":[0,66],"water.s06.calm":[66,66],"water.s06.glint":[132,66],"water.s06.ripple":[99,66],"water.s07.calm":[165,66],"water.s07.glint":[231,66],"water.s07.ripple":[198,66],"water.s08.calm":[0,99],"water.s08.glint":[66,99],"water.s08.ripple":[33,99],"water.s09.calm":[99,99],"water.s09.glint":[165,99],"water.s09.ripple":[132,99]};
 /* ---- approved coastal prop kit, inlined by .build/build.py ----
    art/out/props.png · 26 cut-outs on 293x284 px, base64 PNG ---- */
 var PROPS_URI="data:image/png;base64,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";
@@ -951,20 +951,31 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
     ctx.restore();
   }
 
-  /* Surface glints: short dashes of surf.trail scattered with a field so they
-     gather in slicks. They break the ripple course the tile repeats and read
-     as swell light rather than as texture. */
+  /* Surface glints: specular marks, not a texture course. Candidates are
+     hashed over the whole corridor and gated by a slow density field, so they
+     gather in slicks and thin elsewhere; most are one faint pixel and a few
+     carry a bright spark with a short trail. Nothing is placed on a lattice,
+     and the bay is left almost entirely to its own calmer glint pass. */
   function paintShimmer(){
-    var i,s,d,p;
-    for(i=0;i<620;i++){
+    var i,s,d,p,df,br;
+    for(i=0;i<2600;i++){
       s=S0+hash(i,1,441)*(S1-S0);
-      if(s<BAY1) continue;                                /* sheltered water */
-      d=-30-hash(i,2,442)*860;
+      if(s<BAY1+8) continue;                              /* sheltered water */
+      d=-24-hash(i,2,442)*900;
       p=at(s,d);
       if(p[0]<X0P-24||p[0]>X1P+24||p[1]<-24||p[1]>H+24) continue;
-      if(vn(p[0],p[1],150,447)<0.42) continue;
-      frag("surf.trail",Math.round(p[0]),Math.round(p[1]),
-           7+Math.floor(hash(i,3,443)*8),2+Math.floor(hash(i,4,444)*2),i+450);
+      df=vn(p[0],p[1],190,447);
+      if(hash(i,9,449)>0.10+0.55*df) continue;            /* density by area */
+      br=hash(i,3,443);
+      if(br>0.86){                                        /* the few bright */
+        rect(p[0],p[1],1+((hash(i,4,444)*2)|0),1,
+             A(P.foam,0.42+hash(i,5,445)*0.28));
+        if(hash(i,6,446)>0.55)
+          rect(p[0]+1,p[1],2,1,A(P.white,0.30));
+      } else {                                            /* the many faint */
+        rect(p[0],p[1],1+((hash(i,4,444)*2)|0),1,
+             A(P.foam,0.13+hash(i,5,445)*0.14));
+      }
     }
   }
   /* The sand, the dune and the town keep the tile the coherent field chose for
@@ -1794,16 +1805,38 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
      tone of the field at its own centre and drops at a spot hashed on both
      axes, so neither a tone boundary nor a fragment edge can run a straight
      vertical break. ---- */
-  /* Four tones, three contours: a 32 px cell cannot dither a gradient, and
-     every extra step is one more line the eye can follow across the sea, so
-     the ramp is kept coarse and two of the three contours fall inside the
-     surf zone, where the foam hides them. */
-  var WATER_EDGES=[-430,-200,-60];
-  var WATER_STEPS=["water.deep","water.mid","water.mid2","water.shallow"];
-  var WATER_TONE={
-    "water.deeper":PAL.deep,"water.deep":PAL.oc,"water.mid":PAL.ocMid,
-    "water.mid2":PAL.ocHi,"water.shallow":PAL.ocSh,"water.shoal":PAL.shal
-  };
+  /* Ten tones, nine contours. A 32 px cell cannot dither a gradient, so the
+     ramp used to be four coarse steps and each of its three hand-overs was
+     one more line the eye could follow across the sea. The atlas now carries
+     ten steps across exactly the old six-tile tonal range: each step sits at
+     a quarter or three quarters of a palette interval, reached with an
+     ordered-dither mix of the two entries, so every step moves the mean by
+     half a palette entry. Consecutive steps therefore differ by a density
+     flip of the same two tones instead of a whole-tone jump, and the sea reads
+     as a gradient rather than a set of bands. */
+  var WATER_EDGES=(function(){
+    var e=[],i;
+    for(i=0;i<9;i++) e.push(-430+370*i/8);
+    return e;
+  })();
+  /* The three variants of every step, built from the same anchor table the
+     tile generator uses: step k mixes anchors[i] into anchors[i+1] at a
+     quarter or three quarters, and its majority tone is the one the eye and
+     the stipple patches read as `the` tone of that step. */
+  var WATER_STEPS=[],WATER_TONE={};
+  (function(){
+    var anchors=["deep","oc","ocMid","ocHi","ocSh","shal"],k,i,f,p;
+    for(k=0;k<10;k++){
+      p=(k+0.5)*(anchors.length-1)/10;
+      i=Math.min(anchors.length-2,Math.floor(p));
+      f=p-i;
+      var ids=["calm","ripple","glint"].map(function(v){
+        return "water.s"+(k<10?"0":"")+k+"."+v;
+      });
+      WATER_STEPS.push(ids);
+      for(var j=0;j<ids.length;j++) WATER_TONE[ids[j]]=P[f>=0.5?anchors[i+1]:anchors[i]];
+    }
+  })();
   /* 1-D value noise along the shore: the along-shore drift of the ramp
      contours, and the swell of the beach and the dune, are functions of s,
      never of the tile grid. */
@@ -1861,11 +1894,23 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
   }
   function waterStepAt(s,d,cx,cy){
     var du=depthAt(s,d,cx,cy)+depthDither(cx,cy,s), k=0;
-    while(k<WATER_EDGES.length-1&&du>WATER_EDGES[k]) k++;
+    while(k<WATER_EDGES.length&&du>WATER_EDGES[k]) k++;
     return k;
   }
+  /* The variant is chosen per quilt slot, not per depth. A slow density field
+     gathers the glints into slicks and the ripples into patches, while the
+     slot hash still changes the variant fragment by fragment, so one depth
+     never repeats one identical tile over a wide area. The bay gets about a
+     tenth of the corridor's glint rate: it is the calm sea, and the corridor
+     is the one with the sun on it. */
   function waterId(s,d,cx,cy,tx,ty){
-    return WATER_STEPS[waterStepAt(s,d,cx,cy)];
+    var k=waterStepAt(s,d,cx,cy);
+    var b=bayShare(s), h=hash(tx,ty,475);
+    var gl=vn(cx,cy,168,471)+(vn(cx,cy,47,472)-0.5)*0.55;
+    var rp=vn(cx,cy,92,473)+(vn(cx,cy,26,474)-0.5)*0.55;
+    var pg=(0.05+0.15*gl)*(1-0.88*b)*(0.75+0.5*k/9);
+    var pr=(0.36+0.30*rp)*(1-0.30*b);
+    return WATER_STEPS[k][h<pg?2:(h<pg+pr?1:0)];
   }
   /* The warped contour of the k-th step, solved for the depth at s. The warp
      is evaluated at the point it moves, so three fixed-point turns are plenty
@@ -1883,72 +1928,58 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
     }
     return dc;
   }
-  /* Where two ramp tones meet there is no drawn edge at all. The tile pass
-     under this one can only hand over on a 16 or 32 px cell, which is a
-     staircase; so the contour is stippled over: 1–3 px marks of both tones,
-     laid in a band on either side of it, denser on the contour than beside
-     it. The hand-over then dissolves into water instead of walking any line,
-     and no mark is bigger than the eye's grain. */
-  function paintRampStipple(){
-    var k,m,j,s,dc,p,off,h,band,c;
+  /* A contour is not stippled in flat tones any more: both sides carry the
+     same ordered dither inside their own tiles, so a hand-over has to be made
+     of those tiles. Each mark is a 2–4 px crop of the step's own tile, dropped
+     at a hashed spot across the contour, and the chance of taking the
+     shallower side climbs from 0 to 1 across the band. The transition is then
+     the sea's own grain at grain scale, and it follows the contour instead of
+     walking the quilt's 11 px slots. */
+  function contourFrag(step,x,y,size,saltA){
+    var v=hash(x,y,saltA)>0.74?1:0;
+    frag(WATER_STEPS[step<0?0:(step>9?9:step)][v],x,y,
+         size+((hash(x,y,saltA+1)*size)|0),
+         size+((hash(x,y,saltA+2)*size)|0),saltA+3);
+  }
+  /* Where two depth steps meet there is no drawn edge at all. The quilt can
+     only hand over on an 11 px slot, which is a fine staircase, so each
+     contour is repainted in a band on either side of it. */
+  function paintRampContour(){
+    var k,m,j,s,dc,p,off,band,u,side;
     for(k=0;k<WATER_EDGES.length;k++){
-      var deepC=WATER_TONE[WATER_STEPS[k]], shallowC=WATER_TONE[WATER_STEPS[k+1]];
       for(s=S0;s<S1;s+=2.8){
         if(s<BAY1) continue;                              /* the bay is calm */
         j=Math.round(s*5);
         dc=contourD(k,s);
         for(m=0;m<2;m++){
-          h=hash(j,k,438+m);
-          /* band half-width in metres: wide enough to bury a fragment edge
-             (the quilt's pieces are 15–21 px) without turning the contour
-             into a fog. Density falls off away from the contour, so the step
-             still reads as depth and only its edge dissolves. */
-          band=12;
+          /* band half-width in metres: about 16 px, wide enough to bury the
+             quilt's slot edge without turning the ramp into a fog */
+          band=9;
           off=(hash(j,k,434+m)-0.5)*2*band;
-          if(h*(1+1.4*Math.abs(off)/band)>1.0) continue;
+          u=0.5+off/(2*band)+(hash(j,k,438+m)-0.5)*0.30;
           p=at(s+(hash(j,k,436+m)-0.5)*3.0,dc+off);
           if(p[0]<-8||p[0]>W+8||p[1]<-8||p[1]>H+8) continue;
-          c=(hash(j,k,442+m)<0.5+off*0.06)?deepC:shallowC;
-          rect(p[0],p[1],1+((hash(j,k,444+m)*3)|0),1+((hash(j,k,446+m)*2)|0),c);
+          side=(hash(j,k,442+m)<u)?k+1:k;
+          contourFrag(side,p[0]-2,p[1]-2,2,j*2+k*7+m);
         }
       }
     }
   }
-  /* ---- the bay's hand-over: a dither band, never a kept edge ----
-     The corridor's contour stipple is tuned against a sea that also carries
-     breaking foam and swell light. The bay has neither, so the same treatment
-     has to carry the whole hand-over by itself. Every station on a contour
-     lays fine marks on both sides of it, and each mark's chance of taking the
-     shallower tone climbs across the band from 0 to 1; the boundary between
-     two ramp tones therefore dissolves into a ~20 px dither whose mean moves
-     smoothly, instead of walking the quilt's 11 px slots as a staircase. No
-     mark is larger than 3 px, so the contour cannot line up with any cell. */
-  /* ---- the bay's hand-over: a dither band, never a kept edge ----
-     The corridor's contour stipple is tuned against a sea that also carries
-     breaking foam and swell light. The bay has neither, so the same treatment
-     has to carry the whole hand-over by itself, and the quilt cannot help: it
-     decides a fragment's tone at the fragment's centre, so its own tone edge
-     sits a facet away from the contour and reads as a staircase. The band is
-     therefore repainted: on a ~2 px lattice across the contour, every sample
-     takes the deeper or the shallower tone with a probability that follows
-     its own depth. The mean tone then moves smoothly across the band and the
-     boundary between the two tones is pixel noise, not a cell edge. The band
-     is wide enough to swallow the quilt's offset (a 15–21 px fragment plus
-     the depth dither), so its own edges land on tone the quilt already has. */
-  var BAY_BAND=28;      /* half-width of the band, in cross-shore metres */
+  /* ---- the bay's hand-over: the same dithered band, narrower ----
+     The bay has no surf to hide a hand-over, so its contours are covered with
+     the same tile-grain band as the corridor's, but narrower: ten steps put
+     its contours about 24 compressed metres apart, so a band that used to be
+     half a contour wide would now smear three steps together. The band runs
+     across the junction itself, because the depth contours sweep through that
+     zone as the two ramp compressions hand over, and it thins out at random
+     east of it so the corridor takes the contour back without a texture edge. */
+  var BAY_BAND=8;       /* half-width of the band, in cross-shore metres */
   var BAY_FADE=260;     /* the band thins out east of the junction by here */
   function paintBayContour(){
-    var k,m,j,s,dc,p,q,off,u,c,h,it,g0,b,sc,dq,edge,M=23,fade;
+    var k,m,j,s,dc,p,q,off,u,side,it,g0,b,sc,dq,edge,M=7,fade;
     for(k=0;k<WATER_EDGES.length;k++){
       edge=WATER_EDGES[k];
-      var deepC=WATER_TONE[WATER_STEPS[k]], shallowC=WATER_TONE[WATER_STEPS[k+1]];
-      /* the band runs across the junction itself, because the depth contours
-         sweep through that zone as the two ramp compressions hand over: the
-         seam the eye found was this hand-over, and its edge has to dissolve
-         exactly like every other contour edge. East of the junction the band
-         thins out at random, so the corridor's own stipple takes the contour
-         back without a texture edge of its own. */
-      for(s=BAYW-4;s<BAY_FADE;s+=1.3){
+      for(s=BAYW-4;s<BAY_FADE;s+=1.6){
         j=Math.round(s*7);
         fade=1;
         if(s>BAY_MIX1){
@@ -1970,11 +2001,8 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
         }
         for(m=0;m<M;m++){
           /* stratified across the band and jittered on both axes, so the
-             samples tile it without ever sharing a row or a column. The band
-             reaches further into the deep side: the quilt decides a fragment's
-             tone at the fragment's centre, which throws its own tone edge
-             down-right, towards deeper water, by up to a facet. */
-          off=(m+0.5)/M*2*BAY_BAND-BAY_BAND+(hash(j,k,458+m*3)-0.5)*3.0;
+             samples tile it without ever sharing a row or a column */
+          off=(m+0.5)/M*2*BAY_BAND-BAY_BAND+(hash(j,k,458+m*3)-0.5)*2.4;
           if(fade<1&&hash(j,k,459+m*3)>fade) continue;
           q=at(s+(hash(j,k,461+m*3)-0.5)*2.9,dc+off);
           if(bayCull(q,8)) continue;
@@ -1989,9 +2017,8 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
           dq=depthAt(g0.s,g0.d,q[0],q[1]);
           u=0.5+(dq-edge)/(2*sc*BAY_BAND)+(hash(j,k,460+m*3)-0.5)*0.22;
           if(u<-0.04||u>1.04) continue;
-          h=hash(j,k,462+m*3);
-          c=(h<u)?shallowC:deepC;
-          rect(q[0],q[1],1+((hash(j,k,463+m*3)*2)|0),1+((hash(j,k,464+m*3)*2)|0),c);
+          side=(hash(j,k,462+m*3)<u)?k+1:k;
+          contourFrag(side,q[0]-1,q[1]-1,1,j*2+k*5+m);
         }
       }
     }
@@ -2024,8 +2051,8 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
         if(cy<0||cy>H) continue;
         var g=inv(cx,cy);
         if(g.d>=0) continue;
-        var id=WATER_STEPS[waterStepAt(g.s,g.d,cx,cy)];
-        frag(id,dx,dy,SEA+SEA_LEAD+Math.floor(hash(sx,sy,465)*6),
+        frag(waterId(g.s,g.d,cx,cy,sx,sy),dx,dy,
+             SEA+SEA_LEAD+Math.floor(hash(sx,sy,465)*6),
              SEA+SEA_LEAD+Math.floor(hash(sx,sy,468)*6),sy+470);
       }
     }
@@ -2259,12 +2286,12 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
      tile grid, is what draws the ramp. */
   function baseId(tx,ty,cx,cy){
     var g=inv(cx,cy);
-    if(g.d<0) return "water.mid";
+    if(g.d<0) return WATER_STEPS[4][0];   /* only the quilt's ground slivers */
     return landId(g.s,g.d,cx,cy,tx,ty);
   }
   tileBox(X0P,0,X1P,H,baseId,BASE_SLIDE);
   paintSeaQuilt();
-  paintRampStipple();
+  paintRampContour();
   paintBayContour();
   paintShimmer();
   paintLandQuilt();
@@ -2337,14 +2364,14 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
      fragments (see fieldPatch), so it frays like the surf does. ---- */
   var FEATURES=[
     {s:318,  d:-104, id:"surf.foamThick", w:58, h:30, a:1},
-    {s:806,  d:-232, id:"water.shoal",    w:46, h:34, a:2},
+    {s:806,  d:-232, id:"water.s09.calm",    w:46, h:34, a:2},
     {s:1066, d:-52,  id:"surf.whitewater",w:64, h:22, a:3},
-    {s:1482, d:-300, id:"water.mid2",     w:40, h:26, a:4},
+    {s:1482, d:-300, id:"water.s05.calm",     w:40, h:26, a:4},
     {s:2044, d:-196, id:"surf.foamThin",  w:52, h:24, a:6},
     {s:2312, d:-88,  id:"surf.foamThick", w:44, h:26, a:7},
-    {s:2586, d:-262, id:"water.shoal",    w:54, h:30, a:8},
+    {s:2586, d:-262, id:"water.s09.calm",    w:54, h:30, a:8},
     {s:2844, d:-44,  id:"surf.whitewater",w:58, h:20, a:9},
-    {s:3006, d:-148, id:"water.mid2",     w:36, h:22, a:10},
+    {s:3006, d:-148, id:"water.s05.calm",     w:36, h:22, a:10},
     {s:3382, d:-96,  id:"surf.crest",     w:48, h:24, a:11},
     {s:1180, d:44,   id:"sand.wet",       w:34, h:20, a:12},
     {s:2160, d:-6,   id:"sand.tideline",  w:44, h:18, a:13}
@@ -2535,7 +2562,7 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
     /* the water: calm and shallow, open to the bay at the mouth */
     paintBand(inner,function(tx,ty){
       var h=hash(tx,ty,seed+2);
-      return h>0.55?"water.shallow":"water.shoal";
+      return h>0.55?"water.s08.calm":"water.s09.calm";
     },null,false,BAND_SLIDE);
     /* the tiny beach at the head */
     paintBand(pxEllipse(cx,cy+4,w+5,9,20,0.10,seed+3),function(tx,ty){
@@ -2578,7 +2605,7 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
     /* Puerto Piedra: the low rocks where the bay closes back into Zicatela */
     fieldPatch(BAY.piedra,12,22,13,"rock.boulder",907);
     fieldPatch(BAY.piedra,26,17,9,"rock.face",911);
-    fieldPatch(BAY.piedra+20,-6,12,7,"water.shoal",913);
+    fieldPatch(BAY.piedra+20,-6,12,7,"water.s09.calm",913);
   }
 
   function paintCove(){
@@ -2650,10 +2677,10 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
            5+Math.floor(hash(j,8,826)*7),1+Math.floor(hash(j,9,827)*2),j+828);
     }
     /* 3 · shallow sandbars off the town beaches and the coves */
-    fieldPatch(BAY.marinero,-44,66,26,"water.shoal",831);
-    fieldPatch(BAY.principal+14,-62,72,30,"water.shoal",837);
-    fieldPatch(BAY.carrizalillo-32,-34,42,22,"water.shoal",841);
-    fieldPatch(BAY.poetas-14,-30,34,18,"water.shoal",843);
+    fieldPatch(BAY.marinero,-44,66,26,"water.s09.calm",831);
+    fieldPatch(BAY.principal+14,-62,72,30,"water.s09.calm",837);
+    fieldPatch(BAY.carrizalillo-32,-34,42,22,"water.s09.calm",841);
+    fieldPatch(BAY.poetas-14,-30,34,18,"water.s09.calm",843);
     paintBayCalm();
   }
 
@@ -2946,10 +2973,10 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
       return hash(tx,ty,191)>0.2?"sand.wetDark":"sand.wet";
     });
     lineBand(px,8.5*PX,function(tx,ty,cx,cy){
-      return hash(tx,ty,192)>0.3?"water.shallow":"water.shoal";
+      return hash(tx,ty,192)>0.3?"water.s08.calm":"water.s09.calm";
     });
     lineBand(px,5*PX,function(tx,ty,cx,cy){
-      return hash(tx,ty,193)>0.4?"water.shoal":"water.shallow";
+      return hash(tx,ty,193)>0.4?"water.s09.calm":"water.s08.calm";
     });
   })();
 
@@ -3150,7 +3177,7 @@ function paintTerrain(ctx,GEO,seed,img,propsImg,peopleImg){
     ctx.save();
     clipPath(hole);
     for(rw=10;rw<N;rw+=3){
-      frag("water.mid2",x-openHalf(rw),TOP+rw*PX,
+      frag("water.s05.calm",x-openHalf(rw),TOP+rw*PX,
            Math.max(4,openHalf(rw)*2),3*PX,rw+900);
     }
     ctx.restore();
